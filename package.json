@@ -1,0 +1,66 @@
+{
+  "name": "qacapture",
+  "productName": "QACapture",
+  "version": "1.0.0",
+  "description": "High-Precision Screen & Defect Recording Studio for Quality Assurance and Software Testing",
+  "main": "src/main/index.js",
+  "author": "QACapture Open Source Team",
+  "license": "MIT",
+  "scripts": {
+    "start": "electron .",
+    "pack": "electron-builder --dir",
+    "build:win": "electron-builder --win",
+    "build:win64": "electron-builder --win --x64",
+    "build:win32": "electron-builder --win --ia32",
+    "build:portable64": "electron-builder --win portable --x64",
+    "build:portable32": "electron-builder --win portable --ia32",
+    "build:all-win": "electron-builder --win --x64 --ia32",
+    "test": "node scripts/test_core.js"
+  },
+  "build": {
+    "appId": "com.qacapture.app",
+    "productName": "QACapture",
+    "copyright": "Copyright © 2026 QACapture Contributors",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "src/**/*",
+      "assets/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "portable",
+          "arch": [
+            "x64",
+            "ia32"
+          ]
+        },
+        {
+          "target": "nsis",
+          "arch": [
+            "x64",
+            "ia32"
+          ]
+        }
+      ],
+      "icon": "assets/icons/icon.ico"
+    },
+    "portable": {
+      "artifactName": "QACapture-Portable-${version}-${arch}.exe"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "artifactName": "QACapture-Setup-${version}-${arch}.exe"
+    }
+  },
+  "devDependencies": {
+    "electron": "^41.0.1",
+    "electron-builder": "^26.7.0"
+  }
+}

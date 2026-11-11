@@ -1,0 +1,264 @@
+const { app, BrowserWindow, ipcMain, desktopCapturer, dialog, screen } = require('electron');
+const path = require('path');
+const fs = require('fs');
+
+const { createMainWindow, getMainWindow } = require('./windows/mainWindow');
+const { createSelectionOverlay, getSelectionOverlay, closeSelectionOverlay } = require('./windows/selectionOverlay');
+const { createDrawingOverlay, getDrawingOverlay, closeDrawingOverlay } = require('./windows/drawingOverlay');
+const storageService = require('./services/storageService');
+const systemInfoService = require('./services/systemInfoService');
+const defectReportService = require('./services/defectReportService');
+const hotkeyManager = require('./services/hotkeyManager');
+
+// Enforce single instance lock
+const gotTheLock = app.requestSingleInstanceLock();
+if (!gotTheLock) {
+  app.quit();
+} else {
+  app.on('second-instance', () => {
+    const mainWin = getMainWindow();
+    if (mainWin) {
+      if (mainWin.isMinimized()) mainWin.restore();
+      mainWin.focus();
+    }
+  });
+}
+
+app.whenReady().then(() => {
+  const mainWindow = createMainWindow();
+  const config = storageService.getConfig();
+
+  // Register Global Hotkeys
+  hotkeyManager.registerHotkeys(mainWindow, config.hotkeys, {
+    onRecordStop: () => {
+      if (mainWindow && !mainWindow.isDestroyed()) {
+        mainWindow.webContents.send('hotkey:trigger', 'recordStop');
+      }
+    },
+    onPauseResume: () => {
+      if (mainWindow && !mainWindow.isDestroyed()) {
+        mainWindow.webContents.send('hotkey:trigger', 'pauseResume');
+      }
+    },
+    onScreenshot: () => {
+      if (mainWindow && !mainWindow.isDestroyed()) {
+        mainWindow.webContents.send('hotkey:trigger', 'screenshot');
+      }
+    },
+    onToggleDrawing: () => {
+      createDrawingOverlay();
+    }
+  });
+
+  // App lifecycle
+  app.on('activate', () => {
+    if (BrowserWindow.getAllWindows().length === 0) {
+      createMainWindow();
+    }
+  });
+});
+
+app.on('will-quit', () => {
+  hotkeyManager.unregisterAll();
+});
+
+app.on('window-all-closed', () => {
+  if (process.platform !== 'darwin') {
+    app.quit();
+  }
+});
+
+// IPC Handler: Desktop Capturer Sources
+ipcMain.handle('capture:getSources', async (_event, options) => {
+  try {
+    const sources = await desktopCapturer.getSources({
+      types: options?.types || ['screen', 'window'],
+      thumbnailSize: options?.thumbnailSize || { width: 320, height: 180 },
+      fetchWindowIcons: true
+    });
+    return sources.map(s => ({
+      id: s.id,
+      name: s.name,
+      thumbnail: s.thumbnail.toDataURL(),
+      appIcon: s.appIcon ? s.appIcon.toDataURL() : null,
+      display_id: s.display_id
+    }));
+  } catch (err) {
+    console.error('desktopCapturer error:', err);
+    return [];
+  }
+});
+
+// IPC Handler: Configurations
+ipcMain.handle('config:get', () => storageService.getConfig());
+ipcMain.handle('config:save', (_event, newConfig) => {
+  const res = storageService.saveConfig(newConfig);
+  // Re-register hotkeys if hotkeys config changed
+  if (newConfig.hotkeys) {
+    const mainWin = getMainWindow();
+    hotkeyManager.registerHotkeys(mainWin, newConfig.hotkeys, {
+      onRecordStop: () => mainWin?.webContents.send('hotkey:trigger', 'recordStop'),
+      onPauseResume: () => mainWin?.webContents.send('hotkey:trigger', 'pauseResume'),
+      onScreenshot: () => mainWin?.webContents.send('hotkey:trigger', 'screenshot'),
+      onToggleDrawing: () => createDrawingOverlay()
+    });
+  }
+  return res;
+});
+
+// IPC Handler: Telemetry
+ipcMain.handle('system:telemetry', () => systemInfoService.getSystemTelemetry());
+
+// IPC Handler: Storage & Files
+ipcMain.handle('storage:getRecordings', () => storageService.getRecordings());
+ipcMain.handle('storage:openFolder', () => storageService.openOutputFolder());
+ipcMain.handle('storage:openFile', (_event, filePath) => storageService.openFile(filePath));
+ipcMain.handle('storage:showInFolder', (_event, filePath) => storageService.showInFolder(filePath));
+
+ipcMain.handle('storage:saveBuffer', async (_event, { arrayBuffer, extension = 'webm', defectData = {} }) => {
+  try {
+    const config = storageService.getConfig();
+    const outputDir = config.outputDirectory;
+    storageService.ensureDirectory(outputDir);
+
+    const now = new Date();
+    const timestamp = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}_${String(now.getHours()).padStart(2, '0')}-${String(now.getMinutes()).padStart(2, '0')}-${String(now.getSeconds()).padStart(2, '0')}`;
+    const filename = `QACapture_${timestamp}.${extension}`;
+    const fullPath = path.join(outputDir, filename);
+
+    const buffer = Buffer.from(arrayBuffer);
+    fs.writeFileSync(fullPath, buffer);
+    console.log(`Saved recording: ${fullPath} (${buffer.length} bytes)`);
+
+    // Auto generate QA defect report if enabled
+    let reportResult = null;
+    if (config.qa.autoGenerateBugReport) {
+      reportResult = defectReportService.generateReport(fullPath, defectData);
+    }
+
+    return {
+      success: true,
+      filePath: fullPath,
+      filename,
+      report: reportResult
+    };
+  } catch (err) {
+    console.error('Failed to save recording buffer:', err);
+    return { success: false, error: err.message };
+  }
+});
+
+ipcMain.handle('storage:saveScreenshot', async (_event, { dataUrl, defectData = {} }) => {
+  try {
+    const config = storageService.getConfig();
+    const outputDir = config.outputDirectory;
+    storageService.ensureDirectory(outputDir);
+
+    const base64Data = dataUrl.replace(/^data:image\/png;base64,/, '');
+    const now = new Date();
+    const timestamp = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}_${String(now.getHours()).padStart(2, '0')}-${String(now.getMinutes()).padStart(2, '0')}-${String(now.getSeconds()).padStart(2, '0')}`;
+    const filename = `QAScreenshot_${timestamp}.png`;
+    const fullPath = path.join(outputDir, filename);
+
+    fs.writeFileSync(fullPath, Buffer.from(base64Data, 'base64'));
+
+    let reportResult = null;
+    if (config.qa.autoGenerateBugReport) {
+      reportResult = defectReportService.generateReport(fullPath, defectData);
+    }
+
+    return {
+      success: true,
+      filePath: fullPath,
+      filename,
+      report: reportResult
+    };
+  } catch (err) {
+    console.error('Failed to save screenshot:', err);
+    return { success: false, error: err.message };
+  }
+});
+
+ipcMain.handle('defect:generateReport', (_event, { mediaFilePath, defectData }) => {
+  return defectReportService.generateReport(mediaFilePath, defectData);
+});
+
+// IPC Handler: Overlays
+ipcMain.handle('overlay:toggleSelection', (_event, show) => {
+  const mainWin = getMainWindow();
+  if (show) {
+    const selWin = createSelectionOverlay(null, (bounds) => {
+      if (mainWin && !mainWin.isDestroyed()) {
+        mainWin.webContents.send('overlay:boundsChange', bounds);
+      }
+    });
+    return { visible: true };
+  } else {
+    closeSelectionOverlay();
+    return { visible: false };
+  }
+});
+
+ipcMain.handle('overlay:toggleDrawing', () => {
+  const drawWin = createDrawingOverlay();
+  return { visible: !!drawWin };
+});
+
+// IPC from Selection Overlay
+ipcMain.on('overlay:action', (_event, action, payload) => {
+  const mainWin = getMainWindow();
+  if (mainWin && !mainWin.isDestroyed()) {
+    mainWin.webContents.send('overlay:action', action, payload);
+  }
+});
+
+ipcMain.on('overlay:close', () => {
+  closeSelectionOverlay();
+  const mainWin = getMainWindow();
+  if (mainWin && !mainWin.isDestroyed()) {
+    mainWin.webContents.send('overlay:action', 'overlayClosed');
+  }
+});
+
+ipcMain.on('overlay:setPreset', (_event, preset) => {
+  const selWin = getSelectionOverlay();
+  if (!selWin) return;
+
+  const currentBounds = selWin.getBounds();
+  let targetW = 1280;
+  let targetH = 720;
+
+  if (preset === '1080p') { targetW = 1920; targetH = 1080; }
+  else if (preset === '720p') { targetW = 1280; targetH = 720; }
+  else if (preset === '480p') { targetW = 854; targetH = 480; }
+  else if (preset === 'square') { targetW = 800; targetH = 800; }
+
+  selWin.setBounds({
+    x: currentBounds.x,
+    y: currentBounds.y,
+    width: targetW,
+    height: targetH + 40
+  });
+});
+
+// IPC from Drawing Overlay
+ipcMain.on('drawing:close', () => {
+  closeDrawingOverlay();
+});
+
+ipcMain.on('drawing:action', (_event, action, payload) => {
+  const mainWin = getMainWindow();
+  if (mainWin && !mainWin.isDestroyed()) {
+    mainWin.webContents.send('overlay:action', action, payload);
+  }
+});
+
+// Window controls
+ipcMain.handle('window:minimize', () => getMainWindow()?.minimize());
+ipcMain.handle('window:maximize', () => {
+  const win = getMainWindow();
+  if (!win) return;
+  if (win.isMaximized()) win.unmaximize();
+  else win.maximize();
+});
+ipcMain.handle('window:close', () => getMainWindow()?.close());

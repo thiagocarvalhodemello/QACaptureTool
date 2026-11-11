@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Target Area Frame</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+    }
+
+    body {
+      background: transparent;
+      overflow: hidden;
+      width: 100vw;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    /* Top Control Bar (Bandicam-style) */
+    .selection-header {
+      height: 38px;
+      background-color: #0d131f;
+      border: 1px solid #10b981;
+      border-bottom: none;
+      border-radius: 8px 8px 0 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 10px;
+      -webkit-app-region: drag;
+      color: #f1f5f9;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.5);
+    }
+
+    .header-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .bug-badge {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 11px;
+      font-weight: 800;
+      color: #10b981;
+      letter-spacing: 0.5px;
+    }
+
+    .bug-icon {
+      width: 16px;
+      height: 16px;
+    }
+
+    .dim-label {
+      font-family: ui-monospace, monospace;
+      font-size: 11px;
+      color: #38bdf8;
+      background: #1e293b;
+      padding: 2px 6px;
+      border-radius: 4px;
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      -webkit-app-region: no-drag;
+    }
+
+    .mini-btn {
+      background: #1e293b;
+      border: 1px solid #334155;
+      color: #f8fafc;
+      padding: 4px 8px;
+      border-radius: 4px;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .mini-btn:hover {
+      background: #334155;
+      border-color: #38bdf8;
+    }
+
+    .btn-rec {
+      background: #ef4444;
+      border-color: #f87171;
+      color: #fff;
+    }
+
+    .btn-rec:hover {
+      background: #dc2626;
+    }
+
+    .btn-close {
+      background: transparent;
+      border: none;
+      color: #94a3b8;
+      font-size: 14px;
+      cursor: pointer;
+      padding: 2px 6px;
+    }
+
+    .btn-close:hover {
+      color: #ef4444;
+    }
+
+    .preset-select {
+      background: #1e293b;
+      color: #38bdf8;
+      border: 1px solid #334155;
+      border-radius: 4px;
+      font-size: 11px;
+      padding: 3px 6px;
+      outline: none;
+    }
+
+    /* Hollow Transparent Recording Viewport */
+    .selection-viewport {
+      flex: 1;
+      border: 2px dashed #10b981;
+      border-radius: 0 0 8px 8px;
+      background: rgba(16, 185, 129, 0.03);
+      position: relative;
+      pointer-events: none;
+    }
+
+    /* Corner Crosshairs */
+    .crosshair-tl { position: absolute; top: 6px; left: 6px; width: 14px; height: 14px; border-top: 3px solid #10b981; border-left: 3px solid #10b981; }
+    .crosshair-tr { position: absolute; top: 6px; right: 6px; width: 14px; height: 14px; border-top: 3px solid #10b981; border-right: 3px solid #10b981; }
+    .crosshair-bl { position: absolute; bottom: 6px; left: 6px; width: 14px; height: 14px; border-bottom: 3px solid #10b981; border-left: 3px solid #10b981; }
+    .crosshair-br { position: absolute; bottom: 6px; right: 6px; width: 14px; height: 14px; border-bottom: 3px solid #10b981; border-right: 3px solid #10b981; }
+  </style>
+</head>
+<body>
+  <div class="selection-header">
+    <div class="header-left">
+      <div class="bug-badge">
+        <img src="../../../assets/icons/bug-icon.svg" class="bug-icon" alt="Bug">
+        <span>QA TARGET</span>
+      </div>
+      <span id="labelDim" class="dim-label">1280 × 720</span>
+      <select id="selPreset" class="preset-select">
+        <option value="custom">Preset Size</option>
+        <option value="1080p">1920 × 1080 (FHD)</option>
+        <option value="720p">1280 × 720 (HD)</option>
+        <option value="480p">854 × 480 (SD)</option>
+        <option value="square">800 × 800 (1:1)</option>
+      </select>
+    </div>
+
+    <div class="header-actions">
+      <button id="btnOverlayRec" class="mini-btn btn-rec">REC</button>
+      <button id="btnOverlaySnap" class="mini-btn">SNAP</button>
+      <button id="btnOverlayClose" class="btn-close" title="Close Frame">✕</button>
+    </div>
+  </div>
+
+  <div class="selection-viewport">
+    <div class="crosshair-tl"></div>
+    <div class="crosshair-tr"></div>
+    <div class="crosshair-bl"></div>
+    <div class="crosshair-br"></div>
+  </div>
+
+  <script>
+    const labelDim = document.getElementById('labelDim');
+    const selPreset = document.getElementById('selPreset');
+    const btnOverlayRec = document.getElementById('btnOverlayRec');
+    const btnOverlaySnap = document.getElementById('btnOverlaySnap');
+    const btnOverlayClose = document.getElementById('btnOverlayClose');
+
+    function updateSizeDisplay() {
+      labelDim.textContent = `${window.innerWidth} × ${window.innerHeight - 38}`;
+    }
+
+    window.addEventListener('resize', updateSizeDisplay);
+    updateSizeDisplay();
+
+    selPreset.addEventListener('change', (e) => {
+      if (e.target.value !== 'custom') {
+        window.overlayAPI.setPreset(e.target.value);
+      }
+    });
+
+    btnOverlayRec.addEventListener('click', () => {
+      window.overlayAPI.triggerAction('recordStop');
+    });
+
+    btnOverlaySnap.addEventListener('click', () => {
+      window.overlayAPI.triggerAction('screenshot');
+    });
+
+    btnOverlayClose.addEventListener('click', () => {
+      window.overlayAPI.close();
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,110 @@
+const fs = require('fs');
+const path = require('path');
+const { app, shell } = require('electron');
+const { DEFAULT_CONFIG } = require('../config');
+
+class StorageService {
+  constructor() {
+    this.userDataPath = app ? app.getPath('userData') : path.join(__dirname, '../../temp');
+    this.configFile = path.join(this.userDataPath, 'qacapture_config.json');
+    this.historyFile = path.join(this.userDataPath, 'qacapture_history.json');
+    this.config = this.loadConfig();
+    this.ensureDirectory(this.config.outputDirectory);
+  }
+
+  ensureDirectory(dirPath) {
+    try {
+      if (!fs.existsSync(dirPath)) {
+        fs.mkdirSync(dirPath, { recursive: true });
+      }
+    } catch (err) {
+      console.error('Failed to create directory:', dirPath, err);
+    }
+  }
+
+  loadConfig() {
+    try {
+      if (fs.existsSync(this.configFile)) {
+        const raw = fs.readFileSync(this.configFile, 'utf8');
+        const parsed = JSON.parse(raw);
+        return { ...DEFAULT_CONFIG, ...parsed };
+      }
+    } catch (err) {
+      console.warn('Could not read config file, using defaults:', err.message);
+    }
+    return { ...DEFAULT_CONFIG };
+  }
+
+  saveConfig(newConfig) {
+    this.config = { ...this.config, ...newConfig };
+    try {
+      this.ensureDirectory(this.userDataPath);
+      fs.writeFileSync(this.configFile, JSON.stringify(this.config, null, 2), 'utf8');
+      this.ensureDirectory(this.config.outputDirectory);
+      return { success: true };
+    } catch (err) {
+      console.error('Failed to save config:', err);
+      return { success: false, error: err.message };
+    }
+  }
+
+  getConfig() {
+    return this.config;
+  }
+
+  getRecordings() {
+    try {
+      const outputDir = this.config.outputDirectory;
+      if (!fs.existsSync(outputDir)) return [];
+
+      const files = fs.readdirSync(outputDir);
+      return files
+        .filter(f => /\.(webm|mp4|png|jpg|json|md)$/i.test(f))
+        .map(f => {
+          const fullPath = path.join(outputDir, f);
+          const stat = fs.statSync(fullPath);
+          return {
+            filename: f,
+            path: fullPath,
+            size: stat.size,
+            created: stat.birthtime,
+            type: path.extname(f).toLowerCase().replace('.', '')
+          };
+        })
+        .sort((a, b) => b.created - a.created);
+    } catch (err) {
+      console.error('Failed to list recordings:', err);
+      return [];
+    }
+  }
+
+  openOutputFolder() {
+    try {
+      this.ensureDirectory(this.config.outputDirectory);
+      shell.openPath(this.config.outputDirectory);
+      return { success: true };
+    } catch (err) {
+      return { success: false, error: err.message };
+    }
+  }
+
+  openFile(filePath) {
+    try {
+      shell.openPath(filePath);
+      return { success: true };
+    } catch (err) {
+      return { success: false, error: err.message };
+    }
+  }
+
+  showInFolder(filePath) {
+    try {
+      shell.showItemInFolder(filePath);
+      return { success: true };
+    } catch (err) {
+      return { success: false, error: err.message };
+    }
+  }
+}
+
+module.exports = new StorageService();

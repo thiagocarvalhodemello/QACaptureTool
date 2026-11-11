@@ -1,0 +1,65 @@
+const os = require('os');
+const { screen } = require('electron');
+
+class SystemInfoService {
+  getSystemTelemetry() {
+    const primaryDisplay = screen ? screen.getPrimaryDisplay() : { size: { width: 1920, height: 1080 }, scaleFactor: 1 };
+    const allDisplays = screen ? screen.getAllDisplays() : [primaryDisplay];
+
+    const cpus = os.cpus();
+    const cpuModel = cpus && cpus.length > 0 ? cpus[0].model : 'Unknown Processor';
+    const cpuCores = cpus ? cpus.length : 1;
+
+    const totalRamBytes = os.totalmem();
+    const freeRamBytes = os.freemem();
+    const totalRamGB = (totalRamBytes / (1024 ** 3)).toFixed(2);
+    const freeRamGB = (freeRamBytes / (1024 ** 3)).toFixed(2);
+
+    let osName = os.type();
+    if (osName === 'Windows_NT') {
+      const release = os.release();
+      const major = parseInt(release.split('.')[0], 10);
+      const build = parseInt(release.split('.')[2], 10);
+      if (major >= 10) {
+        osName = build >= 22000 ? 'Windows 11' : 'Windows 10';
+      }
+    }
+
+    return {
+      os: {
+        name: osName,
+        platform: os.platform(),
+        release: os.release(),
+        arch: os.arch(),
+        hostname: os.hostname(),
+        username: os.userInfo().username
+      },
+      hardware: {
+        cpuModel,
+        cpuCores,
+        totalRamGB: `${totalRamGB} GB`,
+        freeRamGB: `${freeRamGB} GB`,
+        usedRamPercent: Math.round(((totalRamBytes - freeRamBytes) / totalRamBytes) * 100)
+      },
+      display: {
+        primaryResolution: `${primaryDisplay.size.width}x${primaryDisplay.size.height}`,
+        scaleFactor: primaryDisplay.scaleFactor || 1,
+        monitorsCount: allDisplays.length,
+        displays: allDisplays.map((d, index) => ({
+          id: d.id,
+          name: `Display ${index + 1}`,
+          bounds: d.bounds,
+          scaleFactor: d.scaleFactor
+        }))
+      },
+      environment: {
+        nodeVersion: process.versions.node,
+        electronVersion: process.versions.electron,
+        chromeVersion: process.versions.chrome,
+        recordedAt: new Date().toISOString()
+      }
+    };
+  }
+}
+
+module.exports = new SystemInfoService();
