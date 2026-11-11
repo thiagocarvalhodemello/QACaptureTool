@@ -29,7 +29,8 @@ function createMiniController() {
     webPreferences: {
       preload: path.join(__dirname, '../../preload/miniPreload.js'),
       nodeIntegration: false,
-      contextIsolation: true
+      contextIsolation: true,
+      backgroundThrottling: false
     }
   });
 

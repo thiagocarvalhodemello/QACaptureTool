@@ -17,6 +17,13 @@ const systemInfoService = require('./services/systemInfoService');
 const defectReportService = require('./services/defectReportService');
 const hotkeyManager = require('./services/hotkeyManager');
 
+// Optimize performance and ensure buttery fluidity during background recording
+app.commandLine.appendSwitch('disable-background-timer-throttling');
+app.commandLine.appendSwitch('disable-backgrounding-occluded-windows');
+app.commandLine.appendSwitch('disable-renderer-backgrounding');
+app.commandLine.appendSwitch('enable-gpu-rasterization');
+app.commandLine.appendSwitch('enable-zero-copy');
+
 // Enforce single instance lock
 const gotTheLock = app.requestSingleInstanceLock();
 if (!gotTheLock) {

@@ -79,14 +79,14 @@ class CaptureEngine {
         return micStream;
       }
 
-      const targetFps = customConstraints.fps || 30;
+      const targetFps = customConstraints.fps || 60;
       const constraints = {
         audio: false,
         video: {
           mandatory: {
             chromeMediaSource: 'desktop',
             chromeMediaSourceId: sourceId,
-            minFrameRate: Math.min(15, targetFps),
+            minFrameRate: Math.min(30, targetFps),
             maxFrameRate: targetFps
           }
         }
@@ -133,78 +133,84 @@ class CaptureEngine {
 
     const combinedTracks = [];
 
-    // Continuous Frame Compositor: Ensures 100% complete duration and crops target rectangle cleanly
+    // Hardware-Accelerated Video Pipeline:
+    // For Full Desktop ('screen'), Application Window ('window'), and Game ('game'),
+    // record the native GPU direct video track to deliver 100% fluid, buttery-smooth 60 FPS motion without CPU overhead.
     if (this.activeStream && this.activeStream.getVideoTracks().length > 0 && options.mode !== 'audio') {
-      try {
-        this.hiddenVideo = document.createElement('video');
-        this.hiddenVideo.muted = true;
-        this.hiddenVideo.playsInline = true;
-        this.hiddenVideo.srcObject = this.activeStream;
-        await this.hiddenVideo.play();
+      const nativeVideoTrack = this.activeStream.getVideoTracks()[0];
 
-        // Wait for video dimensions
-        if (!this.hiddenVideo.videoWidth) {
-          await new Promise((resolve) => {
-            this.hiddenVideo.onloadedmetadata = () => resolve();
-            setTimeout(resolve, 350);
-          });
-        }
+      if (options.mode !== 'rectangle' || !this.targetBounds) {
+        console.log(`[CaptureEngine] Active direct GPU hardware stream for mode: ${options.mode} (Full Fluidity)`);
+        combinedTracks.push(nativeVideoTrack);
+      } else {
+        // Targeted Rectangle Cropping: Crops out frame borders and top header cleanly
+        try {
+          this.hiddenVideo = document.createElement('video');
+          this.hiddenVideo.muted = true;
+          this.hiddenVideo.playsInline = true;
+          this.hiddenVideo.srcObject = this.activeStream;
+          await this.hiddenVideo.play();
 
-        const vWidth = this.hiddenVideo.videoWidth || 1920;
-        const vHeight = this.hiddenVideo.videoHeight || 1080;
+          // Wait for video dimensions
+          if (!this.hiddenVideo.videoWidth) {
+            await new Promise((resolve) => {
+              this.hiddenVideo.onloadedmetadata = () => resolve();
+              setTimeout(resolve, 350);
+            });
+          }
 
-        let drawX = 0;
-        let drawY = 0;
-        let drawW = vWidth;
-        let drawH = vHeight;
-        let outW = vWidth;
-        let outH = vHeight;
+          const vWidth = this.hiddenVideo.videoWidth || 1920;
+          const vHeight = this.hiddenVideo.videoHeight || 1080;
 
-        // If rectangle mode, strictly crop to target area inside frame (excluding top bar/dropdowns)
-        if (options.mode === 'rectangle' && this.targetBounds) {
           const tb = this.targetBounds;
           const scaleX = vWidth / (window.screen.width || vWidth);
           const scaleY = vHeight / (window.screen.height || vHeight);
 
-          drawX = Math.max(0, Math.round(tb.x * scaleX));
-          drawY = Math.max(0, Math.round(tb.y * scaleY));
-          drawW = Math.min(vWidth - drawX, Math.round(tb.width * scaleX));
-          drawH = Math.min(vHeight - drawY, Math.round(tb.height * scaleY));
+          const drawX = Math.max(0, Math.round(tb.x * scaleX));
+          const drawY = Math.max(0, Math.round(tb.y * scaleY));
+          const drawW = Math.min(vWidth - drawX, Math.round(tb.width * scaleX));
+          const drawH = Math.min(vHeight - drawY, Math.round(tb.height * scaleY));
 
           // Enforce even dimensions for H.264/AVC compatibility
-          outW = drawW - (drawW % 2);
-          outH = drawH - (drawH % 2);
-        } else {
-          outW = vWidth - (vWidth % 2);
-          outH = vHeight - (vHeight % 2);
-        }
+          const outW = drawW - (drawW % 2);
+          const outH = drawH - (drawH % 2);
 
-        this.compositorCanvas = document.createElement('canvas');
-        this.compositorCanvas.width = outW;
-        this.compositorCanvas.height = outH;
-        this.compositorCtx = this.compositorCanvas.getContext('2d', { alpha: false, desynchronized: true });
+          this.compositorCanvas = document.createElement('canvas');
+          this.compositorCanvas.width = outW;
+          this.compositorCanvas.height = outH;
+          this.compositorCtx = this.compositorCanvas.getContext('2d', { alpha: false, desynchronized: true });
 
-        // Immediate first frame
-        if (this.hiddenVideo.readyState >= 2) {
-          this.compositorCtx.drawImage(this.hiddenVideo, drawX, drawY, drawW, drawH, 0, 0, outW, outH);
-        }
-
-        // Continuous stream at exact target framerate
-        const continuousStream = this.compositorCanvas.captureStream(fps);
-        const continuousVideoTrack = continuousStream.getVideoTracks()[0];
-        combinedTracks.push(continuousVideoTrack);
-
-        // Active draw loop delivering frames constantly from start to finish
-        const frameIntervalMs = 1000 / fps;
-        this.compositorInterval = setInterval(() => {
-          if (!this.isRecording) return;
-          if (this.hiddenVideo && this.hiddenVideo.readyState >= 2) {
+          // Immediate first frame
+          if (this.hiddenVideo.readyState >= 2) {
             this.compositorCtx.drawImage(this.hiddenVideo, drawX, drawY, drawW, drawH, 0, 0, outW, outH);
           }
-        }, frameIntervalMs);
-      } catch (err) {
-        console.warn('Compositor fallback to direct track:', err);
-        combinedTracks.push(this.activeStream.getVideoTracks()[0]);
+
+          // Continuous stream at exact target framerate
+          const continuousStream = this.compositorCanvas.captureStream(fps);
+          const continuousVideoTrack = continuousStream.getVideoTracks()[0];
+          combinedTracks.push(continuousVideoTrack);
+
+          // Use requestVideoFrameCallback synchronized with hardware frame presentation
+          const renderFrame = () => {
+            if (!this.isRecording) return;
+            if (this.hiddenVideo && this.hiddenVideo.readyState >= 2) {
+              this.compositorCtx.drawImage(this.hiddenVideo, drawX, drawY, drawW, drawH, 0, 0, outW, outH);
+            }
+            if (this.hiddenVideo && 'requestVideoFrameCallback' in this.hiddenVideo) {
+              this.hiddenVideo.requestVideoFrameCallback(renderFrame);
+            }
+          };
+
+          if ('requestVideoFrameCallback' in this.hiddenVideo) {
+            this.hiddenVideo.requestVideoFrameCallback(renderFrame);
+          } else {
+            const frameIntervalMs = 1000 / fps;
+            this.compositorInterval = setInterval(renderFrame, frameIntervalMs);
+          }
+        } catch (err) {
+          console.warn('[CaptureEngine] Cropping compositor fallback to native track:', err);
+          combinedTracks.push(nativeVideoTrack);
+        }
       }
     }
 

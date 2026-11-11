@@ -36,7 +36,8 @@ function createSelectionOverlay(initialBounds, onBoundsChange) {
     webPreferences: {
       preload: path.join(__dirname, '../../preload/overlayPreload.js'),
       nodeIntegration: false,
-      contextIsolation: true
+      contextIsolation: true,
+      backgroundThrottling: false
     }
   });
 
