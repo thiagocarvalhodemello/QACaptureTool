@@ -9,13 +9,13 @@ function createMainWindow() {
     : path.join(__dirname, '../../../assets/icons/icon.png');
 
   mainWindowInstance = new BrowserWindow({
-    width: 980,
-    height: 680,
+    width: 990,
+    height: 700,
     minWidth: 840,
-    minHeight: 560,
+    minHeight: 580,
     backgroundColor: '#0c1017',
     icon: iconPath,
-    title: 'QACapture - High-Precision Defect & Screen Recording Studio',
+    title: 'QACaptureTool - Defect & Screen Studio',
     webPreferences: {
       preload: path.join(__dirname, '../../preload/index.js'),
       nodeIntegration: false,

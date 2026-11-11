@@ -1,4 +1,4 @@
-const { BrowserWindow, screen } = require('electron');
+const { BrowserWindow, screen, ipcMain } = require('electron');
 const path = require('path');
 
 let selectionWindow = null;
@@ -22,9 +22,9 @@ function createSelectionOverlay(initialBounds, onBoundsChange) {
     x: defaultBounds.x,
     y: defaultBounds.y,
     width: defaultBounds.width,
-    height: defaultBounds.height + 40, // extra height for top control bar
+    height: defaultBounds.height + 40,
     minWidth: 400,
-    minHeight: 300,
+    minHeight: 250,
     frame: false,
     transparent: true,
     alwaysOnTop: true,
@@ -44,7 +44,7 @@ function createSelectionOverlay(initialBounds, onBoundsChange) {
     const b = selectionWindow.getBounds();
     const targetArea = {
       x: b.x,
-      y: b.y + 40, // offset for top control header
+      y: b.y + 40,
       width: b.width,
       height: b.height - 40
     };

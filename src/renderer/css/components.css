@@ -452,6 +452,62 @@
   color: var(--accent-cyan);
 }
 
+/* Save Settings Action Bar */
+.save-settings-bar {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-top: 16px;
+  padding: 14px 16px;
+  background-color: var(--bg-secondary);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-color);
+}
+
+.primary-action-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background-color: var(--accent-green);
+  color: #0c1017;
+  font-size: 13px;
+  font-weight: 800;
+  padding: 10px 20px;
+  border-radius: var(--radius-sm);
+  border: none;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  box-shadow: 0 0 12px var(--accent-green-glow);
+}
+
+.primary-action-btn:hover {
+  background-color: #34d399;
+  transform: translateY(-1px);
+  box-shadow: 0 0 18px var(--accent-green-glow);
+}
+
+.primary-action-btn:active {
+  transform: translateY(1px);
+}
+
+.save-confirmation-alert {
+  display: flex;
+  align-items: center;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--accent-green);
+  background-color: rgba(16, 185, 129, 0.15);
+  border: 1px solid rgba(16, 185, 129, 0.4);
+  padding: 6px 14px;
+  border-radius: var(--radius-sm);
+  transition: opacity 0.3s ease;
+}
+
+.save-confirmation-alert.hidden {
+  display: none;
+  opacity: 0;
+}
+
 .settings-two-col {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -592,6 +648,7 @@
 .badge-video { background-color: rgba(239, 68, 68, 0.2); color: #ef4444; border: 1px solid #ef4444; }
 .badge-image { background-color: rgba(6, 182, 212, 0.2); color: #06b6d4; border: 1px solid #06b6d4; }
 .badge-doc { background-color: rgba(16, 185, 129, 0.2); color: #10b981; border: 1px solid #10b981; }
+.badge-sub { background-color: rgba(245, 158, 11, 0.2); color: #f59e0b; border: 1px solid #f59e0b; }
 
 .item-name {
   font-size: 13px;
@@ -675,6 +732,16 @@
   display: flex;
   flex-direction: column;
   gap: 4px;
+}
+
+.meta-box.highlight-author {
+  border: 1px solid var(--accent-green);
+  background: rgba(16, 185, 129, 0.08);
+}
+
+.meta-box.highlight-author .meta-val {
+  color: var(--accent-green);
+  font-size: 13px;
 }
 
 .meta-label {

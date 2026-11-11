@@ -9,6 +9,8 @@ document.addEventListener('DOMContentLoaded', async () => {
   const btnRefreshLibrary = document.getElementById('btnRefreshLibrary');
   const btnOpenLibraryFolder = document.getElementById('btnOpenLibraryFolder');
   const btnBrowseOutput = document.getElementById('btnBrowseOutput');
+  const btnSaveSettings = document.getElementById('btnSaveSettings');
+  const saveConfirmationAlert = document.getElementById('saveConfirmationAlert');
 
   const recBtnLabel = document.getElementById('recBtnLabel');
   const statusBadge = document.getElementById('statusBadge');
@@ -21,20 +23,85 @@ document.addEventListener('DOMContentLoaded', async () => {
   const previewResolution = document.getElementById('previewResolution');
   const inputOutputDir = document.getElementById('inputOutputDir');
   const recordingsList = document.getElementById('recordingsList');
+  const selLanguage = document.getElementById('selLanguage');
+  const chkGenerateCaptions = document.getElementById('chkGenerateCaptions');
 
-  // Audio Meters
+  // Load config
+  let appConfig = await window.qaAPI.getConfig();
+
+  // Initialize i18n
+  const i18n = new window.I18nManager(appConfig.language || 'en');
+  if (selLanguage) {
+    selLanguage.value = appConfig.language || 'en';
+  }
+  i18n.applyTranslations();
+
+  // Audio Meters & Captions
   const audioMeter = new window.AudioMeterManager('sysVuFill', 'micVuFill');
   const captureEngine = new window.CaptureEngine(audioMeter);
+  const captionGenerator = new window.CaptionGenerator();
 
-  let appConfig = await window.qaAPI.getConfig();
   let currentMode = 'screen';
   let availableSources = [];
   let selectedSource = null;
 
-  // Initialize output dir input
+  // Initialize values from config
   if (inputOutputDir) {
     inputOutputDir.value = appConfig.outputDirectory;
   }
+  if (chkGenerateCaptions) {
+    chkGenerateCaptions.checked = appConfig.recording?.generateCaptions ?? true;
+  }
+
+  // Language Change Listener
+  selLanguage?.addEventListener('change', (e) => {
+    const selectedLang = e.target.value;
+    i18n.setLanguage(selectedLang);
+  });
+
+  // Save Settings Handler with visual confirmation
+  btnSaveSettings?.addEventListener('click', async () => {
+    const updatedConfig = {
+      language: selLanguage ? selLanguage.value : 'en',
+      outputDirectory: inputOutputDir ? inputOutputDir.value : appConfig.outputDirectory,
+      recording: {
+        ...appConfig.recording,
+        format: document.getElementById('selFormat')?.value || 'webm',
+        fps: parseInt(document.getElementById('selFps')?.value || '30', 10),
+        videoBitrate: parseInt(document.getElementById('selBitrate')?.value || '8000000', 10),
+        generateCaptions: chkGenerateCaptions ? chkGenerateCaptions.checked : true,
+        showCursor: document.getElementById('chkShowCursor')?.checked ?? true,
+        includeSystemAudio: document.getElementById('chkSysAudio')?.checked ?? true,
+        includeMicrophone: document.getElementById('chkMicAudio')?.checked ?? true
+      },
+      qa: {
+        ...appConfig.qa,
+        autoGenerateBugReport: document.getElementById('chkAutoDefectReport')?.checked ?? true,
+        includeSystemSpecs: document.getElementById('chkIncludeTelemetry')?.checked ?? true,
+        generateCaptions: chkGenerateCaptions ? chkGenerateCaptions.checked : true
+      }
+    };
+
+    const res = await window.qaAPI.saveConfig(updatedConfig);
+    if (res.success) {
+      appConfig = updatedConfig;
+      // Show visual confirmation alert
+      saveConfirmationAlert.classList.remove('hidden');
+      setTimeout(() => {
+        saveConfirmationAlert.classList.add('hidden');
+      }, 3500);
+    } else {
+      alert('Failed to save settings: ' + res.error);
+    }
+  });
+
+  // Directory Picker
+  btnBrowseOutput?.addEventListener('click', async () => {
+    const selectedPath = await window.qaAPI.selectDirectory();
+    if (selectedPath) {
+      inputOutputDir.value = selectedPath;
+    }
+  });
 
   // Initialize Telemetry
   try {
@@ -73,7 +140,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       currentMode = card.dataset.mode;
 
       if (currentMode === 'rectangle') {
-        // Launch Bandicam-style floating rectangle
+        // Open the floating target rectangle frame
         await window.qaAPI.toggleSelectionOverlay(true);
       } else {
         await window.qaAPI.toggleSelectionOverlay(false);
@@ -95,7 +162,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         return;
       }
 
-      availableSources.forEach((src, idx) => {
+      availableSources.forEach((src) => {
         const opt = document.createElement('option');
         opt.value = src.id;
         opt.textContent = `${src.name} (${src.id.startsWith('screen') ? 'Display' : 'Window'})`;
@@ -145,9 +212,15 @@ document.addEventListener('DOMContentLoaded', async () => {
         const videoBitrate = parseInt(document.getElementById('selBitrate')?.value || '8000000', 10);
         const includeMic = document.getElementById('chkMicAudio')?.checked ?? true;
         const includeSystem = document.getElementById('chkSysAudio')?.checked ?? true;
+        const shouldGenCaptions = chkGenerateCaptions?.checked ?? true;
 
         if (!selectedSource && currentMode !== 'audio') {
           await refreshSources();
+        }
+
+        // Start captions transcription if enabled
+        if (shouldGenCaptions && includeMic) {
+          captionGenerator.start(i18n.getLanguage());
         }
 
         await captureEngine.startRecording({
@@ -160,14 +233,19 @@ document.addEventListener('DOMContentLoaded', async () => {
         }, ({ timecode, sizeMB }) => {
           displayTimecode.textContent = timecode;
           displayFileSize.textContent = `${sizeMB} MB`;
+          // Broadcast live timer to floating target rectangle
+          window.qaAPI.broadcastTick({ timecode, isRecording: true });
         });
 
-        // UI state: Recording
+        // Broadcast recording state to overlay
+        window.qaAPI.broadcastState({ isRecording: true });
+
+        // Update UI
         btnRec.classList.add('recording');
-        recBtnLabel.textContent = 'STOP';
+        recBtnLabel.textContent = i18n.t('stopLabel');
         btnPause.disabled = false;
         statusBadge.className = 'status-badge status-recording';
-        statusText.textContent = 'RECORDING ACTIVE';
+        statusText.textContent = i18n.t('statusRecording');
       } catch (err) {
         console.error('Failed to start recording:', err);
         alert('Could not start recording: ' + err.message);
@@ -175,10 +253,21 @@ document.addEventListener('DOMContentLoaded', async () => {
     } else {
       // STOP RECORDING
       try {
-        statusText.textContent = 'FINALIZING...';
+        statusText.textContent = i18n.t('statusFinalizing');
+        
+        // Stop captions & generate VTT/SRT
+        const captions = captionGenerator.stop();
+        const vttContent = captionGenerator.toVtt();
+        const srtContent = captionGenerator.toSrt();
+        const captionsText = captions.map(c => c.text).join(' ');
+
         const result = await captureEngine.stopRecording();
         if (result && result.arrayBuffer) {
           const defectData = window.BugReportGenerator.getFormData();
+          defectData.captionsText = captionsText;
+          defectData.vttContent = vttContent;
+          defectData.srtContent = srtContent;
+
           const saveRes = await window.qaAPI.saveRecordingBuffer({
             arrayBuffer: result.arrayBuffer,
             extension: 'webm',
@@ -187,18 +276,21 @@ document.addEventListener('DOMContentLoaded', async () => {
 
           if (saveRes.success) {
             statusBadge.className = 'status-badge status-ready';
-            statusText.textContent = 'RECORDING SAVED';
+            statusText.textContent = i18n.t('statusSaved');
             displayTimecode.textContent = '00:00:00';
             displayFileSize.textContent = '0.00 MB';
             setTimeout(() => {
-              statusText.textContent = 'STANDBY / READY';
+              statusText.textContent = i18n.t('statusReady');
             }, 3000);
             loadRecordingsLibrary();
           }
         }
 
+        // Broadcast stop to overlay
+        window.qaAPI.broadcastState({ isRecording: false });
+
         btnRec.classList.remove('recording');
-        recBtnLabel.textContent = 'REC';
+        recBtnLabel.textContent = i18n.t('recLabel');
         btnPause.disabled = true;
       } catch (err) {
         console.error('Error stopping recording:', err);
@@ -215,12 +307,12 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (!captureEngine.isPaused) {
       captureEngine.pauseRecording();
       statusBadge.className = 'status-badge status-paused';
-      statusText.textContent = 'PAUSED';
+      statusText.textContent = i18n.t('statusPaused');
       btnPause.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>';
     } else {
       captureEngine.resumeRecording();
       statusBadge.className = 'status-badge status-recording';
-      statusText.textContent = 'RECORDING ACTIVE';
+      statusText.textContent = i18n.t('statusRecording');
       btnPause.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16"></rect><rect x="14" y="4" width="4" height="16"></rect></svg>';
     }
   });
@@ -232,9 +324,9 @@ document.addEventListener('DOMContentLoaded', async () => {
       const defectData = window.BugReportGenerator.getFormData();
       const res = await window.qaAPI.saveScreenshotBuffer({ dataUrl, defectData });
       if (res.success) {
-        statusText.textContent = 'SCREENSHOT CAPTURED';
+        statusText.textContent = i18n.t('statusScreenshot');
         setTimeout(() => {
-          statusText.textContent = captureEngine.isRecording ? 'RECORDING ACTIVE' : 'STANDBY / READY';
+          statusText.textContent = captureEngine.isRecording ? i18n.t('statusRecording') : i18n.t('statusReady');
         }, 2000);
         loadRecordingsLibrary();
       }
@@ -273,8 +365,8 @@ document.addEventListener('DOMContentLoaded', async () => {
       if (!items || items.length === 0) {
         recordingsList.innerHTML = `
           <div class="empty-state">
-            <p>No recordings found in the output directory yet.</p>
-            <p class="sub">Record a video or capture a screenshot to populate your QA evidence library.</p>
+            <p>${i18n.t('emptyLibraryTitle')}</p>
+            <p class="sub">${i18n.t('emptyLibrarySub')}</p>
           </div>
         `;
         return;
@@ -284,6 +376,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         let badgeClass = 'badge-video';
         if (['png', 'jpg'].includes(item.type)) badgeClass = 'badge-image';
         else if (['md', 'json'].includes(item.type)) badgeClass = 'badge-doc';
+        else if (['vtt', 'srt'].includes(item.type)) badgeClass = 'badge-sub';
 
         const sizeMB = (item.size / (1024 * 1024)).toFixed(2);
         const dateStr = new Date(item.created).toLocaleString();

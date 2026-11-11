@@ -50,7 +50,6 @@ app.whenReady().then(() => {
     }
   });
 
-  // App lifecycle
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) {
       createMainWindow();
@@ -68,7 +67,7 @@ app.on('window-all-closed', () => {
   }
 });
 
-// IPC Handler: Desktop Capturer Sources
+// IPC: Desktop Sources
 ipcMain.handle('capture:getSources', async (_event, options) => {
   try {
     const sources = await desktopCapturer.getSources({
@@ -89,11 +88,10 @@ ipcMain.handle('capture:getSources', async (_event, options) => {
   }
 });
 
-// IPC Handler: Configurations
+// IPC: Configurations
 ipcMain.handle('config:get', () => storageService.getConfig());
 ipcMain.handle('config:save', (_event, newConfig) => {
   const res = storageService.saveConfig(newConfig);
-  // Re-register hotkeys if hotkeys config changed
   if (newConfig.hotkeys) {
     const mainWin = getMainWindow();
     hotkeyManager.registerHotkeys(mainWin, newConfig.hotkeys, {
@@ -106,10 +104,21 @@ ipcMain.handle('config:save', (_event, newConfig) => {
   return res;
 });
 
-// IPC Handler: Telemetry
+// IPC: Directory Picker
+ipcMain.handle('storage:selectDirectory', async () => {
+  const result = await dialog.showOpenDialog(getMainWindow(), {
+    properties: ['openDirectory', 'createDirectory']
+  });
+  if (!result.canceled && result.filePaths.length > 0) {
+    return result.filePaths[0];
+  }
+  return null;
+});
+
+// IPC: Telemetry
 ipcMain.handle('system:telemetry', () => systemInfoService.getSystemTelemetry());
 
-// IPC Handler: Storage & Files
+// IPC: Storage & Files
 ipcMain.handle('storage:getRecordings', () => storageService.getRecordings());
 ipcMain.handle('storage:openFolder', () => storageService.openOutputFolder());
 ipcMain.handle('storage:openFile', (_event, filePath) => storageService.openFile(filePath));
@@ -123,14 +132,13 @@ ipcMain.handle('storage:saveBuffer', async (_event, { arrayBuffer, extension = '
 
     const now = new Date();
     const timestamp = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}_${String(now.getHours()).padStart(2, '0')}-${String(now.getMinutes()).padStart(2, '0')}-${String(now.getSeconds()).padStart(2, '0')}`;
-    const filename = `QACapture_${timestamp}.${extension}`;
+    const filename = `QACaptureTool_${timestamp}.${extension}`;
     const fullPath = path.join(outputDir, filename);
 
     const buffer = Buffer.from(arrayBuffer);
     fs.writeFileSync(fullPath, buffer);
     console.log(`Saved recording: ${fullPath} (${buffer.length} bytes)`);
 
-    // Auto generate QA defect report if enabled
     let reportResult = null;
     if (config.qa.autoGenerateBugReport) {
       reportResult = defectReportService.generateReport(fullPath, defectData);
@@ -183,7 +191,7 @@ ipcMain.handle('defect:generateReport', (_event, { mediaFilePath, defectData }) 
   return defectReportService.generateReport(mediaFilePath, defectData);
 });
 
-// IPC Handler: Overlays
+// IPC: Overlays
 ipcMain.handle('overlay:toggleSelection', (_event, show) => {
   const mainWin = getMainWindow();
   if (show) {
@@ -204,7 +212,30 @@ ipcMain.handle('overlay:toggleDrawing', () => {
   return { visible: !!drawWin };
 });
 
-// IPC from Selection Overlay
+// IPC: Selection Overlay hollow mouse events
+ipcMain.on('overlay:setIgnoreMouseEvents', (_event, { ignore, options }) => {
+  const selWin = getSelectionOverlay();
+  if (selWin && !selWin.isDestroyed()) {
+    selWin.setIgnoreMouseEvents(ignore, options || {});
+  }
+});
+
+// Synchronize recording state & live timer to selection overlay
+ipcMain.on('recorder:broadcastTick', (_event, data) => {
+  const selWin = getSelectionOverlay();
+  if (selWin && !selWin.isDestroyed()) {
+    selWin.webContents.send('recorder:tick', data);
+  }
+});
+
+ipcMain.on('recorder:broadcastState', (_event, state) => {
+  const selWin = getSelectionOverlay();
+  if (selWin && !selWin.isDestroyed()) {
+    selWin.webContents.send('recorder:state', state);
+  }
+});
+
+// Selection Overlay triggers
 ipcMain.on('overlay:action', (_event, action, payload) => {
   const mainWin = getMainWindow();
   if (mainWin && !mainWin.isDestroyed()) {
@@ -241,7 +272,7 @@ ipcMain.on('overlay:setPreset', (_event, preset) => {
   });
 });
 
-// IPC from Drawing Overlay
+// Drawing Overlay controls
 ipcMain.on('drawing:close', () => {
   closeDrawingOverlay();
 });
@@ -253,7 +284,7 @@ ipcMain.on('drawing:action', (_event, action, payload) => {
   }
 });
 
-// Window controls
+// Window Controls
 ipcMain.handle('window:minimize', () => getMainWindow()?.minimize());
 ipcMain.handle('window:maximize', () => {
   const win = getMainWindow();

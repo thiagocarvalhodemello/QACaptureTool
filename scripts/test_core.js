@@ -2,12 +2,13 @@ const fs = require('fs');
 const path = require('path');
 const assert = require('assert');
 
-console.log('--- RUNNING QACAPTURE CORE SYSTEM TESTS ---');
+console.log('--- RUNNING QACAPTURETOOL CORE SYSTEM TESTS ---');
 
 // 1. Test Config & Storage
 console.log('[Test 1] Testing Default Configuration...');
 const { DEFAULT_CONFIG } = require('../src/main/config');
 assert.strictEqual(DEFAULT_CONFIG.version, '1.0.0');
+assert.strictEqual(DEFAULT_CONFIG.language, 'en');
 assert.strictEqual(DEFAULT_CONFIG.recording.fps, 60);
 assert.strictEqual(DEFAULT_CONFIG.hotkeys.recordStop, 'F12');
 console.log('✓ Default configuration matches specification.');
@@ -19,40 +20,50 @@ const telemetry = systemInfoService.getSystemTelemetry();
 assert.ok(telemetry.os.name, 'OS name must be defined');
 assert.ok(telemetry.hardware.cpuModel, 'CPU model must be present');
 assert.ok(telemetry.hardware.totalRamGB, 'Total RAM must be present');
-console.log(`✓ Telemetry collected successfully: ${telemetry.os.name} | ${telemetry.hardware.cpuModel} | ${telemetry.hardware.totalRamGB}`);
+console.log(`✓ Telemetry collected: ${telemetry.os.name} | ${telemetry.hardware.cpuModel} | ${telemetry.hardware.totalRamGB}`);
 
-// 3. Test Defect Report Generation
-console.log('[Test 3] Testing Defect Report Markdown & JSON Generator...');
+// 3. Test Defect Report & Captions Generation
+console.log('[Test 3] Testing Defect Report & Subtitle Generator (.vtt/.srt)...');
 const defectReportService = require('../src/main/services/defectReportService');
 const testMediaFile = path.join(__dirname, '../temp_test_capture.webm');
 fs.writeFileSync(testMediaFile, Buffer.from('mock video data'));
 
 const reportResult = defectReportService.generateReport(testMediaFile, {
-  ticketId: 'BUG-TEST-001',
-  title: 'Automated test suite verification',
+  ticketId: 'BUG-TEST-002',
+  title: 'Automated test suite verification for Thiago Carvalho de Mello',
   severity: 'Critical',
   steps: ['Step 1: Open test app', 'Step 2: Trigger mock error'],
   expected: 'Pass without failure',
-  actual: 'Mock failure reproduced'
+  actual: 'Mock failure reproduced',
+  captionsText: 'Clicking the login button with invalid credentials',
+  vttContent: 'WEBVTT\n\n00:00:01.000 --> 00:00:03.000\nClicking login\n\n',
+  srtContent: '1\n00:00:01,000 --> 00:00:03,000\nClicking login\n\n'
 });
 
 assert.strictEqual(reportResult.success, true);
 assert.ok(fs.existsSync(reportResult.mdFilePath), 'Markdown report must exist');
 assert.ok(fs.existsSync(reportResult.jsonFilePath), 'JSON report must exist');
+assert.ok(fs.existsSync(reportResult.vttFilePath), 'VTT captions must exist');
+assert.ok(fs.existsSync(reportResult.srtFilePath), 'SRT captions must exist');
 
 const mdContent = fs.readFileSync(reportResult.mdFilePath, 'utf8');
-assert.ok(mdContent.includes('[BUG-TEST-001]'), 'MD report must include Ticket ID');
-assert.ok(mdContent.includes('Critical'), 'MD report must include severity');
+assert.ok(mdContent.includes('[BUG-TEST-002]'), 'MD report must include Ticket ID');
+assert.ok(mdContent.includes('Thiago Carvalho de Mello'), 'MD report must include author name');
+assert.ok(mdContent.includes('Voiceover Narration Transcript'), 'MD report must include narration');
 
-console.log('✓ Markdown & JSON defect reports generated successfully:');
+console.log('✓ Markdown, JSON, and Captions files generated successfully:');
 console.log(`   - MD: ${reportResult.mdFilePath}`);
 console.log(`   - JSON: ${reportResult.jsonFilePath}`);
+console.log(`   - VTT: ${reportResult.vttFilePath}`);
+console.log(`   - SRT: ${reportResult.srtFilePath}`);
 
 // Cleanup test files
 try {
   fs.unlinkSync(testMediaFile);
   fs.unlinkSync(reportResult.mdFilePath);
   fs.unlinkSync(reportResult.jsonFilePath);
+  fs.unlinkSync(reportResult.vttFilePath);
+  fs.unlinkSync(reportResult.srtFilePath);
 } catch (_) {}
 
 // 4. Test Icon Assets
@@ -66,4 +77,4 @@ assert.ok(fs.existsSync(iconIco), 'icon.ico must exist');
 assert.ok(fs.existsSync(iconPng), 'icon.png must exist');
 console.log('✓ All application icons verified (SVG, ICO, PNG).');
 
-console.log('--- ALL QACAPTURE TESTS PASSED! ---');
+console.log('--- ALL QACAPTURETOOL TESTS PASSED! ---');

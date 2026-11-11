@@ -21,7 +21,7 @@
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     }
 
-    /* Top Control Bar (Bandicam-style) */
+    /* Top Control Bar */
     .selection-header {
       height: 38px;
       background-color: #0d131f;
@@ -34,7 +34,8 @@
       padding: 0 10px;
       -webkit-app-region: drag;
       color: #f1f5f9;
-      box-shadow: 0 4px 12px rgba(0,0,0,0.5);
+      box-shadow: 0 4px 12px rgba(0,0,0,0.6);
+      pointer-events: auto;
     }
 
     .header-left {
@@ -46,7 +47,7 @@
     .bug-badge {
       display: flex;
       align-items: center;
-      gap: 4px;
+      gap: 5px;
       font-size: 11px;
       font-weight: 800;
       color: #10b981;
@@ -70,15 +71,34 @@
     .header-actions {
       display: flex;
       align-items: center;
-      gap: 6px;
+      gap: 8px;
       -webkit-app-region: no-drag;
+    }
+
+    /* Timer next to REC and SNAP */
+    .overlay-timer {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 13px;
+      font-weight: 800;
+      color: #f1f5f9;
+      background: #1e293b;
+      padding: 2px 7px;
+      border-radius: 4px;
+      border: 1px solid #334155;
+      letter-spacing: 1px;
+    }
+
+    .overlay-timer.recording {
+      color: #ef4444;
+      border-color: #ef4444;
+      box-shadow: 0 0 8px rgba(239, 68, 68, 0.4);
     }
 
     .mini-btn {
       background: #1e293b;
       border: 1px solid #334155;
       color: #f8fafc;
-      padding: 4px 8px;
+      padding: 4px 10px;
       border-radius: 4px;
       font-size: 11px;
       font-weight: 700;
@@ -86,6 +106,7 @@
       display: flex;
       align-items: center;
       gap: 4px;
+      transition: all 0.15s ease;
     }
 
     .mini-btn:hover {
@@ -101,6 +122,17 @@
 
     .btn-rec:hover {
       background: #dc2626;
+    }
+
+    .btn-rec.recording {
+      background: #991b1b;
+      border-color: #ef4444;
+      animation: pulse-mini 1s infinite alternate;
+    }
+
+    @keyframes pulse-mini {
+      0% { transform: scale(1); }
+      100% { transform: scale(1.05); }
     }
 
     .btn-close {
@@ -129,22 +161,21 @@
     /* Hollow Transparent Recording Viewport */
     .selection-viewport {
       flex: 1;
-      border: 2px dashed #10b981;
+      border: 3px dashed #10b981;
       border-radius: 0 0 8px 8px;
-      background: rgba(16, 185, 129, 0.03);
+      background: transparent;
       position: relative;
-      pointer-events: none;
     }
 
     /* Corner Crosshairs */
-    .crosshair-tl { position: absolute; top: 6px; left: 6px; width: 14px; height: 14px; border-top: 3px solid #10b981; border-left: 3px solid #10b981; }
-    .crosshair-tr { position: absolute; top: 6px; right: 6px; width: 14px; height: 14px; border-top: 3px solid #10b981; border-right: 3px solid #10b981; }
-    .crosshair-bl { position: absolute; bottom: 6px; left: 6px; width: 14px; height: 14px; border-bottom: 3px solid #10b981; border-left: 3px solid #10b981; }
-    .crosshair-br { position: absolute; bottom: 6px; right: 6px; width: 14px; height: 14px; border-bottom: 3px solid #10b981; border-right: 3px solid #10b981; }
+    .crosshair-tl { position: absolute; top: 6px; left: 6px; width: 14px; height: 14px; border-top: 3px solid #10b981; border-left: 3px solid #10b981; pointer-events: none; }
+    .crosshair-tr { position: absolute; top: 6px; right: 6px; width: 14px; height: 14px; border-top: 3px solid #10b981; border-right: 3px solid #10b981; pointer-events: none; }
+    .crosshair-bl { position: absolute; bottom: 6px; left: 6px; width: 14px; height: 14px; border-bottom: 3px solid #10b981; border-left: 3px solid #10b981; pointer-events: none; }
+    .crosshair-br { position: absolute; bottom: 6px; right: 6px; width: 14px; height: 14px; border-bottom: 3px solid #10b981; border-right: 3px solid #10b981; pointer-events: none; }
   </style>
 </head>
 <body>
-  <div class="selection-header">
+  <div class="selection-header" id="selectionHeader">
     <div class="header-left">
       <div class="bug-badge">
         <img src="../../../assets/icons/bug-icon.svg" class="bug-icon" alt="Bug">
@@ -161,13 +192,16 @@
     </div>
 
     <div class="header-actions">
+      <!-- Timer next to REC and SNAP -->
+      <span id="overlayTimer" class="overlay-timer">00:00:00</span>
       <button id="btnOverlayRec" class="mini-btn btn-rec">REC</button>
       <button id="btnOverlaySnap" class="mini-btn">SNAP</button>
       <button id="btnOverlayClose" class="btn-close" title="Close Frame">✕</button>
     </div>
   </div>
 
-  <div class="selection-viewport">
+  <!-- Hollow Viewport: Mouse events are forwarded so clicks pass through! -->
+  <div class="selection-viewport" id="selectionViewport">
     <div class="crosshair-tl"></div>
     <div class="crosshair-tr"></div>
     <div class="crosshair-bl"></div>
@@ -175,16 +209,30 @@
   </div>
 
   <script>
+    const header = document.getElementById('selectionHeader');
+    const viewport = document.getElementById('selectionViewport');
     const labelDim = document.getElementById('labelDim');
     const selPreset = document.getElementById('selPreset');
     const btnOverlayRec = document.getElementById('btnOverlayRec');
     const btnOverlaySnap = document.getElementById('btnOverlaySnap');
     const btnOverlayClose = document.getElementById('btnOverlayClose');
+    const overlayTimer = document.getElementById('overlayTimer');
 
+    // Click-through hollow interaction:
+    // When hovering over header, accept mouse events for controls & dragging.
+    header.addEventListener('mouseenter', () => {
+      window.overlayAPI.setIgnoreMouseEvents(false);
+    });
+
+    // When hovering over viewport, ignore mouse events so clicks pass straight to underlying desktop apps!
+    viewport.addEventListener('mouseenter', () => {
+      window.overlayAPI.setIgnoreMouseEvents(true, { forward: true });
+    });
+
+    // Window size display
     function updateSizeDisplay() {
       labelDim.textContent = `${window.innerWidth} × ${window.innerHeight - 38}`;
     }
-
     window.addEventListener('resize', updateSizeDisplay);
     updateSizeDisplay();
 
@@ -204,6 +252,36 @@
 
     btnOverlayClose.addEventListener('click', () => {
       window.overlayAPI.close();
+    });
+
+    // Recording State and Live Timer updates
+    let isCurrentlyRecording = false;
+
+    window.overlayAPI.onRecordingTick((data) => {
+      if (data && data.timecode) {
+        overlayTimer.textContent = data.timecode;
+        if (data.isRecording && !isCurrentlyRecording) {
+          isCurrentlyRecording = true;
+          overlayTimer.classList.add('recording');
+          btnOverlayRec.classList.add('recording');
+          btnOverlayRec.textContent = 'STOP';
+        }
+      }
+    });
+
+    window.overlayAPI.onRecordingState((state) => {
+      if (!state.isRecording) {
+        isCurrentlyRecording = false;
+        overlayTimer.classList.remove('recording');
+        overlayTimer.textContent = '00:00:00';
+        btnOverlayRec.classList.remove('recording');
+        btnOverlayRec.textContent = 'REC';
+      } else {
+        isCurrentlyRecording = true;
+        overlayTimer.classList.add('recording');
+        btnOverlayRec.classList.add('recording');
+        btnOverlayRec.textContent = 'STOP';
+      }
     });
   </script>
 </body>

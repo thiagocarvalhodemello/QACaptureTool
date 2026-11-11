@@ -1,10 +1,10 @@
 {
-  "name": "qacapture",
-  "productName": "QACapture",
+  "name": "qacapturetool",
+  "productName": "QACaptureTool",
   "version": "1.0.0",
   "description": "High-Precision Screen & Defect Recording Studio for Quality Assurance and Software Testing",
   "main": "src/main/index.js",
-  "author": "QACapture Open Source Team",
+  "author": "Thiago Carvalho de Mello",
   "license": "MIT",
   "scripts": {
     "start": "electron .",
@@ -18,9 +18,9 @@
     "test": "node scripts/test_core.js"
   },
   "build": {
-    "appId": "com.qacapture.app",
-    "productName": "QACapture",
-    "copyright": "Copyright © 2026 QACapture Contributors",
+    "appId": "com.qacapturetool.app",
+    "productName": "QACaptureTool",
+    "copyright": "Copyright © 2026 Thiago Carvalho de Mello",
     "directories": {
       "output": "dist"
     },
@@ -49,14 +49,14 @@
       "icon": "assets/icons/icon.ico"
     },
     "portable": {
-      "artifactName": "QACapture-Portable-${version}-${arch}.exe"
+      "artifactName": "QACaptureTool-Portable-${version}-${arch}.exe"
     },
     "nsis": {
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "artifactName": "QACapture-Setup-${version}-${arch}.exe"
+      "artifactName": "QACaptureTool-Setup-${version}-${arch}.exe"
     }
   },
   "devDependencies": {

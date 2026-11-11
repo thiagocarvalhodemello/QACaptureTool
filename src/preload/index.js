@@ -16,16 +16,19 @@ contextBridge.exposeInMainWorld('qaAPI', {
   openOutputFolder: () => ipcRenderer.invoke('storage:openFolder'),
   openFile: (filePath) => ipcRenderer.invoke('storage:openFile', filePath),
   showInFolder: (filePath) => ipcRenderer.invoke('storage:showInFolder', filePath),
+  selectDirectory: () => ipcRenderer.invoke('storage:selectDirectory'),
   saveRecordingBuffer: (data) => ipcRenderer.invoke('storage:saveBuffer', data),
   saveScreenshotBuffer: (data) => ipcRenderer.invoke('storage:saveScreenshot', data),
 
   // Defect Reporting
   generateDefectReport: (data) => ipcRenderer.invoke('defect:generateReport', data),
 
-  // Overlays Coordination
+  // Overlays Coordination & Synchronization
   toggleSelectionOverlay: (show) => ipcRenderer.invoke('overlay:toggleSelection', show),
   setSelectionPreset: (preset) => ipcRenderer.invoke('overlay:setPreset', preset),
   toggleDrawingOverlay: () => ipcRenderer.invoke('overlay:toggleDrawing'),
+  broadcastTick: (data) => ipcRenderer.send('recorder:broadcastTick', data),
+  broadcastState: (state) => ipcRenderer.send('recorder:broadcastState', state),
 
   // Window Controls
   minimizeWindow: () => ipcRenderer.invoke('window:minimize'),

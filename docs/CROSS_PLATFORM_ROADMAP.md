@@ -1,8 +1,12 @@
-# QACapture Cross-Platform Roadmap: macOS & Linux Ports
+# QACaptureTool Cross-Platform Roadmap: macOS & Linux Ports
+
+**Project Name:** QACaptureTool  
+**Subtitle:** DEFECT & SCREEN STUDIO  
+**Lead Developer & Author:** Thiago Carvalho de Mello  
 
 ## Overview
 
-QACapture's core architecture was intentionally selected to enable rapid, seamless cross-platform deployment. Because the presentation layer and state machine are built on standard Web standards and Electron, the user interface, drawing overlay, bug reporting engine, and defect templates are already 100% cross-platform.
+QACaptureTool's core architecture was intentionally selected to enable rapid, seamless cross-platform deployment. Because the presentation layer, localization dictionary, speech captions engine, and state machine are built on standard Web standards and Electron, the user interface, drawing overlay, bug reporting engine, and defect templates are already 100% cross-platform.
 
 This document outlines the targeted native platform abstractions and porting milestones for **macOS** and **Linux**.
 
@@ -16,6 +20,7 @@ This document outlines the targeted native platform abstractions and porting mil
 | **Window Capture** | DWM Window Handle / WGC | CGWindowList / ScreenCaptureKit | XGetImage / Wayland Screencast Portal |
 | **System Audio** | WASAPI Loopback Capture | CoreAudio Process Tap / ScreenCaptureKit Audio | PipeWire Audio Loopback / PulseAudio Monitor |
 | **Microphone** | WASAPI Input | CoreAudio HAL / AVCaptureDevice | ALSA / PulseAudio Source |
+| **Speech Captions** | Web Speech API | Web Speech API / SFSpeechRecognizer | Web Speech API / Vosk / Whisper.cpp |
 | **Hotkeys** | Windows RegisterHotkey API | Carbon Event Hotkeys / Accessibility API | X11 XGrabKey / Wayland Global Shortcuts |
 | **Packaging Target** | `.exe` (Portable & NSIS Setup) | `.dmg` / `.app` (Universal Apple Silicon + Intel) | `.AppImage` / `.deb` / `.rpm` |
 
@@ -30,18 +35,16 @@ This document outlines the targeted native platform abstractions and porting mil
 
 ### Technical Steps:
 1. **ScreenCaptureKit Integration**:
-   - Modern macOS (Monterey 12.3+, Ventura, Sonoma, Sequoia) provides `ScreenCaptureKit`, offering ultra-low CPU overhead and native exclusion of QACapture's own UI windows.
+   - Modern macOS (Monterey 12.3+, Ventura, Sonoma, Sequoia) provides `ScreenCaptureKit`, offering ultra-low CPU overhead and native exclusion of QACaptureTool's own UI windows.
 2. **Audio Mixing**:
-   - `ScreenCaptureKit` natively bundles process and system audio into the video stream, eliminating the need for virtual audio driver cables (like BlackHole).
+   - `ScreenCaptureKit` natively bundles process and system audio into the video stream, eliminating the need for virtual audio driver cables.
 3. **Packaging Configuration in `package.json`**:
    ```json
    "mac": {
      "target": ["dmg", "zip"],
      "category": "public.app-category.developer-tools",
      "hardenedRuntime": true,
-     "gatekeeperAssess": false,
-     "entitlements": "build/entitlements.mac.plist",
-     "entitlementsInherit": "build/entitlements.mac.plist"
+     "gatekeeperAssess": false
    }
    ```
 4. **Commands**:
@@ -74,6 +77,9 @@ This document outlines the targeted native platform abstractions and porting mil
 ## 4. Release Checklist Prior to Multi-Platform Rollout
 
 - [x] Initial Windows Release verified and functional.
+- [x] Author & Branding updated to Thiago Carvalho de Mello & QACaptureTool.
+- [x] Multilingual support (English, Portuguese, Spanish) verified.
+- [x] Speech captions generator verified.
 - [x] Automated core tests passing.
 - [ ] macOS ScreenCaptureKit permissions handler test.
 - [ ] Wayland Portal compatibility test on Ubuntu 24.04 LTS.

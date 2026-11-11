@@ -3,6 +3,7 @@ const os = require('os');
 
 const DEFAULT_CONFIG = {
   version: '1.0.0',
+  language: 'en', // 'en', 'pt-BR', 'es'
   recording: {
     format: 'webm', // webm (VP9/Opus) or mp4
     fps: 60,
@@ -10,8 +11,9 @@ const DEFAULT_CONFIG = {
     audioBitrate: 192000,  // 192 kbps
     includeMicrophone: true,
     includeSystemAudio: true,
+    generateCaptions: true, // Auto speech-to-text subtitle generation
     selectedAudioInput: 'default',
-    captureMode: 'screen', // 'screen', 'rectangle', 'window', 'audio'
+    captureMode: 'screen', // 'screen', 'rectangle', 'window', 'game', 'audio'
     targetArea: { x: 100, y: 100, width: 1280, height: 720 },
     showCursor: true,
     highlightClicks: true,
@@ -20,6 +22,7 @@ const DEFAULT_CONFIG = {
   },
   qa: {
     autoGenerateBugReport: true,
+    generateCaptions: true,
     projectPrefix: 'BUG-',
     includeSystemSpecs: true,
     severityDefault: 'Major',
@@ -31,7 +34,7 @@ const DEFAULT_CONFIG = {
     screenshot: 'F11',
     toggleDrawing: 'Ctrl+Shift+D'
   },
-  outputDirectory: path.join(os.homedir(), 'Videos', 'QACapture')
+  outputDirectory: path.join(os.homedir(), 'Videos', 'QACaptureTool')
 };
 
 module.exports = {
