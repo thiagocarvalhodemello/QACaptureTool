@@ -95,15 +95,26 @@ app.whenReady().then(() => {
   });
 });
 
+function terminateAllProcesses() {
+  try { mouseHookService.stop(); } catch (_) {}
+  try { closeCursorOverlay(); } catch (_) {}
+  try { closeSelectionOverlay(); } catch (_) {}
+  try { closeMiniController(); } catch (_) {}
+  try { closeDrawingOverlay(); } catch (_) {}
+  try { hotkeyManager.unregisterAll(); } catch (_) {}
+}
+
+app.on('before-quit', () => {
+  terminateAllProcesses();
+});
+
 app.on('will-quit', () => {
-  hotkeyManager.unregisterAll();
-  closeCursorOverlay();
+  terminateAllProcesses();
 });
 
 app.on('window-all-closed', () => {
-  if (process.platform !== 'darwin') {
-    app.quit();
-  }
+  terminateAllProcesses();
+  app.quit();
 });
 
 // IPC: Cursor Effects & Overlay
@@ -452,4 +463,6 @@ ipcMain.handle('window:maximize', () => {
   if (win.isMaximized()) win.unmaximize();
   else win.maximize();
 });
-ipcMain.handle('window:close', () => getMainWindow()?.close());
+ipcMain.handle('window:close', () => {
+  app.quit();
+});

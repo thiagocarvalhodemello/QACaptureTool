@@ -86,14 +86,17 @@
           curY = y;
         }
 
+        const eventX = (x !== undefined && x > -500) ? x : curX;
+        const eventY = (y !== undefined && y > -500) ? y : curY;
+
         const now = performance.now();
 
         if (evt.type === 'click' && config.clickEffect) {
           const btn = evt.button || 'left';
           // 1. Click Ripple
           clickRipples.push({
-            x: curX,
-            y: curY,
+            x: eventX,
+            y: eventY,
             button: btn,
             start: now,
             duration: 450
@@ -101,8 +104,8 @@
 
           // 2. Button Press Icon indicating which button was pressed
           buttonPressIcons.push({
-            x: curX,
-            y: curY,
+            x: eventX,
+            y: eventY,
             button: btn,
             start: now,
             duration: 380
@@ -110,8 +113,8 @@
         } else if (evt.type === 'locator' && config.pointerLocator) {
           // Double CTRL Vibrating Locator Wave
           locatorWaves.push({
-            x: curX,
-            y: curY,
+            x: eventX,
+            y: eventY,
             start: now,
             duration: 1250
           });
@@ -123,7 +126,7 @@
     function render(now) {
       ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-      const hasCursor = curX >= 0 && curY >= 0 && curX <= canvas.width && curY <= canvas.height;
+      const hasCursor = curX > -500 && curY > -500;
 
       // 1. Persistent Cursor Highlight
       if (hasCursor && config.cursorHighlight) {

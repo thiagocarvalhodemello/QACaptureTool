@@ -1,7 +1,8 @@
-const { BrowserWindow } = require('electron');
+const { BrowserWindow, app } = require('electron');
 const path = require('path');
 
 let mainWindowInstance = null;
+let isExplicitQuit = false;
 
 function createMainWindow() {
   const iconPath = process.platform === 'win32'
@@ -37,6 +38,7 @@ function createMainWindow() {
 
   mainWindowInstance.on('closed', () => {
     mainWindowInstance = null;
+    app.quit();
   });
 
   return mainWindowInstance;

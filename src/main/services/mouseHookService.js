@@ -70,7 +70,8 @@ class MouseHookService {
     }
 
     try {
-      this.process = spawn(exePath, [], {
+      const parentPid = process.pid.toString();
+      this.process = spawn(exePath, [parentPid], {
         windowsHide: true,
         stdio: ['pipe', 'pipe', 'ignore']
       });
@@ -136,8 +137,14 @@ class MouseHookService {
   stop() {
     if (this.process) {
       try {
-        this.process.stdin.end();
-        this.process.kill();
+        const pid = this.process.pid;
+        try { this.process.stdin.end(); } catch (_) {}
+        try { this.process.kill(); } catch (_) {}
+        if (process.platform === 'win32' && pid) {
+          try {
+            execSync(`taskkill /pid ${pid} /T /F`, { stdio: 'ignore' });
+          } catch (_) {}
+        }
       } catch (_) {}
       this.process = null;
       this.isReady = false;

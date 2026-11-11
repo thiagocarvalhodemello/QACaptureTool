@@ -27,13 +27,45 @@ function getVirtualScreenBounds() {
 function handleHookEvent(event) {
   if (cursorWindow && !cursorWindow.isDestroyed() && cursorWindow.isVisible()) {
     const bounds = cursorWindow.getBounds();
-    // Offset absolute screen coords to window-relative canvas coords
+    const pt = (event.x !== undefined && event.y !== undefined) ? event : screen.getCursorScreenPoint();
     const relEvent = {
       ...event,
-      canvasX: event.x !== undefined ? event.x - bounds.x : undefined,
-      canvasY: event.y !== undefined ? event.y - bounds.y : undefined
+      x: pt.x,
+      y: pt.y,
+      canvasX: pt.x - bounds.x,
+      canvasY: pt.y - bounds.y
     };
     cursorWindow.webContents.send('cursor:event', relEvent);
+  }
+}
+
+let cursorTrackingTimer = null;
+let lastX = -1, lastY = -1;
+
+function startCursorTracking() {
+  if (cursorTrackingTimer) return;
+  cursorTrackingTimer = setInterval(() => {
+    if (!cursorWindow || cursorWindow.isDestroyed() || !cursorWindow.isVisible()) return;
+    const pt = screen.getCursorScreenPoint();
+    if (pt.x !== lastX || pt.y !== lastY) {
+      lastX = pt.x;
+      lastY = pt.y;
+      const bounds = cursorWindow.getBounds();
+      cursorWindow.webContents.send('cursor:event', {
+        type: 'move',
+        x: pt.x,
+        y: pt.y,
+        canvasX: pt.x - bounds.x,
+        canvasY: pt.y - bounds.y
+      });
+    }
+  }, 16);
+}
+
+function stopCursorTracking() {
+  if (cursorTrackingTimer) {
+    clearInterval(cursorTrackingTimer);
+    cursorTrackingTimer = null;
   }
 }
 
@@ -91,9 +123,11 @@ function createCursorOverlay() {
   mouseHookService.start();
 
   cursorWindow.on('closed', () => {
+    stopCursorTracking();
     cursorWindow = null;
   });
 
+  startCursorTracking();
   return cursorWindow;
 }
 
@@ -102,6 +136,7 @@ function getCursorOverlay() {
 }
 
 function closeCursorOverlay() {
+  stopCursorTracking();
   if (cursorWindow && !cursorWindow.isDestroyed()) {
     cursorWindow.close();
     cursorWindow = null;
@@ -114,6 +149,24 @@ function updateCursorConfig(newConfig) {
   currentConfig = { ...currentConfig, ...newConfig };
   if (cursorWindow && !cursorWindow.isDestroyed()) {
     cursorWindow.webContents.send('cursor:config', currentConfig);
+  }
+
+  const needsOverlay = !!(
+    currentConfig.cursorHighlight ||
+    currentConfig.clickEffect ||
+    currentConfig.pointerLocator
+  );
+
+  if (needsOverlay) {
+    if (!cursorWindow || cursorWindow.isDestroyed()) {
+      createCursorOverlay();
+    } else if (!cursorWindow.isVisible()) {
+      cursorWindow.showInactive();
+      startCursorTracking();
+    }
+  } else if (cursorWindow && !cursorWindow.isDestroyed()) {
+    cursorWindow.hide();
+    stopCursorTracking();
   }
 }
 
