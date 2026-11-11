@@ -1,8 +1,11 @@
 const fs = require('fs');
 const path = require('path');
-const { app, shell } = require('electron');
+const electron = require('electron');
 const { exec } = require('child_process');
 const { DEFAULT_CONFIG } = require('../config');
+
+const app = typeof electron === 'object' && electron.app ? electron.app : null;
+const shell = typeof electron === 'object' && electron.shell ? electron.shell : null;
 
 class StorageService {
   constructor() {
@@ -124,14 +127,18 @@ class StorageService {
   openOutputFolder() {
     try {
       this.ensureDirectory(this.config.outputDirectory);
-      shell.openPath(this.config.outputDirectory);
+      if (shell) {
+        shell.openPath(this.config.outputDirectory);
+      } else if (process.platform === 'win32') {
+        exec(`explorer.exe "${this.config.outputDirectory}"`);
+      }
       return { success: true };
     } catch (err) {
       return { success: false, error: err.message };
     }
   }
 
-  openFile(filePath) {
+  async openFile(filePath) {
     try {
       const cleanPath = path.resolve(path.normalize(filePath));
       if (!fs.existsSync(cleanPath)) {
@@ -139,20 +146,30 @@ class StorageService {
         return { success: false, error: 'File not found' };
       }
 
-      if (process.platform === 'win32') {
-        // Launches Windows system program selection dialog ("How do you want to open this file?")
-        exec(`rundll32.exe shell32.dll,OpenAs_RunDLL "${cleanPath}"`, (err) => {
-          if (err) {
-            shell.openPath(cleanPath);
+      // Launches system default application for that file type
+      if (shell) {
+        const errMsg = await shell.openPath(cleanPath);
+        if (errMsg && errMsg.length > 0) {
+          if (process.platform === 'win32') {
+            exec(`start "" "${cleanPath}"`);
+            return { success: true };
           }
-        });
+          return { success: false, error: errMsg };
+        }
         return { success: true };
-      } else {
-        shell.openPath(cleanPath);
+      } else if (process.platform === 'win32') {
+        exec(`start "" "${cleanPath}"`);
         return { success: true };
       }
+      return { success: true };
     } catch (err) {
       console.error('Failed to open file:', err);
+      if (process.platform === 'win32') {
+        try {
+          exec(`start "" "${path.resolve(path.normalize(filePath))}"`);
+          return { success: true };
+        } catch (_) {}
+      }
       return { success: false, error: err.message };
     }
   }
@@ -166,17 +183,13 @@ class StorageService {
       }
 
       if (process.platform === 'win32') {
-        // Opens Windows Explorer with this specific file selected
-        exec(`explorer.exe /select,"${cleanPath}"`, (err) => {
-          if (err) {
-            shell.showItemInFolder(cleanPath);
-          }
-        });
+        exec(`explorer.exe /select,"${cleanPath}"`);
         return { success: true };
-      } else {
+      } else if (shell) {
         shell.showItemInFolder(cleanPath);
         return { success: true };
       }
+      return { success: true };
     } catch (err) {
       console.error('Failed to show file in folder:', err);
       return { success: false, error: err.message };

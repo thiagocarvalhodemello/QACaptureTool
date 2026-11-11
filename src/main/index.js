@@ -129,7 +129,7 @@ ipcMain.handle('system:telemetry', () => systemInfoService.getSystemTelemetry())
 ipcMain.handle('storage:getRecordings', () => storageService.getRecordings());
 ipcMain.handle('storage:deleteRecording', (_event, filePath) => storageService.deleteRecording(filePath));
 ipcMain.handle('storage:openFolder', () => storageService.openOutputFolder());
-ipcMain.handle('storage:openFile', (_event, filePath) => storageService.openFile(filePath));
+ipcMain.handle('storage:openFile', async (_event, filePath) => await storageService.openFile(filePath));
 ipcMain.handle('storage:showInFolder', (_event, filePath) => storageService.showInFolder(filePath));
 
 ipcMain.handle('storage:saveBuffer', async (_event, { arrayBuffer, extension = 'webm', defectData = {} }) => {
@@ -145,7 +145,7 @@ ipcMain.handle('storage:saveBuffer', async (_event, { arrayBuffer, extension = '
 
     const buffer = Buffer.from(arrayBuffer);
     fs.writeFileSync(fullPath, buffer);
-    console.log(`Saved recording: ${fullPath} (${buffer.length} bytes)`);
+    console.log(`Saved recording: ${fullPath} (${buffer.length} bytes, format: ${extension})`);
 
     let reportResult = null;
     if (config.qa.autoGenerateBugReport) {

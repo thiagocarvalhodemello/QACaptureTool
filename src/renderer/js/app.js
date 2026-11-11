@@ -28,6 +28,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   const selLanguage = document.getElementById('selLanguage');
   const chkGenerateCaptions = document.getElementById('chkGenerateCaptions');
   const chkHideDuringRecording = document.getElementById('chkHideDuringRecording');
+  const fpsBadge = document.getElementById('fpsBadge');
 
   // Video & Audio Settings Elements
   const selFormat = document.getElementById('selFormat');
@@ -50,6 +51,12 @@ document.addEventListener('DOMContentLoaded', async () => {
     selLanguage.value = appConfig.language || 'en';
   }
   i18n.applyTranslations();
+
+  // Initialize FPS Badge indicator to reflect saved selection
+  const initialFps = appConfig.recording?.fps || 30;
+  if (fpsBadge) {
+    fpsBadge.textContent = `${initialFps} FPS`;
+  }
 
   // Audio Meters & Captions
   const audioMeter = new window.AudioMeterManager('sysVuFill', 'micVuFill');
@@ -80,6 +87,13 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (chkSysAudio) chkSysAudio.checked = appConfig.recording.includeSystemAudio ?? true;
     if (chkMicAudio) chkMicAudio.checked = appConfig.recording.includeMicrophone ?? true;
   }
+
+  // Immediate FPS badge update on selector change
+  selFps?.addEventListener('change', () => {
+    if (fpsBadge) {
+      fpsBadge.textContent = `${selFps.value} FPS`;
+    }
+  });
 
   // Populate Microphone devices
   async function loadAudioInputDevices() {
@@ -141,10 +155,11 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   // Save Video & Audio Settings Handler (Persists on application restart)
   btnSaveVideoAudio?.addEventListener('click', async () => {
+    const chosenFps = parseInt(selFps?.value || '30', 10);
     const updatedRecordingConfig = {
       ...appConfig.recording,
       format: selFormat?.value || 'webm',
-      fps: parseInt(selFps?.value || '30', 10),
+      fps: chosenFps,
       videoBitrate: parseInt(selBitrate?.value || '8000000', 10),
       showCursor: chkShowCursor?.checked ?? true,
       includeSystemAudio: chkSysAudio?.checked ?? true,
@@ -155,11 +170,18 @@ document.addEventListener('DOMContentLoaded', async () => {
     const res = await window.qaAPI.saveConfig({ recording: updatedRecordingConfig });
     if (res.success) {
       appConfig.recording = updatedRecordingConfig;
+      
+      // Update top FPS indicator badge to reflect saved selection
+      if (fpsBadge) {
+        fpsBadge.textContent = `${chosenFps} FPS`;
+      }
+
       saveVideoAudioAlert.classList.remove('hidden');
       setTimeout(() => {
         saveVideoAudioAlert.classList.add('hidden');
       }, 3500);
-      // Re-initialize stream with new target framerate if needed
+
+      // Re-attach stream with new target framerate
       if (selectedSource) {
         await attachPreviewStream(selectedSource.id);
       }
@@ -279,9 +301,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (!captureEngine.isRecording) {
       // START RECORDING
       try {
-        // Read directly from saved config / current inputs
+        // Read directly from saved config / inputs
         const currentSavedConfig = await window.qaAPI.getConfig();
-        const format = selFormat?.value || currentSavedConfig.recording?.format || 'webm';
+        const format = (selFormat?.value || currentSavedConfig.recording?.format || 'webm').toLowerCase();
         const fps = parseInt(selFps?.value || currentSavedConfig.recording?.fps || '30', 10);
         const videoBitrate = parseInt(selBitrate?.value || currentSavedConfig.recording?.videoBitrate || '8000000', 10);
         const includeMic = chkMicAudio ? chkMicAudio.checked : (currentSavedConfig.recording?.includeMicrophone ?? true);
@@ -292,6 +314,11 @@ document.addEventListener('DOMContentLoaded', async () => {
 
         if (!selectedSource && currentMode !== 'audio') {
           await refreshSources();
+        }
+
+        // Re-initialize source stream to guarantee exact target FPS and constraints
+        if (selectedSource && currentMode !== 'audio') {
+          await captureEngine.initializeSourceStream(selectedSource.id, currentMode, { fps });
         }
 
         // Start speech captions if enabled
@@ -336,16 +363,18 @@ document.addEventListener('DOMContentLoaded', async () => {
       try {
         statusText.textContent = i18n.t('statusFinalizing');
 
-        // Restore main program if it was hidden
-        await window.qaAPI.setProgramHiddenState(false);
-
         // Stop captions & generate VTT/SRT
         const captions = captionGenerator.stop();
         const vttContent = captionGenerator.toVtt();
         const srtContent = captionGenerator.toSrt();
         const captionsText = captions.map(c => c.text).join(' ');
 
+        // Complete video capture first to avoid dropping tail frames
         const result = await captureEngine.stopRecording();
+
+        // Restore main program if it was hidden
+        await window.qaAPI.setProgramHiddenState(false);
+
         if (result && result.arrayBuffer) {
           const defectData = window.BugReportGenerator.getFormData();
           defectData.captionsText = captionsText;
@@ -447,7 +476,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     else if (action === 'screenshot') btnScreenshot.click();
   });
 
-  // Library Loader with robust in-memory item access for Open, Show, and Delete
+  // Library Loader: Launches default application on Open, highlights in Explorer on Show, and deletes safely
   async function loadRecordingsLibrary() {
     if (!recordingsList) return;
     try {
@@ -483,7 +512,7 @@ document.addEventListener('DOMContentLoaded', async () => {
               </div>
             </div>
             <div class="item-actions">
-              <button class="small-btn btn-open-file" data-index="${idx}" title="Open with system program selection menu">${i18n.t('btnOpen')}</button>
+              <button class="small-btn btn-open-file" data-index="${idx}" title="Open with system default application">${i18n.t('btnOpen')}</button>
               <button class="small-btn btn-reveal-file" data-index="${idx}" title="Show in destination folder">${i18n.t('btnShow')}</button>
               <button class="small-btn btn-delete-file delete-action-btn" data-index="${idx}" title="Delete file and reports">${i18n.t('btnDelete')}</button>
             </div>
@@ -491,19 +520,22 @@ document.addEventListener('DOMContentLoaded', async () => {
         `;
       }).join('');
 
-      // Wire up Open buttons
+      // Open button: Launches system default application
       document.querySelectorAll('.btn-open-file').forEach(btn => {
-        btn.addEventListener('click', (e) => {
+        btn.addEventListener('click', async (e) => {
           e.stopPropagation();
           const idx = parseInt(btn.dataset.index, 10);
           const item = currentRecordings[idx];
           if (item && item.path) {
-            window.qaAPI.openFile(item.path);
+            const res = await window.qaAPI.openFile(item.path);
+            if (res && res.error) {
+              alert('Could not open file: ' + res.error);
+            }
           }
         });
       });
 
-      // Wire up Show in destination folder buttons
+      // Show in destination folder button
       document.querySelectorAll('.btn-reveal-file').forEach(btn => {
         btn.addEventListener('click', (e) => {
           e.stopPropagation();
@@ -515,7 +547,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         });
       });
 
-      // Wire up Delete buttons
+      // Delete button
       document.querySelectorAll('.btn-delete-file').forEach(btn => {
         btn.addEventListener('click', async (e) => {
           e.stopPropagation();

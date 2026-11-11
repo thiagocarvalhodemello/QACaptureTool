@@ -12,10 +12,14 @@ class CaptureEngine {
     this.pausedDuration = 0;
     this.pauseStartTime = null;
     this.timerInterval = null;
+    this.compositorInterval = null;
     this.estimatedBytes = 0;
     this.selectedSourceId = null;
     this.captureMode = 'screen'; // 'screen', 'rectangle', 'window', 'game', 'audio'
     this.selectedFormat = 'webm';
+    this.hiddenVideo = null;
+    this.compositorCanvas = null;
+    this.compositorCtx = null;
   }
 
   async initializeSourceStream(sourceId, mode = 'screen', customConstraints = {}) {
@@ -58,7 +62,7 @@ class CaptureEngine {
   }
 
   async buildMixedStream(options = {}) {
-    const { includeMic = true, includeSystem = true } = options;
+    const { includeMic = true, includeSystem = true, fps = 30 } = options;
     const audioContext = new (window.AudioContext || window.webkitAudioContext)();
     const destination = audioContext.createMediaStreamDestination();
 
@@ -87,11 +91,42 @@ class CaptureEngine {
       this.audioMeter.attachStreams(sysAudioStream, micStream);
     }
 
-    // Combine video tracks + mixed audio tracks
     const combinedTracks = [];
-    if (this.activeStream) {
-      const vTracks = this.activeStream.getVideoTracks();
-      if (vTracks.length > 0) combinedTracks.push(vTracks[0]);
+
+    // Continuous Frame Compositor: Ensures 100% complete duration even if screen is static
+    if (this.activeStream && this.activeStream.getVideoTracks().length > 0 && options.mode !== 'audio') {
+      try {
+        this.hiddenVideo = document.createElement('video');
+        this.hiddenVideo.muted = true;
+        this.hiddenVideo.playsInline = true;
+        this.hiddenVideo.srcObject = this.activeStream;
+        await this.hiddenVideo.play();
+
+        const vWidth = this.hiddenVideo.videoWidth || 1920;
+        const vHeight = this.hiddenVideo.videoHeight || 1080;
+
+        this.compositorCanvas = document.createElement('canvas');
+        this.compositorCanvas.width = vWidth;
+        this.compositorCanvas.height = vHeight;
+        this.compositorCtx = this.compositorCanvas.getContext('2d', { alpha: false, desynchronized: true });
+
+        // Continuous stream at exact target framerate
+        const continuousStream = this.compositorCanvas.captureStream(fps);
+        const continuousVideoTrack = continuousStream.getVideoTracks()[0];
+        combinedTracks.push(continuousVideoTrack);
+
+        // Active draw loop delivering frames constantly
+        const frameIntervalMs = 1000 / fps;
+        this.compositorInterval = setInterval(() => {
+          if (!this.isRecording) return;
+          if (this.hiddenVideo && this.hiddenVideo.readyState >= 2) {
+            this.compositorCtx.drawImage(this.hiddenVideo, 0, 0, vWidth, vHeight);
+          }
+        }, frameIntervalMs);
+      } catch (err) {
+        console.warn('Compositor fallback to direct track:', err);
+        combinedTracks.push(this.activeStream.getVideoTracks()[0]);
+      }
     }
 
     const mixedAudioTracks = destination.stream.getAudioTracks();
@@ -115,7 +150,6 @@ class CaptureEngine {
       const mp4Types = [
         'video/mp4;codecs=avc1.4d002a,mp4a.40.2',
         'video/mp4;codecs=avc1,mp4a.40.2',
-        'video/mp4;codecs=h264,aac',
         'video/mp4;codecs=avc1',
         'video/mp4'
       ];
@@ -145,7 +179,7 @@ class CaptureEngine {
         : 'audio/webm;codecs=opus';
     }
 
-    console.log(`Starting recording with MIME type: ${mimeType} (Requested format: ${this.selectedFormat}, Bitrate: ${options.videoBitrate || 8000000} bps, FPS: ${options.fps || 30})`);
+    console.log(`Starting recording: MIME=${mimeType}, Format=${this.selectedFormat}, Bitrate=${options.videoBitrate || 8000000}, FPS=${options.fps || 30}`);
 
     this.recordedChunks = [];
     this.estimatedBytes = 0;
@@ -159,7 +193,7 @@ class CaptureEngine {
     try {
       this.mediaRecorder = new MediaRecorder(streamToRecord, recorderOptions);
     } catch (e) {
-      console.warn('Fallback to default MediaRecorder options:', e);
+      console.warn('Fallback to standard MediaRecorder options:', e);
       this.mediaRecorder = new MediaRecorder(streamToRecord);
     }
 
@@ -170,7 +204,7 @@ class CaptureEngine {
       }
     };
 
-    this.mediaRecorder.start(1000); // 1-second chunks
+    this.mediaRecorder.start(250); // Emit 250ms chunks to ensure zero data loss
     this.isRecording = true;
     this.isPaused = false;
     this.startTime = Date.now();
@@ -202,10 +236,26 @@ class CaptureEngine {
     return new Promise((resolve) => {
       this.stopTimer();
 
+      // Request final buffered data before stop
+      try {
+        if (this.mediaRecorder.state === 'recording') {
+          this.mediaRecorder.requestData();
+        }
+      } catch (_) {}
+
       this.mediaRecorder.onstop = async () => {
-        const actualMime = this.mediaRecorder.mimeType || '';
-        const blob = new Blob(this.recordedChunks, { type: actualMime });
-        const arrayBuffer = await blob.arrayBuffer();
+        // Clean up compositor
+        if (this.compositorInterval) {
+          clearInterval(this.compositorInterval);
+          this.compositorInterval = null;
+        }
+        if (this.hiddenVideo) {
+          try {
+            this.hiddenVideo.pause();
+            this.hiddenVideo.srcObject = null;
+          } catch (_) {}
+          this.hiddenVideo = null;
+        }
 
         // Release mic tracks
         if (this.micStream) {
@@ -217,6 +267,10 @@ class CaptureEngine {
           this.audioMeter.detach();
         }
 
+        const actualMime = this.mediaRecorder.mimeType || '';
+        const blob = new Blob(this.recordedChunks, { type: actualMime });
+        const arrayBuffer = await blob.arrayBuffer();
+
         this.isRecording = false;
         this.isPaused = false;
 
@@ -224,6 +278,8 @@ class CaptureEngine {
         if (!outputExtension) {
           outputExtension = actualMime.includes('mp4') ? 'mp4' : 'webm';
         }
+
+        console.log(`Recording completed successfully: ${this.recordedChunks.length} chunks, ${blob.size} bytes, format: ${outputExtension}`);
 
         resolve({
           arrayBuffer,
