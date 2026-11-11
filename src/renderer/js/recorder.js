@@ -297,8 +297,11 @@ class CaptureEngine {
       }
       writer.write(out)
         .then(() => { state.writtenFrames++; })
-        .catch(() => { try { out.close(); } catch (_) {} })
-        .finally(() => { state.writing = false; });
+        .catch(() => {})
+        .finally(() => {
+          try { out.close(); } catch (_) {}
+          state.writing = false;
+        });
     };
     clock.postMessage({ action: 'start', fps: fps || 30 });
 
@@ -357,21 +360,25 @@ class CaptureEngine {
 
     const combinedTracks = [];
 
-    // Video Pipeline (render-independent, Bandicam-style):
-    // Frames are pulled straight from the native desktop track with WebCodecs (MediaStreamTrackProcessor),
-    // cropped in memory (VideoFrame.visibleRect) and pushed into a MediaStreamTrackGenerator at a constant
-    // frame rate. Nothing depends on DOM <video>/<canvas> painting, so hiding or minimizing the app window
-    // can no longer freeze the recording, and static screens still fill the full recording duration.
+    // Video Pipeline: Following Bandicam Direct Hardware Capture rules:
+    // For 'screen', 'window', and 'game' modes, capture directly from the native GPU desktop/window video track.
+    // This runs completely independent of the DOM, avoids all renderer throttling when the app window is hidden/minimized,
+    // and guarantees 100% fluid, buttery-smooth motion with zero CPU/GPU frame pooling overhead.
     if (this.activeStream && this.activeStream.getVideoTracks().length > 0 && options.mode !== 'audio') {
       const nativeVideoTrack = this.activeStream.getVideoTracks()[0];
-      const crop = (options.mode === 'rectangle' && this.targetBounds) ? this.targetBounds : null;
-      try {
-        combinedTracks.push(this.createFramePipeline(nativeVideoTrack, crop, fps));
-        console.log(`[CaptureEngine] Render-independent frame pipeline active (mode=${options.mode}, crop=${!!crop}, fps=${fps})`);
-      } catch (err) {
-        // Never fall back to a DOM canvas: record the native track directly (full frame) instead of losing video
-        console.warn('[CaptureEngine] Frame pipeline unavailable, recording native track directly:', err);
+
+      if (options.mode !== 'rectangle' || !this.targetBounds) {
+        console.log(`[CaptureEngine] Direct Hardware Video Stream (Bandicam Mode) active for: ${options.mode}`);
         combinedTracks.push(nativeVideoTrack);
+      } else {
+        // Targeted Rectangle Cropping: Crops out frame borders and top header cleanly via WebCodecs
+        try {
+          combinedTracks.push(this.createFramePipeline(nativeVideoTrack, this.targetBounds, fps));
+          console.log(`[CaptureEngine] Rectangle cropping pipeline active (mode=${options.mode}, fps=${fps})`);
+        } catch (err) {
+          console.warn('[CaptureEngine] Frame pipeline fallback to direct track:', err);
+          combinedTracks.push(nativeVideoTrack);
+        }
       }
     }
 
