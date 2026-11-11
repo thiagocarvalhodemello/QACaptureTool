@@ -406,6 +406,7 @@
           overlayTimer.classList.add('recording');
           btnOverlayRec.classList.add('recording');
           btnOverlayRec.textContent = 'STOP';
+          if (selPreset) selPreset.style.display = 'none';
         }
       }
     });
@@ -417,11 +418,13 @@
         overlayTimer.textContent = '00:00:00';
         btnOverlayRec.classList.remove('recording');
         btnOverlayRec.textContent = 'REC';
+        if (selPreset) selPreset.style.display = 'block';
       } else {
         isCurrentlyRecording = true;
         overlayTimer.classList.add('recording');
         btnOverlayRec.classList.add('recording');
         btnOverlayRec.textContent = 'STOP';
+        if (selPreset) selPreset.style.display = 'none';
       }
     });
   </script>

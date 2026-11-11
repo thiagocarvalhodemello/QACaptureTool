@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, desktopCapturer, dialog, screen } = require('electron');
+const { app, BrowserWindow, ipcMain, desktopCapturer, dialog, screen, session } = require('electron');
 const path = require('path');
 const fs = require('fs');
 
@@ -32,6 +32,20 @@ if (!gotTheLock) {
 }
 
 app.whenReady().then(() => {
+  if (session && session.defaultSession) {
+    session.defaultSession.setPermissionRequestHandler((webContents, permission, callback) => {
+      callback(true);
+    });
+
+    if (session.defaultSession.setDisplayMediaRequestHandler) {
+      session.defaultSession.setDisplayMediaRequestHandler((request, callback) => {
+        desktopCapturer.getSources({ types: ['screen', 'window'] }).then((sources) => {
+          callback({ video: sources[0], audio: 'loopback' });
+        });
+      });
+    }
+  }
+
   const mainWindow = createMainWindow();
   const config = storageService.getConfig();
 

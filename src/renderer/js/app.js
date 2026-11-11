@@ -296,6 +296,13 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   btnRefreshSources.addEventListener('click', refreshSources);
 
+  // Listen for Selection Overlay bounds changes
+  if (window.qaAPI.onBoundsChange) {
+    window.qaAPI.onBoundsChange((bounds) => {
+      captureEngine.setTargetBounds(bounds);
+    });
+  }
+
   // REC / Stop Action
   async function toggleRecord() {
     if (!captureEngine.isRecording) {
@@ -303,7 +310,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       try {
         // Read directly from saved config / inputs
         const currentSavedConfig = await window.qaAPI.getConfig();
-        const format = (selFormat?.value || currentSavedConfig.recording?.format || 'webm').toLowerCase();
+        const format = (selFormat?.value || currentSavedConfig.recording?.format || 'mp4').toLowerCase();
         const fps = parseInt(selFps?.value || currentSavedConfig.recording?.fps || '30', 10);
         const videoBitrate = parseInt(selBitrate?.value || currentSavedConfig.recording?.videoBitrate || '8000000', 10);
         const includeMic = chkMicAudio ? chkMicAudio.checked : (currentSavedConfig.recording?.includeMicrophone ?? true);
@@ -319,6 +326,9 @@ document.addEventListener('DOMContentLoaded', async () => {
         // Re-initialize source stream to guarantee exact target FPS and constraints
         if (selectedSource && currentMode !== 'audio') {
           await captureEngine.initializeSourceStream(selectedSource.id, currentMode, { fps });
+          if (livePreview) {
+            livePreview.srcObject = captureEngine.activeStream;
+          }
         }
 
         // Start speech captions if enabled
@@ -382,7 +392,7 @@ document.addEventListener('DOMContentLoaded', async () => {
           defectData.srtContent = srtContent;
 
           // Output extension strictly reflecting saved choice
-          const activeExtension = result.extension || (selFormat?.value || 'webm');
+          const activeExtension = result.extension || (selFormat?.value || 'mp4');
 
           const saveRes = await window.qaAPI.saveRecordingBuffer({
             arrayBuffer: result.arrayBuffer,

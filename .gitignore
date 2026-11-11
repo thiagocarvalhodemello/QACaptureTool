@@ -11,3 +11,5 @@ Thumbs.db
 *.webm
 *.png
 !assets/
+!Logo.png
+!Logo.jpg

@@ -66,36 +66,39 @@ body {
 .header-branding {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 14px;
 }
 
-.brand-icon-wrapper {
-  width: 34px;
-  height: 34px;
-  border-radius: var(--radius-sm);
-  background: var(--bg-secondary);
-  border: 1px solid var(--accent-green);
+.brand-logo-container {
+  width: 44px;
+  height: 44px;
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 0 10px var(--accent-green-glow);
+  flex-shrink: 0;
 }
 
-.brand-bug-icon {
-  width: 26px;
-  height: 26px;
+.brand-app-logo {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+  border-radius: 6px;
+  filter: drop-shadow(0 2px 8px rgba(0, 0, 0, 0.4));
 }
 
 .brand-titles {
   display: flex;
   flex-direction: column;
+  justify-content: center;
 }
 
 .brand-name {
-  font-size: 17px;
+  font-size: 19px;
   font-weight: 800;
   letter-spacing: 0.5px;
-  color: var(--text-main);
+  color: #ffffff;
+  line-height: 1.15;
 }
 
 .brand-accent {
@@ -103,10 +106,12 @@ body {
 }
 
 .brand-sub {
-  font-size: 9px;
+  font-size: 9.5px;
   font-weight: 700;
   letter-spacing: 1.5px;
   color: var(--accent-cyan);
+  line-height: 1.15;
+  margin-top: 3px;
 }
 
 .header-status {

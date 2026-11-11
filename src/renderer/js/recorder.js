@@ -1,3 +1,38 @@
+// WebM Duration Injector: Patches Segment Info Duration in EBML structure
+function fixWebmDuration(arrayBuffer, durationMs) {
+  try {
+    const bytes = new Uint8Array(arrayBuffer);
+    // Find Info element: 0x15, 0x49, 0xA9, 0x66
+    let infoPos = -1;
+    for (let i = 0; i < Math.min(bytes.length - 4, 2048); i++) {
+      if (bytes[i] === 0x15 && bytes[i + 1] === 0x49 && bytes[i + 2] === 0xA9 && bytes[i + 3] === 0x66) {
+        infoPos = i;
+        break;
+      }
+    }
+
+    if (infoPos === -1) return arrayBuffer;
+
+    // Search for Duration element: 0x44, 0x89
+    for (let i = infoPos; i < Math.min(bytes.length - 8, infoPos + 512); i++) {
+      if (bytes[i] === 0x44 && bytes[i + 1] === 0x89) {
+        const lenByte = bytes[i + 2];
+        const dataPos = i + 3;
+        const view = new DataView(arrayBuffer);
+        if (lenByte === 0x84 || lenByte === 4) {
+          view.setFloat32(dataPos, durationMs, false);
+        } else if (lenByte === 0x88 || lenByte === 8) {
+          view.setFloat64(dataPos, durationMs, false);
+        }
+        return arrayBuffer;
+      }
+    }
+  } catch (e) {
+    console.warn('WebM duration patch skipped:', e);
+  }
+  return arrayBuffer;
+}
+
 class CaptureEngine {
   constructor(audioMeter) {
     this.audioMeter = audioMeter;
@@ -16,10 +51,15 @@ class CaptureEngine {
     this.estimatedBytes = 0;
     this.selectedSourceId = null;
     this.captureMode = 'screen'; // 'screen', 'rectangle', 'window', 'game', 'audio'
-    this.selectedFormat = 'webm';
+    this.selectedFormat = 'mp4';
     this.hiddenVideo = null;
     this.compositorCanvas = null;
     this.compositorCtx = null;
+    this.targetBounds = null;
+  }
+
+  setTargetBounds(bounds) {
+    this.targetBounds = bounds;
   }
 
   async initializeSourceStream(sourceId, mode = 'screen', customConstraints = {}) {
@@ -93,7 +133,7 @@ class CaptureEngine {
 
     const combinedTracks = [];
 
-    // Continuous Frame Compositor: Ensures 100% complete duration even if screen is static
+    // Continuous Frame Compositor: Ensures 100% complete duration and crops target rectangle cleanly
     if (this.activeStream && this.activeStream.getVideoTracks().length > 0 && options.mode !== 'audio') {
       try {
         this.hiddenVideo = document.createElement('video');
@@ -102,25 +142,64 @@ class CaptureEngine {
         this.hiddenVideo.srcObject = this.activeStream;
         await this.hiddenVideo.play();
 
+        // Wait for video dimensions
+        if (!this.hiddenVideo.videoWidth) {
+          await new Promise((resolve) => {
+            this.hiddenVideo.onloadedmetadata = () => resolve();
+            setTimeout(resolve, 350);
+          });
+        }
+
         const vWidth = this.hiddenVideo.videoWidth || 1920;
         const vHeight = this.hiddenVideo.videoHeight || 1080;
 
+        let drawX = 0;
+        let drawY = 0;
+        let drawW = vWidth;
+        let drawH = vHeight;
+        let outW = vWidth;
+        let outH = vHeight;
+
+        // If rectangle mode, strictly crop to target area inside frame (excluding top bar/dropdowns)
+        if (options.mode === 'rectangle' && this.targetBounds) {
+          const tb = this.targetBounds;
+          const scaleX = vWidth / (window.screen.width || vWidth);
+          const scaleY = vHeight / (window.screen.height || vHeight);
+
+          drawX = Math.max(0, Math.round(tb.x * scaleX));
+          drawY = Math.max(0, Math.round(tb.y * scaleY));
+          drawW = Math.min(vWidth - drawX, Math.round(tb.width * scaleX));
+          drawH = Math.min(vHeight - drawY, Math.round(tb.height * scaleY));
+
+          // Enforce even dimensions for H.264/AVC compatibility
+          outW = drawW - (drawW % 2);
+          outH = drawH - (drawH % 2);
+        } else {
+          outW = vWidth - (vWidth % 2);
+          outH = vHeight - (vHeight % 2);
+        }
+
         this.compositorCanvas = document.createElement('canvas');
-        this.compositorCanvas.width = vWidth;
-        this.compositorCanvas.height = vHeight;
+        this.compositorCanvas.width = outW;
+        this.compositorCanvas.height = outH;
         this.compositorCtx = this.compositorCanvas.getContext('2d', { alpha: false, desynchronized: true });
+
+        // Immediate first frame
+        if (this.hiddenVideo.readyState >= 2) {
+          this.compositorCtx.drawImage(this.hiddenVideo, drawX, drawY, drawW, drawH, 0, 0, outW, outH);
+        }
 
         // Continuous stream at exact target framerate
         const continuousStream = this.compositorCanvas.captureStream(fps);
         const continuousVideoTrack = continuousStream.getVideoTracks()[0];
         combinedTracks.push(continuousVideoTrack);
 
-        // Active draw loop delivering frames constantly
+        // Active draw loop delivering frames constantly from start to finish
         const frameIntervalMs = 1000 / fps;
         this.compositorInterval = setInterval(() => {
           if (!this.isRecording) return;
           if (this.hiddenVideo && this.hiddenVideo.readyState >= 2) {
-            this.compositorCtx.drawImage(this.hiddenVideo, 0, 0, vWidth, vHeight);
+            this.compositorCtx.drawImage(this.hiddenVideo, drawX, drawY, drawW, drawH, 0, 0, outW, outH);
           }
         }, frameIntervalMs);
       } catch (err) {
@@ -141,14 +220,13 @@ class CaptureEngine {
   async startRecording(options = {}, onTick) {
     if (this.isRecording) return;
 
-    this.selectedFormat = (options.format || 'webm').toLowerCase();
+    this.selectedFormat = (options.format || 'mp4').toLowerCase();
     const streamToRecord = await this.buildMixedStream(options);
 
     // Select optimal MIME type reflecting format selection
-    let mimeType = 'video/webm;codecs=vp9,opus';
+    let mimeType = 'video/mp4;codecs=avc1,mp4a.40.2';
     if (this.selectedFormat === 'mp4') {
       const mp4Types = [
-        'video/mp4;codecs=avc1.4d002a,mp4a.40.2',
         'video/mp4;codecs=avc1,mp4a.40.2',
         'video/mp4;codecs=avc1',
         'video/mp4'
@@ -204,11 +282,13 @@ class CaptureEngine {
       }
     };
 
-    this.mediaRecorder.start(250); // Emit 250ms chunks to ensure zero data loss
     this.isRecording = true;
     this.isPaused = false;
     this.startTime = Date.now();
     this.pausedDuration = 0;
+
+    // Continuous solid recording: guarantees complete duration without corrupted chunk fragments
+    this.mediaRecorder.start();
 
     this.startTimer(onTick);
   }
@@ -236,13 +316,6 @@ class CaptureEngine {
     return new Promise((resolve) => {
       this.stopTimer();
 
-      // Request final buffered data before stop
-      try {
-        if (this.mediaRecorder.state === 'recording') {
-          this.mediaRecorder.requestData();
-        }
-      } catch (_) {}
-
       this.mediaRecorder.onstop = async () => {
         // Clean up compositor
         if (this.compositorInterval) {
@@ -269,28 +342,39 @@ class CaptureEngine {
 
         const actualMime = this.mediaRecorder.mimeType || '';
         const blob = new Blob(this.recordedChunks, { type: actualMime });
-        const arrayBuffer = await blob.arrayBuffer();
+        let arrayBuffer = await blob.arrayBuffer();
 
-        this.isRecording = false;
-        this.isPaused = false;
+        const wallDurationSec = (Date.now() - this.startTime - this.pausedDuration) / 1000;
 
         let outputExtension = this.selectedFormat;
         if (!outputExtension) {
           outputExtension = actualMime.includes('mp4') ? 'mp4' : 'webm';
         }
 
-        console.log(`Recording completed successfully: ${this.recordedChunks.length} chunks, ${blob.size} bytes, format: ${outputExtension}`);
+        // For WebM, inject valid EBML Duration metadata so Windows players can seek
+        if (outputExtension === 'webm') {
+          arrayBuffer = fixWebmDuration(arrayBuffer, wallDurationSec * 1000);
+        }
+
+        this.isRecording = false;
+        this.isPaused = false;
+
+        console.log(`Recording finished: ${this.recordedChunks.length} chunk(s), ${arrayBuffer.byteLength} bytes, duration: ${wallDurationSec.toFixed(2)}s, format: ${outputExtension}`);
 
         resolve({
           arrayBuffer,
-          blob,
-          sizeBytes: blob.size,
+          blob: new Blob([arrayBuffer], { type: actualMime }),
+          sizeBytes: arrayBuffer.byteLength,
           mimeType: actualMime,
-          extension: outputExtension
+          extension: outputExtension,
+          durationSec: wallDurationSec
         });
       };
 
-      this.mediaRecorder.stop();
+      // Calling stop() cleanly flushes all data and writes the final container index
+      if (this.mediaRecorder.state !== 'inactive') {
+        this.mediaRecorder.stop();
+      }
     });
   }
 

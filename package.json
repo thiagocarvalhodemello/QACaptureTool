@@ -27,6 +27,7 @@
     "files": [
       "src/**/*",
       "assets/**/*",
+      "Logo.png",
       "package.json"
     ],
     "win": {

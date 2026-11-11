@@ -5,7 +5,7 @@ const DEFAULT_CONFIG = {
   version: '1.0.0',
   language: 'en', // 'en', 'pt-BR', 'es'
   recording: {
-    format: 'webm', // webm (VP9/Opus) or mp4
+    format: 'mp4', // mp4 (H.264/AAC - universal Windows compatible) or webm
     fps: 60,
     videoBitrate: 8000000, // 8 Mbps
     audioBitrate: 192000,  // 192 kbps
