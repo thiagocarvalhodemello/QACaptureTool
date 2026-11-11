@@ -47,7 +47,7 @@ class CaptureEngine {
     this.pausedDuration = 0;
     this.pauseStartTime = null;
     this.timerInterval = null;
-    this.compositorInterval = null;
+    this.framePumpWorker = null;
     this.estimatedBytes = 0;
     this.selectedSourceId = null;
     this.captureMode = 'screen'; // 'screen', 'rectangle', 'window', 'game', 'audio'
@@ -133,90 +133,119 @@ class CaptureEngine {
 
     const combinedTracks = [];
 
-    // Hardware-Accelerated Video Pipeline:
-    // For Full Desktop ('screen'), Application Window ('window'), and Game ('game'),
-    // record the native GPU direct video track to deliver 100% fluid, buttery-smooth 60 FPS motion without CPU overhead.
+    // Continuous Frame Pump Pipeline:
+    // Ensures constant 30/60 FPS frame delivery even if desktop is static or window is minimized,
+    // producing 100% fluid, buttery-smooth MP4 video at full selected bitrate.
     if (this.activeStream && this.activeStream.getVideoTracks().length > 0 && options.mode !== 'audio') {
-      const nativeVideoTrack = this.activeStream.getVideoTracks()[0];
+      try {
+        // Create and attach video element to DOM to prevent Chromium occlusion throttling
+        this.hiddenVideo = document.createElement('video');
+        this.hiddenVideo.muted = true;
+        this.hiddenVideo.playsInline = true;
+        this.hiddenVideo.autoplay = true;
+        this.hiddenVideo.style.position = 'fixed';
+        this.hiddenVideo.style.left = '-9999px';
+        this.hiddenVideo.style.top = '-9999px';
+        this.hiddenVideo.style.width = '1px';
+        this.hiddenVideo.style.height = '1px';
+        this.hiddenVideo.style.pointerEvents = 'none';
+        document.body.appendChild(this.hiddenVideo);
 
-      if (options.mode !== 'rectangle' || !this.targetBounds) {
-        console.log(`[CaptureEngine] Active direct GPU hardware stream for mode: ${options.mode} (Full Fluidity)`);
-        combinedTracks.push(nativeVideoTrack);
-      } else {
-        // Targeted Rectangle Cropping: Crops out frame borders and top header cleanly
-        try {
-          this.hiddenVideo = document.createElement('video');
-          this.hiddenVideo.muted = true;
-          this.hiddenVideo.playsInline = true;
-          this.hiddenVideo.srcObject = this.activeStream;
-          await this.hiddenVideo.play();
+        this.hiddenVideo.srcObject = this.activeStream;
+        await this.hiddenVideo.play();
 
-          // Wait for video dimensions
-          if (!this.hiddenVideo.videoWidth) {
-            await new Promise((resolve) => {
-              this.hiddenVideo.onloadedmetadata = () => resolve();
-              setTimeout(resolve, 350);
-            });
-          }
+        // Wait for video dimensions
+        if (!this.hiddenVideo.videoWidth) {
+          await new Promise((resolve) => {
+            this.hiddenVideo.onloadedmetadata = () => resolve();
+            setTimeout(resolve, 350);
+          });
+        }
 
-          const vWidth = this.hiddenVideo.videoWidth || 1920;
-          const vHeight = this.hiddenVideo.videoHeight || 1080;
+        const vWidth = this.hiddenVideo.videoWidth || 1920;
+        const vHeight = this.hiddenVideo.videoHeight || 1080;
 
+        let drawX = 0;
+        let drawY = 0;
+        let drawW = vWidth;
+        let drawH = vHeight;
+        let outW = vWidth;
+        let outH = vHeight;
+
+        // If rectangle mode, strictly crop to target area inside frame (excluding top bar/dropdowns)
+        if (options.mode === 'rectangle' && this.targetBounds) {
           const tb = this.targetBounds;
           const scaleX = vWidth / (window.screen.width || vWidth);
           const scaleY = vHeight / (window.screen.height || vHeight);
 
-          const drawX = Math.max(0, Math.round(tb.x * scaleX));
-          const drawY = Math.max(0, Math.round(tb.y * scaleY));
-          const drawW = Math.min(vWidth - drawX, Math.round(tb.width * scaleX));
-          const drawH = Math.min(vHeight - drawY, Math.round(tb.height * scaleY));
+          drawX = Math.max(0, Math.round(tb.x * scaleX));
+          drawY = Math.max(0, Math.round(tb.y * scaleY));
+          drawW = Math.min(vWidth - drawX, Math.round(tb.width * scaleX));
+          drawH = Math.min(vHeight - drawY, Math.round(tb.height * scaleY));
 
           // Enforce even dimensions for H.264/AVC compatibility
-          const outW = drawW - (drawW % 2);
-          const outH = drawH - (drawH % 2);
+          outW = drawW - (drawW % 2);
+          outH = drawH - (drawH % 2);
+        } else {
+          outW = vWidth - (vWidth % 2);
+          outH = vHeight - (vHeight % 2);
+        }
 
-          this.compositorCanvas = document.createElement('canvas');
-          this.compositorCanvas.width = outW;
-          this.compositorCanvas.height = outH;
-          this.compositorCtx = this.compositorCanvas.getContext('2d', { alpha: false, desynchronized: true });
+        // Attach compositor canvas to DOM
+        this.compositorCanvas = document.createElement('canvas');
+        this.compositorCanvas.width = outW;
+        this.compositorCanvas.height = outH;
+        this.compositorCanvas.style.position = 'fixed';
+        this.compositorCanvas.style.left = '-9999px';
+        this.compositorCanvas.style.top = '-9999px';
+        this.compositorCanvas.style.width = '1px';
+        this.compositorCanvas.style.height = '1px';
+        this.compositorCanvas.style.pointerEvents = 'none';
+        document.body.appendChild(this.compositorCanvas);
 
-          // Immediate first frame
-          if (this.hiddenVideo.readyState >= 2) {
-            this.compositorCtx.drawImage(this.hiddenVideo, drawX, drawY, drawW, drawH, 0, 0, outW, outH);
-          }
+        this.compositorCtx = this.compositorCanvas.getContext('2d', { alpha: false, desynchronized: true });
 
-          // Continuous stream at exact target framerate
-          const continuousStream = this.compositorCanvas.captureStream(fps);
-          const continuousVideoTrack = continuousStream.getVideoTracks()[0];
-          combinedTracks.push(continuousVideoTrack);
+        // Immediate first frame
+        if (this.hiddenVideo.readyState >= 2) {
+          this.compositorCtx.drawImage(this.hiddenVideo, drawX, drawY, drawW, drawH, 0, 0, outW, outH);
+        }
 
-          // Use requestVideoFrameCallback synchronized with hardware frame presentation
-          const renderFrame = () => {
-            if (!this.isRecording) return;
-            if (this.hiddenVideo && this.hiddenVideo.readyState >= 2) {
-              this.compositorCtx.drawImage(this.hiddenVideo, drawX, drawY, drawW, drawH, 0, 0, outW, outH);
-            }
-            if (this.hiddenVideo && 'requestVideoFrameCallback' in this.hiddenVideo) {
-              this.hiddenVideo.requestVideoFrameCallback(renderFrame);
+        // Continuous stream at exact target framerate (30 or 60 fps)
+        const continuousStream = this.compositorCanvas.captureStream(fps);
+        combinedTracks.push(continuousStream.getVideoTracks()[0]);
+
+        // Start Web Worker Frame Pump: Guarantees exact 30/60 FPS regardless of window minimization or backgrounding
+        const workerBlob = new Blob([`
+          let timer = null;
+          self.onmessage = (e) => {
+            if (e.data.action === 'start') {
+              const interval = 1000 / e.data.fps;
+              timer = setInterval(() => self.postMessage('frame'), interval);
+            } else if (e.data.action === 'stop') {
+              if (timer) clearInterval(timer);
             }
           };
+        `], { type: 'application/javascript' });
 
-          if ('requestVideoFrameCallback' in this.hiddenVideo) {
-            this.hiddenVideo.requestVideoFrameCallback(renderFrame);
-          } else {
-            const frameIntervalMs = 1000 / fps;
-            this.compositorInterval = setInterval(renderFrame, frameIntervalMs);
+        this.framePumpWorker = new Worker(URL.createObjectURL(workerBlob));
+        this.framePumpWorker.onmessage = () => {
+          if (!this.isRecording) return;
+          if (this.hiddenVideo && this.hiddenVideo.readyState >= 2) {
+            this.compositorCtx.drawImage(this.hiddenVideo, drawX, drawY, drawW, drawH, 0, 0, outW, outH);
           }
-        } catch (err) {
-          console.warn('[CaptureEngine] Cropping compositor fallback to native track:', err);
-          combinedTracks.push(nativeVideoTrack);
-        }
+        };
+        this.framePumpWorker.postMessage({ action: 'start', fps });
+      } catch (err) {
+        console.warn('[CaptureEngine] Frame pump fallback to direct track:', err);
+        combinedTracks.push(this.activeStream.getVideoTracks()[0]);
       }
     }
 
-    const mixedAudioTracks = destination.stream.getAudioTracks();
-    if (mixedAudioTracks.length > 0) {
-      combinedTracks.push(mixedAudioTracks[0]);
+    if (includeMic || includeSystem) {
+      const mixedAudioTracks = destination.stream.getAudioTracks();
+      if (mixedAudioTracks.length > 0) {
+        combinedTracks.push(mixedAudioTracks[0]);
+      }
     }
 
     this.mixedStream = new MediaStream(combinedTracks);
@@ -323,17 +352,36 @@ class CaptureEngine {
       this.stopTimer();
 
       this.mediaRecorder.onstop = async () => {
-        // Clean up compositor
-        if (this.compositorInterval) {
-          clearInterval(this.compositorInterval);
-          this.compositorInterval = null;
+        // Clean up frame pump worker
+        if (this.framePumpWorker) {
+          try {
+            this.framePumpWorker.postMessage({ action: 'stop' });
+            this.framePumpWorker.terminate();
+          } catch (_) {}
+          this.framePumpWorker = null;
         }
+
+        // Clean up video element
         if (this.hiddenVideo) {
           try {
             this.hiddenVideo.pause();
             this.hiddenVideo.srcObject = null;
+            if (this.hiddenVideo.parentNode) {
+              this.hiddenVideo.parentNode.removeChild(this.hiddenVideo);
+            }
           } catch (_) {}
           this.hiddenVideo = null;
+        }
+
+        // Clean up canvas
+        if (this.compositorCanvas) {
+          try {
+            if (this.compositorCanvas.parentNode) {
+              this.compositorCanvas.parentNode.removeChild(this.compositorCanvas);
+            }
+          } catch (_) {}
+          this.compositorCanvas = null;
+          this.compositorCtx = null;
         }
 
         // Release mic tracks

@@ -155,7 +155,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   // Save Video & Audio Settings Handler (Persists on application restart)
   btnSaveVideoAudio?.addEventListener('click', async () => {
-    const chosenFps = parseInt(selFps?.value || '30', 10);
+    const chosenFps = parseInt(selFps?.value || '60', 10);
     const updatedRecordingConfig = {
       ...appConfig.recording,
       format: selFormat?.value || 'webm',
@@ -311,7 +311,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         // Read directly from saved config / inputs
         const currentSavedConfig = await window.qaAPI.getConfig();
         const format = (selFormat?.value || currentSavedConfig.recording?.format || 'mp4').toLowerCase();
-        const fps = parseInt(selFps?.value || currentSavedConfig.recording?.fps || '30', 10);
+        const fps = parseInt(selFps?.value || currentSavedConfig.recording?.fps || '60', 10);
         const videoBitrate = parseInt(selBitrate?.value || currentSavedConfig.recording?.videoBitrate || '8000000', 10);
         const includeMic = chkMicAudio ? chkMicAudio.checked : (currentSavedConfig.recording?.includeMicrophone ?? true);
         const includeSystem = chkSysAudio ? chkSysAudio.checked : (currentSavedConfig.recording?.includeSystemAudio ?? true);
