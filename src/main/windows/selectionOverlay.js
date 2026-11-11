@@ -8,6 +8,15 @@ function createSelectionOverlay(initialBounds, onBoundsChange) {
   if (selectionWindow && !selectionWindow.isDestroyed()) {
     selectionWindow.show();
     selectionWindow.focus();
+    if (onBoundsChange) {
+      const b = selectionWindow.getBounds();
+      onBoundsChange({
+        x: b.x,
+        y: b.y + 38,
+        width: b.width,
+        height: b.height - 38
+      });
+    }
     return selectionWindow;
   }
 
@@ -19,13 +28,13 @@ function createSelectionOverlay(initialBounds, onBoundsChange) {
     height: 720
   };
 
-  savedNormalBounds = { ...defaultBounds, height: defaultBounds.height + 40 };
+  savedNormalBounds = { ...defaultBounds, height: defaultBounds.height + 38 };
 
   selectionWindow = new BrowserWindow({
     x: defaultBounds.x,
     y: defaultBounds.y,
     width: defaultBounds.width,
-    height: defaultBounds.height + 40,
+    height: defaultBounds.height + 38,
     minWidth: 320,
     minHeight: 200,
     frame: false,
@@ -40,6 +49,14 @@ function createSelectionOverlay(initialBounds, onBoundsChange) {
       backgroundThrottling: false
     }
   });
+
+  // Windows DWM Screen Capture Exclusion:
+  // Excludes the floating rectangle window, outlines, and controls from desktop screen capture & screenshots.
+  try {
+    selectionWindow.setContentProtection(true);
+  } catch (err) {
+    console.warn('Failed to setContentProtection on selectionWindow:', err);
+  }
 
   selectionWindow.loadFile(path.join(__dirname, '../../renderer/overlays/selection.html'));
 
@@ -59,6 +76,8 @@ function createSelectionOverlay(initialBounds, onBoundsChange) {
 
   selectionWindow.on('resize', emitBounds);
   selectionWindow.on('move', emitBounds);
+  selectionWindow.once('ready-to-show', emitBounds);
+  emitBounds();
 
   selectionWindow.on('closed', () => {
     selectionWindow = null;

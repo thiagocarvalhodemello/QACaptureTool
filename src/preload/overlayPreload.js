@@ -13,5 +13,9 @@ contextBridge.exposeInMainWorld('overlayAPI', {
   },
   onRecordingTick: (callback) => {
     ipcRenderer.on('recorder:tick', (_event, data) => callback(data));
+  },
+  getLanguage: () => ipcRenderer.invoke('app:getLanguage'),
+  onLanguageChange: (callback) => {
+    ipcRenderer.on('app:languageChanged', (_event, lang) => callback(lang));
   }
 });

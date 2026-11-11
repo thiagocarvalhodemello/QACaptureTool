@@ -30,6 +30,7 @@ contextBridge.exposeInMainWorld('qaAPI', {
   toggleDrawingOverlay: () => ipcRenderer.invoke('overlay:toggleDrawing'),
   broadcastTick: (data) => ipcRenderer.send('recorder:broadcastTick', data),
   broadcastState: (state) => ipcRenderer.send('recorder:broadcastState', state),
+  broadcastLanguage: (lang) => ipcRenderer.send('app:setLanguage', lang),
   setProgramHiddenState: (shouldHide) => ipcRenderer.invoke('program:setHiddenState', shouldHide),
 
   // Window Controls
@@ -46,5 +47,8 @@ contextBridge.exposeInMainWorld('qaAPI', {
   },
   onBoundsChange: (callback) => {
     ipcRenderer.on('overlay:boundsChange', (_event, bounds) => callback(bounds));
+  },
+  onLanguageChanged: (callback) => {
+    ipcRenderer.on('app:languageChanged', (_event, lang) => callback(lang));
   }
 });

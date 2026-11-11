@@ -593,10 +593,28 @@ class CaptureEngine {
     }
 
     const canvas = document.createElement('canvas');
-    canvas.width = videoElement.videoWidth;
-    canvas.height = videoElement.videoHeight;
     const ctx = canvas.getContext('2d');
-    ctx.drawImage(videoElement, 0, 0, canvas.width, canvas.height);
+
+    if (this.captureMode === 'rectangle' && this.targetBounds) {
+      const screenW = window.screen.width || videoElement.videoWidth;
+      const screenH = window.screen.height || videoElement.videoHeight;
+      const sx = videoElement.videoWidth / screenW;
+      const sy = videoElement.videoHeight / screenH;
+
+      const even = (v) => Math.max(0, Math.floor(v / 2) * 2);
+      const cropX = even(this.targetBounds.x * sx);
+      const cropY = even(this.targetBounds.y * sy);
+      const cropW = even(Math.min(this.targetBounds.width * sx, videoElement.videoWidth - cropX));
+      const cropH = even(Math.min(this.targetBounds.height * sy, videoElement.videoHeight - cropY));
+
+      canvas.width = Math.max(16, cropW);
+      canvas.height = Math.max(16, cropH);
+      ctx.drawImage(videoElement, cropX, cropY, cropW, cropH, 0, 0, canvas.width, canvas.height);
+    } else {
+      canvas.width = videoElement.videoWidth;
+      canvas.height = videoElement.videoHeight;
+      ctx.drawImage(videoElement, 0, 0, canvas.width, canvas.height);
+    }
 
     return canvas.toDataURL('image/png');
   }

@@ -23,7 +23,7 @@ const translations = {
     navAbout: "About",
     
     // Control Banner
-    recLabel: "REC",
+    recLabel: "RECORD",
     stopLabel: "STOP",
     recTime: "RECORDING TIME",
     estSize: "ESTIMATED SIZE",
@@ -47,7 +47,7 @@ const translations = {
     activeSource: "Active Target Source:",
     refreshBtn: "Refresh",
     previewTitle: "Target Stream Preview",
-    previewPlaceholderText: "Press REC or F12 to start recording target area",
+    previewPlaceholderText: "Press RECORD or F12 to start recording target area",
     
     // General Settings
     generalTitle: "General Preferences",
@@ -70,6 +70,11 @@ const translations = {
     settingsSavedSuccess: "✓ Settings applied and saved successfully!",
     videoAudioSavedSuccess: "✓ Video & Audio settings saved successfully!",
     
+    // Language Dropdown Options
+    langOptionEn: "English (International English)",
+    langOptionPt: "Portuguese (Brazil)",
+    langOptionEs: "Spanish",
+
     // Video & Audio
     videoAudioTitle: "Video & Audio Parameters",
     videoEncoderTitle: "Video Encoder",
@@ -82,6 +87,26 @@ const translations = {
     captureMicAudio: "Capture Microphone Voiceover",
     micDevice: "Microphone Device:",
     
+    // Select options & Placeholders
+    formatMp4: "MP4 (H.264 / AAC - Universal Windows Standard)",
+    formatWebm: "WebM (VP9 / Opus)",
+    fps60: "60 FPS (Ultra Smooth / High Fluidity)",
+    fps30: "30 FPS (Standard Testing)",
+    fps15: "15 FPS (Compact File Size)",
+    bitrate12: "12 Mbps (High Quality)",
+    bitrate8: "8 Mbps (Recommended)",
+    bitrate4: "4 Mbps (Compact)",
+    micDefault: "Default System Microphone",
+    sourceLoading: "Loading available screens & windows...",
+    ticketIdPlaceholder: "Auto-generated (e.g. BUG-829102)",
+    fetchingTelemetry: "Fetching system telemetry...",
+
+    sevBlocker: "Blocker (Severity 1)",
+    sevCritical: "Critical (Severity 2)",
+    sevMajor: "Major (Severity 3)",
+    sevMinor: "Minor (Severity 4)",
+    sevTrivial: "Trivial / Cosmetic",
+
     // QA Defect Hub
     qaHubTitle: "QA Defect Ticket Configuration",
     qaHubSubtitle: "Set bug details before recording to have your defect report pre-populated for Jira, GitHub, or Azure DevOps.",
@@ -107,6 +132,40 @@ const translations = {
     btnDelete: "Delete",
     confirmDelete: "Are you sure you want to delete this file and its associated reports?",
     
+    // Rectangle Overlay & Overlay Controls
+    snapLabel: "SNAP",
+    qaTargetLabel: "QA TARGET",
+    presetSize: "Preset Size",
+    ttMinFrame: "Minimize Frame",
+    ttMaxFrame: "Maximize / Restore Frame",
+    ttCloseFrame: "Close Frame",
+
+    // Mini Controller
+    ttStopRec: "Stop Recording",
+    ttPauseResume: "Pause / Resume",
+    ttSnap: "Capture Screenshot",
+    ttRestore: "Restore Full Program",
+
+    // Screen Drawing Toolbar
+    drawBrand: "QA ANNOTATE",
+    toolPen: "✏️ Pen",
+    toolArrow: "➡️ Arrow",
+    toolRect: "🔲 Box",
+    toolStep: "Bug Step",
+    toolClear: "🧹 Clear",
+    toolExit: "Close [Esc]",
+
+    // Tooltips
+    ttBtnRec: "Start/Stop Recording (F12)",
+    ttBtnPause: "Pause / Resume Recording (Shift+F12)",
+    ttBtnScreenshot: "Capture Defect Screenshot (F11)",
+    ttRefreshSources: "Refresh available screens and windows",
+    ttToggleDrawing: "Toggle Screen Drawing (Ctrl+Shift+D)",
+    ttOpenFolder: "Open Output Directory",
+    ttOpenDefault: "Open with system default application",
+    ttShowFolder: "Show in destination folder",
+    ttDeleteFile: "Delete file and reports",
+
     // About
     aboutTagline: "Version 1.0.0 (Windows Release)",
     aboutDesc: "An open-source, high-precision screen recording and defect documentation suite engineered specifically for Software Quality Assurance and Test Engineering professionals.",
@@ -118,7 +177,11 @@ const translations = {
     aboutPlatformsLabel: "Initial Release",
     aboutPlatformsVal: "Windows 10 / 11 (x86 & x64)",
     aboutRoadmapLabel: "Next Roadmap",
-    aboutRoadmapVal: "macOS & Linux Ports"
+    aboutRoadmapVal: "macOS & Linux Ports",
+    aboutDocsTitle: "Documentation & Community",
+    aboutDocUserGuide: "User Guide for QA Testers: docs/USER_GUIDE.md",
+    aboutDocArch: "System Architecture Specification: docs/ARCHITECTURE.md",
+    aboutDocRoadmap: "Cross-Platform Roadmap: docs/CROSS_PLATFORM_ROADMAP.md"
   },
   
   "pt-BR": {
@@ -145,7 +208,7 @@ const translations = {
     navAbout: "Sobre",
     
     // Control Banner
-    recLabel: "REC",
+    recLabel: "GRAVAR",
     stopLabel: "PARAR",
     recTime: "TEMPO DE GRAVAÇÃO",
     estSize: "TAMANHO ESTIMADO",
@@ -169,7 +232,7 @@ const translations = {
     activeSource: "Fonte de Captura Ativa:",
     refreshBtn: "Atualizar",
     previewTitle: "Pré-visualização do Alvo",
-    previewPlaceholderText: "Pressione REC ou F12 para iniciar a gravação da área",
+    previewPlaceholderText: "Pressione GRAVAR ou F12 para iniciar a gravação da área",
     
     // General Settings
     generalTitle: "Preferências Gerais",
@@ -192,6 +255,11 @@ const translations = {
     settingsSavedSuccess: "✓ Configurações salvas e aplicadas com sucesso!",
     videoAudioSavedSuccess: "✓ Configurações de Vídeo & Áudio salvas com sucesso!",
     
+    // Language Dropdown Options
+    langOptionEn: "Inglês (Inglês Internacional)",
+    langOptionPt: "Português (Brasil)",
+    langOptionEs: "Espanhol",
+
     // Video & Audio
     videoAudioTitle: "Parâmetros de Vídeo & Áudio",
     videoEncoderTitle: "Codificador de Vídeo",
@@ -204,6 +272,26 @@ const translations = {
     captureMicAudio: "Capturar Áudio do Microfone",
     micDevice: "Dispositivo de Microfone:",
     
+    // Select options & Placeholders
+    formatMp4: "MP4 (H.264 / AAC - Padrão Universal Windows)",
+    formatWebm: "WebM (VP9 / Opus)",
+    fps60: "60 FPS (Ultra Fluido / Alta Fluidez)",
+    fps30: "30 FPS (Testes Padrão)",
+    fps15: "15 FPS (Tamanho Compacto)",
+    bitrate12: "12 Mbps (Alta Qualidade)",
+    bitrate8: "8 Mbps (Recomendado)",
+    bitrate4: "4 Mbps (Compacto)",
+    micDefault: "Microfone Padrão do Sistema",
+    sourceLoading: "Carregando telas e janelas disponíveis...",
+    ticketIdPlaceholder: "Gerado automaticamente (ex.: BUG-829102)",
+    fetchingTelemetry: "Carregando telemetria do sistema...",
+
+    sevBlocker: "Bloqueador (Severidade 1)",
+    sevCritical: "Crítico (Severidade 2)",
+    sevMajor: "Grave (Severidade 3)",
+    sevMinor: "Leve (Severidade 4)",
+    sevTrivial: "Trivial / Cosmético",
+
     // QA Defect Hub
     qaHubTitle: "Configuração do Relatório de Defeito",
     qaHubSubtitle: "Defina os detalhes do bug antes de gravar para pré-preencher o relatório para Jira, GitHub ou Azure DevOps.",
@@ -229,6 +317,40 @@ const translations = {
     btnDelete: "Excluir",
     confirmDelete: "Tem certeza de que deseja excluir este arquivo e seus relatórios associados?",
     
+    // Rectangle Overlay & Overlay Controls
+    snapLabel: "CAPTURAR",
+    qaTargetLabel: "ÁREA ALVO",
+    presetSize: "Predefinição",
+    ttMinFrame: "Minimizar Moldura",
+    ttMaxFrame: "Maximizar / Restaurar Moldura",
+    ttCloseFrame: "Fechar Moldura",
+
+    // Mini Controller
+    ttStopRec: "Parar Gravação",
+    ttPauseResume: "Pausar / Retomar",
+    ttSnap: "Capturar Tela",
+    ttRestore: "Restaurar Programa Completo",
+
+    // Screen Drawing Toolbar
+    drawBrand: "ANOTAÇÕES DE QA",
+    toolPen: "✏️ Caneta",
+    toolArrow: "➡️ Seta",
+    toolRect: "🔲 Retângulo",
+    toolStep: "Passo do Bug",
+    toolClear: "🧹 Limpar",
+    toolExit: "Fechar [Esc]",
+
+    // Tooltips
+    ttBtnRec: "Iniciar/Parar Gravação (F12)",
+    ttBtnPause: "Pausar / Retomar Gravação (Shift+F12)",
+    ttBtnScreenshot: "Capturar Tela do Defeito (F11)",
+    ttRefreshSources: "Atualizar telas e janelas disponíveis",
+    ttToggleDrawing: "Ativar Ferramenta de Desenho (Ctrl+Shift+D)",
+    ttOpenFolder: "Abrir Diretório de Saída",
+    ttOpenDefault: "Abrir com o aplicativo padrão do sistema",
+    ttShowFolder: "Mostrar na pasta de destino",
+    ttDeleteFile: "Excluir arquivo e relatórios",
+
     // About
     aboutTagline: "Versão 1.0.0 (Lançamento Windows)",
     aboutDesc: "Uma suíte de gravação de tela e documentação de defeitos de alta precisão, de código aberto, projetada especificamente para profissionais de Garantia de Qualidade (QA) e Engenharia de Testes.",
@@ -240,7 +362,11 @@ const translations = {
     aboutPlatformsLabel: "Lançamento Inicial",
     aboutPlatformsVal: "Windows 10 / 11 (x86 & x64)",
     aboutRoadmapLabel: "Próximos Passos",
-    aboutRoadmapVal: "Portabilidade para macOS e Linux"
+    aboutRoadmapVal: "Portabilidade para macOS e Linux",
+    aboutDocsTitle: "Documentação & Comunidade",
+    aboutDocUserGuide: "Guia do Usuário para QA: docs/USER_GUIDE.md",
+    aboutDocArch: "Especificação de Arquitetura: docs/ARCHITECTURE.md",
+    aboutDocRoadmap: "Roteiro Multiplataforma: docs/CROSS_PLATFORM_ROADMAP.md"
   },
   
   es: {
@@ -267,7 +393,7 @@ const translations = {
     navAbout: "Acerca de",
     
     // Control Banner
-    recLabel: "REC",
+    recLabel: "GRABAR",
     stopLabel: "PARAR",
     recTime: "TIEMPO DE GRABACIÓN",
     estSize: "TAMAÑO ESTIMADO",
@@ -291,7 +417,7 @@ const translations = {
     activeSource: "Fuente de Captura Activa:",
     refreshBtn: "Actualizar",
     previewTitle: "Vista Previa del Objetivo",
-    previewPlaceholderText: "Presione REC o F12 para comenzar a grabar el área objetivo",
+    previewPlaceholderText: "Presione GRABAR o F12 para comenzar a grabar el área objetivo",
     
     // General Settings
     generalTitle: "Preferencias Generales",
@@ -314,6 +440,11 @@ const translations = {
     settingsSavedSuccess: "✓ ¡Ajustes guardados y aplicados con éxito!",
     videoAudioSavedSuccess: "✓ ¡Ajustes de Vídeo y Audio guardados con éxito!",
     
+    // Language Dropdown Options
+    langOptionEn: "Inglés (Inglés Internacional)",
+    langOptionPt: "Portugués (Brasil)",
+    langOptionEs: "Español",
+
     // Video & Audio
     videoAudioTitle: "Parámetros de Vídeo y Audio",
     videoEncoderTitle: "Codificador de Vídeo",
@@ -326,6 +457,26 @@ const translations = {
     captureMicAudio: "Capturar Voz del Micrófono",
     micDevice: "Dispositivo de Micrófono:",
     
+    // Select options & Placeholders
+    formatMp4: "MP4 (H.264 / AAC - Estándar Universal Windows)",
+    formatWebm: "WebM (VP9 / Opus)",
+    fps60: "60 FPS (Ultra Fluido / Alta Fluidez)",
+    fps30: "30 FPS (Pruebas Estándar)",
+    fps15: "15 FPS (Tamaño Compacto)",
+    bitrate12: "12 Mbps (Alta Calidad)",
+    bitrate8: "8 Mbps (Recomendado)",
+    bitrate4: "4 Mbps (Compacto)",
+    micDefault: "Micrófono Predeterminado del Sistema",
+    sourceLoading: "Cargando pantallas y ventanas disponibles...",
+    ticketIdPlaceholder: "Generado automáticamente (ej.: BUG-829102)",
+    fetchingTelemetry: "Obteniendo telemetría del sistema...",
+
+    sevBlocker: "Bloqueador (Severidad 1)",
+    sevCritical: "Crítico (Severidad 2)",
+    sevMajor: "Grave (Severidad 3)",
+    sevMinor: "Menor (Severidad 4)",
+    sevTrivial: "Trivial / Cosmético",
+
     // QA Defect Hub
     qaHubTitle: "Configuración del Ticket de Defecto",
     qaHubSubtitle: "Establezca los detalles del error antes de grabar para precompletar el informe para Jira, GitHub o Azure DevOps.",
@@ -351,8 +502,42 @@ const translations = {
     btnDelete: "Eliminar",
     confirmDelete: "¿Está seguro de que desea eliminar este archivo y sus informes asociados?",
     
+    // Rectangle Overlay & Overlay Controls
+    snapLabel: "CAPTURAR",
+    qaTargetLabel: "ÁREA OBJETIVO",
+    presetSize: "Preajuste",
+    ttMinFrame: "Minimizar Marco",
+    ttMaxFrame: "Maximizar / Restaurar Marco",
+    ttCloseFrame: "Cerrar Marco",
+
+    // Mini Controller
+    ttStopRec: "Detener Grabación",
+    ttPauseResume: "Pausar / Reanudar",
+    ttSnap: "Capturar Pantalla",
+    ttRestore: "Restaurar Programa Completo",
+
+    // Screen Drawing Toolbar
+    drawBrand: "ANOTACIONES DE QA",
+    toolPen: "✏️ Lápiz",
+    toolArrow: "➡️ Flecha",
+    toolRect: "🔲 Cuadro",
+    toolStep: "Paso del Bug",
+    toolClear: "🧹 Borrar",
+    toolExit: "Cerrar [Esc]",
+
+    // Tooltips
+    ttBtnRec: "Iniciar/Detener Grabación (F12)",
+    ttBtnPause: "Pausar / Reanudar Grabación (Shift+F12)",
+    ttBtnScreenshot: "Capturar Pantalla del Defecto (F11)",
+    ttRefreshSources: "Actualizar pantallas y ventanas disponibles",
+    ttToggleDrawing: "Activar Herramienta de Dibujo (Ctrl+Shift+D)",
+    ttOpenFolder: "Abrir Directorio de Salida",
+    ttOpenDefault: "Abrir con la aplicación predeterminada del sistema",
+    ttShowFolder: "Mostrar en la carpeta de destino",
+    ttDeleteFile: "Eliminar archivo e informes",
+
     // About
-    aboutTagline: "Versión 1.0.0 (Lanzamiento Windows)",
+    aboutTagline: "Versão 1.0.0 (Lanzamiento Windows)",
     aboutDesc: "Una suite de código abierto para grabación de pantalla y documentación de defectos de alta precisión, diseñada específicamente para profesionales de Control de Calidad (QA) e Ingeniería de Pruebas.",
     aboutAuthorLabel: "Autor y Desarrollador Líder",
     aboutAuthorName: "Thiago Carvalho de Mello",
@@ -362,7 +547,11 @@ const translations = {
     aboutPlatformsLabel: "Lanzamiento Inicial",
     aboutPlatformsVal: "Windows 10 / 11 (x86 y x64)",
     aboutRoadmapLabel: "Próximos Pasos",
-    aboutRoadmapVal: "Migración a macOS y Linux"
+    aboutRoadmapVal: "Migración a macOS y Linux",
+    aboutDocsTitle: "Documentación y Comunidad",
+    aboutDocUserGuide: "Guía del Usuario para QA: docs/USER_GUIDE.md",
+    aboutDocArch: "Especificación de Arquitectura: docs/ARCHITECTURE.md",
+    aboutDocRoadmap: "Ruta Multiplataforma: docs/CROSS_PLATFORM_ROADMAP.md"
   }
 };
 
@@ -385,15 +574,18 @@ class I18nManager {
   }
 
   t(key) {
-    return translations[this.currentLang][key] || translations['en'][key] || key;
+    const langDict = translations[this.currentLang] || translations['en'];
+    return (langDict && langDict[key]) !== undefined ? langDict[key] : (translations['en'][key] || key);
   }
 
   applyTranslations() {
+    if (typeof document === 'undefined') return;
+
     const elements = document.querySelectorAll('[data-i18n]');
     elements.forEach(el => {
       const key = el.getAttribute('data-i18n');
       const text = this.t(key);
-      if (text) {
+      if (text !== undefined && text !== null) {
         if (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') {
           if (el.hasAttribute('placeholder')) {
             el.setAttribute('placeholder', text);
@@ -408,16 +600,23 @@ class I18nManager {
     placeholders.forEach(el => {
       const key = el.getAttribute('data-i18n-placeholder');
       const text = this.t(key);
-      if (text) el.setAttribute('placeholder', text);
+      if (text !== undefined && text !== null) el.setAttribute('placeholder', text);
     });
 
     const titles = document.querySelectorAll('[data-i18n-title]');
     titles.forEach(el => {
       const key = el.getAttribute('data-i18n-title');
       const text = this.t(key);
-      if (text) el.setAttribute('title', text);
+      if (text !== undefined && text !== null) el.setAttribute('title', text);
     });
   }
 }
 
-window.I18nManager = I18nManager;
+if (typeof module !== 'undefined' && module.exports) {
+  module.exports = { translations, I18nManager };
+}
+
+if (typeof window !== 'undefined') {
+  window.translations = translations;
+  window.I18nManager = I18nManager;
+}

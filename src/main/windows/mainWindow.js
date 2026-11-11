@@ -25,6 +25,14 @@ function createMainWindow() {
     }
   });
 
+  // Windows DWM Screen Capture Exclusion:
+  // Hides the main tool window from screen capture/recording so it never blocks desktop evidence.
+  try {
+    mainWindowInstance.setContentProtection(true);
+  } catch (err) {
+    console.warn('Failed to setContentProtection on mainWindowInstance:', err);
+  }
+
   mainWindowInstance.loadFile(path.join(__dirname, '../../renderer/index.html'));
 
   mainWindowInstance.on('closed', () => {

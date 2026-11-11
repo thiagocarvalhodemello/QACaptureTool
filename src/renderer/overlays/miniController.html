@@ -122,6 +122,7 @@
       color: #10b981;
     }
   </style>
+  <script src="../js/i18n.js"></script>
 </head>
 <body>
   <div class="mini-widget">
@@ -132,23 +133,23 @@
 
     <div class="widget-actions">
       <!-- Pause / Resume -->
-      <button class="btn-action" id="btnMiniPause" title="Pause / Resume">
+      <button class="btn-action" id="btnMiniPause" title="Pause / Resume" data-i18n-title="ttPauseResume">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16"></rect><rect x="14" y="4" width="4" height="16"></rect></svg>
       </button>
 
       <!-- Snapshot -->
-      <button class="btn-action" id="btnMiniSnap" title="Capture Screenshot">
+      <button class="btn-action" id="btnMiniSnap" title="Capture Screenshot" data-i18n-title="ttSnap">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path><circle cx="12" cy="13" r="4"></circle></svg>
       </button>
 
       <!-- Stop Recording -->
-      <button class="btn-action btn-stop" id="btnMiniStop" title="Stop Recording">
+      <button class="btn-action btn-stop" id="btnMiniStop" title="Stop Recording" data-i18n-title="ttStopRec">
         <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><rect x="4" y="4" width="16" height="16" rx="2"></rect></svg>
-        <span>STOP</span>
+        <span data-i18n="stopLabel">STOP</span>
       </button>
 
       <!-- Restore Full Window -->
-      <button class="btn-action btn-restore" id="btnMiniRestore" title="Restore Full Program">
+      <button class="btn-action btn-restore" id="btnMiniRestore" title="Restore Full Program" data-i18n-title="ttRestore">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 3 21 3 21 9"></polyline><polyline points="9 21 3 21 3 15"></polyline><line x1="21" y1="3" x2="14" y2="10"></line><line x1="3" y1="21" x2="10" y2="14"></line></svg>
       </button>
     </div>
@@ -161,6 +162,23 @@
     const btnMiniSnap = document.getElementById('btnMiniSnap');
     const btnMiniRestore = document.getElementById('btnMiniRestore');
     const statusPulse = document.getElementById('statusPulse');
+
+    // Internationalization & Localization
+    const i18n = new window.I18nManager('en');
+
+    function updateMiniLocalization(lang) {
+      if (lang) {
+        i18n.setLanguage(lang);
+      }
+      i18n.applyTranslations();
+    }
+
+    if (window.miniAPI && window.miniAPI.getLanguage) {
+      window.miniAPI.getLanguage().then(lang => updateMiniLocalization(lang)).catch(() => {});
+    }
+    if (window.miniAPI && window.miniAPI.onLanguageChange) {
+      window.miniAPI.onLanguageChange(lang => updateMiniLocalization(lang));
+    }
 
     let isPaused = false;
 

@@ -51,6 +51,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     selLanguage.value = appConfig.language || 'en';
   }
   i18n.applyTranslations();
+  if (selLanguage) {
+    selLanguage.value = appConfig.language || 'en';
+  }
 
   // Initialize FPS Badge indicator to reflect saved selection
   const initialFps = appConfig.recording?.fps || 30;
@@ -117,11 +120,32 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
   loadAudioInputDevices();
 
-  // Language Change Listener
+  // Language Change Listener & Synchronization
   selLanguage?.addEventListener('change', (e) => {
     const selectedLang = e.target.value;
     i18n.setLanguage(selectedLang);
+    if (selLanguage) selLanguage.value = selectedLang;
+    if (recBtnLabel) {
+      recBtnLabel.textContent = i18n.t(captureEngine.isRecording ? 'stopLabel' : 'recLabel');
+    }
+    if (window.qaAPI.broadcastLanguage) {
+      window.qaAPI.broadcastLanguage(selectedLang);
+    }
+    loadRecordingsLibrary();
   });
+
+  if (window.qaAPI.onLanguageChanged) {
+    window.qaAPI.onLanguageChanged((lang) => {
+      if (lang && lang !== i18n.getLanguage()) {
+        i18n.setLanguage(lang);
+        if (selLanguage) selLanguage.value = lang;
+        if (recBtnLabel) {
+          recBtnLabel.textContent = i18n.t(captureEngine.isRecording ? 'stopLabel' : 'recLabel');
+        }
+        loadRecordingsLibrary();
+      }
+    });
+  }
 
   // Save General Settings Handler
   btnSaveSettings?.addEventListener('click', async () => {
@@ -536,9 +560,9 @@ document.addEventListener('DOMContentLoaded', async () => {
               </div>
             </div>
             <div class="item-actions">
-              <button class="small-btn btn-open-file" data-index="${idx}" title="Open with system default application">${i18n.t('btnOpen')}</button>
-              <button class="small-btn btn-reveal-file" data-index="${idx}" title="Show in destination folder">${i18n.t('btnShow')}</button>
-              <button class="small-btn btn-delete-file delete-action-btn" data-index="${idx}" title="Delete file and reports">${i18n.t('btnDelete')}</button>
+              <button class="small-btn btn-open-file" data-index="${idx}" title="${i18n.t('ttOpenDefault')}">${i18n.t('btnOpen')}</button>
+              <button class="small-btn btn-reveal-file" data-index="${idx}" title="${i18n.t('ttShowFolder')}">${i18n.t('btnShow')}</button>
+              <button class="small-btn btn-delete-file delete-action-btn" data-index="${idx}" title="${i18n.t('ttDeleteFile')}">${i18n.t('btnDelete')}</button>
             </div>
           </div>
         `;

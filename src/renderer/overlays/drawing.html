@@ -116,6 +116,7 @@
       background: #dc2626;
     }
   </style>
+  <script src="../js/i18n.js"></script>
 </head>
 <body>
   <canvas id="drawCanvas"></canvas>
@@ -123,25 +124,42 @@
   <div class="drawing-toolbar">
     <div class="tool-brand">
       <img src="../../../assets/icons/bug-icon.svg" width="18" height="18" alt="Bug">
-      <span>QA ANNOTATE</span>
+      <span data-i18n="drawBrand">QA ANNOTATE</span>
     </div>
 
-    <button id="toolPen" class="tool-btn active">✏️ Pen</button>
-    <button id="toolArrow" class="tool-btn">➡️ Arrow</button>
-    <button id="toolRect" class="tool-btn">🔲 Box</button>
+    <button id="toolPen" class="tool-btn active" data-i18n="toolPen">✏️ Pen</button>
+    <button id="toolArrow" class="tool-btn" data-i18n="toolArrow">➡️ Arrow</button>
+    <button id="toolRect" class="tool-btn" data-i18n="toolRect">🔲 Box</button>
     <button id="toolStep" class="tool-btn">
       <span id="stepDisplayBadge" class="step-counter-badge">1</span>
-      <span>Bug Step</span>
+      <span data-i18n="toolStep">Bug Step</span>
     </button>
-    <button id="toolClear" class="tool-btn">🧹 Clear</button>
+    <button id="toolClear" class="tool-btn" data-i18n="toolClear">🧹 Clear</button>
 
-    <button id="btnExitDraw" class="tool-btn btn-exit">Close [Esc]</button>
+    <button id="btnExitDraw" class="tool-btn btn-exit" data-i18n="toolExit">Close [Esc]</button>
   </div>
 
   <script>
     const canvas = document.getElementById('drawCanvas');
     const ctx = canvas.getContext('2d');
     const stepDisplayBadge = document.getElementById('stepDisplayBadge');
+
+    // Internationalization & Localization
+    const i18n = new window.I18nManager('en');
+
+    function updateDrawingLocalization(lang) {
+      if (lang) {
+        i18n.setLanguage(lang);
+      }
+      i18n.applyTranslations();
+    }
+
+    if (window.drawingAPI && window.drawingAPI.getLanguage) {
+      window.drawingAPI.getLanguage().then(lang => updateDrawingLocalization(lang)).catch(() => {});
+    }
+    if (window.drawingAPI && window.drawingAPI.onLanguageChange) {
+      window.drawingAPI.onLanguageChange(lang => updateDrawingLocalization(lang));
+    }
 
     let currentTool = 'pen'; // 'pen', 'arrow', 'rect', 'step'
     let currentColor = '#ef4444';

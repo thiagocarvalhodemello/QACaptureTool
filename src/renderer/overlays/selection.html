@@ -222,6 +222,7 @@
     .corner-tl { top: 0; left: 0; width: 18px; height: 18px; cursor: nwse-resize; z-index: 110; }
     .corner-tr { top: 0; right: 0; width: 18px; height: 18px; cursor: nesw-resize; z-index: 110; }
   </style>
+  <script src="../js/i18n.js"></script>
 </head>
 <body>
   <!-- Header with controls -->
@@ -229,11 +230,11 @@
     <div class="header-left">
       <div class="bug-badge">
         <img src="../../../assets/icons/bug-icon.svg" class="bug-icon" alt="Bug">
-        <span>QA TARGET</span>
+        <span data-i18n="qaTargetLabel">QA TARGET</span>
       </div>
       <span id="labelDim" class="dim-label">1280 × 720</span>
       <select id="selPreset" class="preset-select">
-        <option value="custom">Preset Size</option>
+        <option value="custom" data-i18n="presetSize">Preset Size</option>
         <option value="1080p">1920 × 1080 (FHD)</option>
         <option value="720p">1280 × 720 (HD)</option>
         <option value="480p">854 × 480 (SD)</option>
@@ -244,18 +245,18 @@
     <div class="header-actions">
       <!-- Live Timer -->
       <span id="overlayTimer" class="overlay-timer">00:00:00</span>
-      <button id="btnOverlayRec" class="mini-btn btn-rec">REC</button>
-      <button id="btnOverlaySnap" class="mini-btn">SNAP</button>
+      <button id="btnOverlayRec" class="mini-btn btn-rec" data-i18n="recLabel">RECORD</button>
+      <button id="btnOverlaySnap" class="mini-btn" data-i18n="snapLabel">SNAP</button>
 
       <!-- Minimize, Maximize, Close Buttons -->
       <div class="window-controls-group">
-        <button id="btnOverlayMin" class="win-btn" title="Minimize Frame">
+        <button id="btnOverlayMin" class="win-btn" title="Minimize Frame" data-i18n-title="ttMinFrame">
           <svg width="10" height="2" viewBox="0 0 10 2" fill="currentColor"><rect width="10" height="2" rx="1"></rect></svg>
         </button>
-        <button id="btnOverlayMax" class="win-btn" title="Maximize / Restore Frame">
+        <button id="btnOverlayMax" class="win-btn" title="Maximize / Restore Frame" data-i18n-title="ttMaxFrame">
           <svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="1" y="1" width="8" height="8" rx="1"></rect></svg>
         </button>
-        <button id="btnOverlayClose" class="win-btn btn-close" title="Close Frame">✕</button>
+        <button id="btnOverlayClose" class="win-btn btn-close" title="Close Frame" data-i18n-title="ttCloseFrame">✕</button>
       </div>
     </div>
   </div>
@@ -395,6 +396,24 @@
       }
     });
 
+    // Internationalization & Localization
+    const i18n = new window.I18nManager('en');
+
+    function updateOverlayLocalization(lang) {
+      if (lang) {
+        i18n.setLanguage(lang);
+      }
+      i18n.applyTranslations();
+      btnOverlayRec.textContent = isCurrentlyRecording ? i18n.t('stopLabel') : i18n.t('recLabel');
+    }
+
+    if (window.overlayAPI && window.overlayAPI.getLanguage) {
+      window.overlayAPI.getLanguage().then(lang => updateOverlayLocalization(lang)).catch(() => {});
+    }
+    if (window.overlayAPI && window.overlayAPI.onLanguageChange) {
+      window.overlayAPI.onLanguageChange(lang => updateOverlayLocalization(lang));
+    }
+
     // Live Recording State & Timer
     let isCurrentlyRecording = false;
 
@@ -405,7 +424,7 @@
           isCurrentlyRecording = true;
           overlayTimer.classList.add('recording');
           btnOverlayRec.classList.add('recording');
-          btnOverlayRec.textContent = 'STOP';
+          btnOverlayRec.textContent = i18n.t('stopLabel');
           if (selPreset) selPreset.style.display = 'none';
         }
       }
@@ -417,13 +436,13 @@
         overlayTimer.classList.remove('recording');
         overlayTimer.textContent = '00:00:00';
         btnOverlayRec.classList.remove('recording');
-        btnOverlayRec.textContent = 'REC';
+        btnOverlayRec.textContent = i18n.t('recLabel');
         if (selPreset) selPreset.style.display = 'block';
       } else {
         isCurrentlyRecording = true;
         overlayTimer.classList.add('recording');
         btnOverlayRec.classList.add('recording');
-        btnOverlayRec.textContent = 'STOP';
+        btnOverlayRec.textContent = i18n.t('stopLabel');
         if (selPreset) selPreset.style.display = 'none';
       }
     });

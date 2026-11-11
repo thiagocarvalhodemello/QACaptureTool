@@ -34,6 +34,14 @@ function createMiniController() {
     }
   });
 
+  // Windows DWM Screen Capture Exclusion:
+  // Hides floating mini controller widget from screen capture/recording.
+  try {
+    miniControllerWin.setContentProtection(true);
+  } catch (err) {
+    console.warn('Failed to setContentProtection on miniControllerWin:', err);
+  }
+
   miniControllerWin.loadFile(path.join(__dirname, '../../renderer/overlays/miniController.html'));
 
   miniControllerWin.on('closed', () => {

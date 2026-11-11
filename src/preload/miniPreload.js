@@ -7,5 +7,9 @@ contextBridge.exposeInMainWorld('miniAPI', {
   },
   onRecordingState: (callback) => {
     ipcRenderer.on('recorder:state', (_event, state) => callback(state));
+  },
+  getLanguage: () => ipcRenderer.invoke('app:getLanguage'),
+  onLanguageChange: (callback) => {
+    ipcRenderer.on('app:languageChanged', (_event, lang) => callback(lang));
   }
 });

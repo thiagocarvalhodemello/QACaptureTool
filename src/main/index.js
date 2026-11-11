@@ -220,6 +220,25 @@ ipcMain.handle('defect:generateReport', (_event, { mediaFilePath, defectData }) 
   return defectReportService.generateReport(mediaFilePath, defectData);
 });
 
+// IPC: Language Management across Windows
+ipcMain.handle('app:getLanguage', () => {
+  const config = storageService.getConfig();
+  return config.language || 'en';
+});
+
+ipcMain.on('app:setLanguage', (_event, lang) => {
+  const config = storageService.getConfig();
+  config.language = lang;
+  storageService.saveConfig(config);
+
+  const windows = [getMainWindow(), getSelectionOverlay(), getMiniController(), getDrawingOverlay()];
+  windows.forEach(win => {
+    if (win && !win.isDestroyed()) {
+      win.webContents.send('app:languageChanged', lang);
+    }
+  });
+});
+
 // IPC: Selection Overlay Management
 ipcMain.handle('overlay:toggleSelection', (_event, show) => {
   const mainWin = getMainWindow();
@@ -229,6 +248,14 @@ ipcMain.handle('overlay:toggleSelection', (_event, show) => {
         mainWin.webContents.send('overlay:boundsChange', bounds);
       }
     });
+    const currentLang = storageService.getConfig().language || 'en';
+    if (selWin.webContents.isLoading()) {
+      selWin.webContents.once('did-finish-load', () => {
+        if (!selWin.isDestroyed()) selWin.webContents.send('app:languageChanged', currentLang);
+      });
+    } else {
+      selWin.webContents.send('app:languageChanged', currentLang);
+    }
     return { visible: true };
   } else {
     closeSelectionOverlay();
@@ -258,6 +285,16 @@ ipcMain.on('overlay:setBounds', (_event, bounds) => {
 
 ipcMain.handle('overlay:toggleDrawing', () => {
   const drawWin = createDrawingOverlay();
+  if (drawWin) {
+    const currentLang = storageService.getConfig().language || 'en';
+    if (drawWin.webContents.isLoading()) {
+      drawWin.webContents.once('did-finish-load', () => {
+        if (!drawWin.isDestroyed()) drawWin.webContents.send('app:languageChanged', currentLang);
+      });
+    } else {
+      drawWin.webContents.send('app:languageChanged', currentLang);
+    }
+  }
   return { visible: !!drawWin };
 });
 
@@ -345,7 +382,17 @@ ipcMain.on('drawing:action', (_event, action, payload) => {
 ipcMain.handle('program:setHiddenState', (_event, shouldHide) => {
   const mainWin = getMainWindow();
   if (shouldHide) {
-    createMiniController();
+    const miniWin = createMiniController();
+    if (miniWin) {
+      const currentLang = storageService.getConfig().language || 'en';
+      if (miniWin.webContents.isLoading()) {
+        miniWin.webContents.once('did-finish-load', () => {
+          if (!miniWin.isDestroyed()) miniWin.webContents.send('app:languageChanged', currentLang);
+        });
+      } else {
+        miniWin.webContents.send('app:languageChanged', currentLang);
+      }
+    }
     if (mainWin && !mainWin.isDestroyed()) {
       mainWin.hide();
     }
