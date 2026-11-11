@@ -13,6 +13,7 @@ contextBridge.exposeInMainWorld('qaAPI', {
 
   // Output & Storage
   getRecordings: () => ipcRenderer.invoke('storage:getRecordings'),
+  deleteRecording: (filePath) => ipcRenderer.invoke('storage:deleteRecording', filePath),
   openOutputFolder: () => ipcRenderer.invoke('storage:openFolder'),
   openFile: (filePath) => ipcRenderer.invoke('storage:openFile', filePath),
   showInFolder: (filePath) => ipcRenderer.invoke('storage:showInFolder', filePath),
@@ -29,6 +30,7 @@ contextBridge.exposeInMainWorld('qaAPI', {
   toggleDrawingOverlay: () => ipcRenderer.invoke('overlay:toggleDrawing'),
   broadcastTick: (data) => ipcRenderer.send('recorder:broadcastTick', data),
   broadcastState: (state) => ipcRenderer.send('recorder:broadcastState', state),
+  setProgramHiddenState: (shouldHide) => ipcRenderer.invoke('program:setHiddenState', shouldHide),
 
   // Window Controls
   minimizeWindow: () => ipcRenderer.invoke('window:minimize'),

@@ -3,8 +3,15 @@ const path = require('path');
 const fs = require('fs');
 
 const { createMainWindow, getMainWindow } = require('./windows/mainWindow');
-const { createSelectionOverlay, getSelectionOverlay, closeSelectionOverlay } = require('./windows/selectionOverlay');
+const {
+  createSelectionOverlay,
+  getSelectionOverlay,
+  closeSelectionOverlay,
+  minimizeSelectionOverlay,
+  toggleMaximizeSelectionOverlay
+} = require('./windows/selectionOverlay');
 const { createDrawingOverlay, getDrawingOverlay, closeDrawingOverlay } = require('./windows/drawingOverlay');
+const { createMiniController, getMiniController, closeMiniController } = require('./windows/miniControllerWindow');
 const storageService = require('./services/storageService');
 const systemInfoService = require('./services/systemInfoService');
 const defectReportService = require('./services/defectReportService');
@@ -120,6 +127,7 @@ ipcMain.handle('system:telemetry', () => systemInfoService.getSystemTelemetry())
 
 // IPC: Storage & Files
 ipcMain.handle('storage:getRecordings', () => storageService.getRecordings());
+ipcMain.handle('storage:deleteRecording', (_event, filePath) => storageService.deleteRecording(filePath));
 ipcMain.handle('storage:openFolder', () => storageService.openOutputFolder());
 ipcMain.handle('storage:openFile', (_event, filePath) => storageService.openFile(filePath));
 ipcMain.handle('storage:showInFolder', (_event, filePath) => storageService.showInFolder(filePath));
@@ -191,7 +199,7 @@ ipcMain.handle('defect:generateReport', (_event, { mediaFilePath, defectData }) 
   return defectReportService.generateReport(mediaFilePath, defectData);
 });
 
-// IPC: Overlays
+// IPC: Selection Overlay Management
 ipcMain.handle('overlay:toggleSelection', (_event, show) => {
   const mainWin = getMainWindow();
   if (show) {
@@ -207,6 +215,26 @@ ipcMain.handle('overlay:toggleSelection', (_event, show) => {
   }
 });
 
+ipcMain.on('overlay:minimize', () => {
+  minimizeSelectionOverlay();
+});
+
+ipcMain.on('overlay:maximize', () => {
+  toggleMaximizeSelectionOverlay();
+});
+
+ipcMain.on('overlay:setBounds', (_event, bounds) => {
+  const selWin = getSelectionOverlay();
+  if (!selWin || selWin.isDestroyed()) return;
+  const cur = selWin.getBounds();
+  selWin.setBounds({
+    x: bounds.x !== undefined ? bounds.x : cur.x,
+    y: bounds.y !== undefined ? bounds.y : cur.y,
+    width: bounds.width !== undefined ? bounds.width : cur.width,
+    height: bounds.height !== undefined ? bounds.height : cur.height
+  });
+});
+
 ipcMain.handle('overlay:toggleDrawing', () => {
   const drawWin = createDrawingOverlay();
   return { visible: !!drawWin };
@@ -220,11 +248,15 @@ ipcMain.on('overlay:setIgnoreMouseEvents', (_event, { ignore, options }) => {
   }
 });
 
-// Synchronize recording state & live timer to selection overlay
+// Synchronize recording state & live timer to selection overlay and mini controller
 ipcMain.on('recorder:broadcastTick', (_event, data) => {
   const selWin = getSelectionOverlay();
   if (selWin && !selWin.isDestroyed()) {
     selWin.webContents.send('recorder:tick', data);
+  }
+  const miniWin = getMiniController();
+  if (miniWin && !miniWin.isDestroyed()) {
+    miniWin.webContents.send('recorder:tick', data);
   }
 });
 
@@ -232,6 +264,10 @@ ipcMain.on('recorder:broadcastState', (_event, state) => {
   const selWin = getSelectionOverlay();
   if (selWin && !selWin.isDestroyed()) {
     selWin.webContents.send('recorder:state', state);
+  }
+  const miniWin = getMiniController();
+  if (miniWin && !miniWin.isDestroyed()) {
+    miniWin.webContents.send('recorder:state', state);
   }
 });
 
@@ -268,7 +304,7 @@ ipcMain.on('overlay:setPreset', (_event, preset) => {
     x: currentBounds.x,
     y: currentBounds.y,
     width: targetW,
-    height: targetH + 40
+    height: targetH + 38
   });
 });
 
@@ -284,7 +320,37 @@ ipcMain.on('drawing:action', (_event, action, payload) => {
   }
 });
 
-// Window Controls
+// Mini Controller Window Actions ('Hide program during recording')
+ipcMain.handle('program:setHiddenState', (_event, shouldHide) => {
+  const mainWin = getMainWindow();
+  if (shouldHide) {
+    createMiniController();
+    if (mainWin && !mainWin.isDestroyed()) {
+      mainWin.minimize();
+    }
+  } else {
+    closeMiniController();
+    if (mainWin && !mainWin.isDestroyed()) {
+      if (mainWin.isMinimized()) mainWin.restore();
+      mainWin.focus();
+    }
+  }
+});
+
+ipcMain.on('mini:action', (_event, action, payload) => {
+  const mainWin = getMainWindow();
+  if (action === 'restore') {
+    closeMiniController();
+    if (mainWin && !mainWin.isDestroyed()) {
+      if (mainWin.isMinimized()) mainWin.restore();
+      mainWin.focus();
+    }
+  } else if (mainWin && !mainWin.isDestroyed()) {
+    mainWin.webContents.send('overlay:action', action, payload);
+  }
+});
+
+// Main Window Controls
 ipcMain.handle('window:minimize', () => getMainWindow()?.minimize());
 ipcMain.handle('window:maximize', () => {
   const win = getMainWindow();

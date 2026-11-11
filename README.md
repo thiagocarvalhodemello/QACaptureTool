@@ -13,20 +13,25 @@
 
 - 🖥️ **Multi-Mode Screen Recording**:
   - **Full Desktop**: Complete monitor capture with all system alerts.
-  - **Target Rectangle**: Resizable, draggable floating green frame with snap presets (`1080p`, `720p`, `480p`, `1:1`). The center is **completely hollow**, allowing users to click and interact with applications beneath the selection area. Includes an integrated live digital timer next to the REC button.
+  - **Target Rectangle**: Smoothly resizable floating frame with drag border handles, snap presets (`1080p`, `720p`, `480p`, `1:1`), and dedicated **Minimize**, **Maximize**, and **Close** controls. The center is **completely hollow and click-through**, allowing full interaction with applications underneath. Features an integrated live digital timer next to the REC button.
   - **Application Window**: Pinpoint a single test application, browser, or client.
   - **Game & 3D Engine Mode**: High-framerate 60 FPS recording with low-latency GPU pipeline.
   - **Audio Narration Only**: Records voiceover commentary and system audio without video overhead.
+- 🪟 **Hide Program During Recording & Floating Mini Controller**:
+  - Automatically minimizes the main window when recording begins to keep your screen clean.
+  - Replaces it with a floating, always-on-top pill widget featuring a live timer, Pause/Resume, Snapshot, Stop, and Restore controls.
 - 🌐 **Native Multilingual Support**:
   - **International English (`en`)** (Default)
   - **Português do Brasil (`pt-BR`)**
   - **Español (`es`)**
   - Seamlessly switch languages in General Settings and save preferences with instant visual feedback.
+- 💾 **Persistent Settings**:
+  - Dedicated **Save Settings** buttons in both **General** and **Video & Audio** menus with confirmation banners ensuring configurations remain saved upon reopening.
+- 📁 **Complete Library Evidence Management**:
+  - Browse past recordings, screenshots, captions, and reports with **Open**, **Show in Explorer**, and **Delete** actions.
 - 🎙️ **Speech-to-Text Voiceover Captions**:
   - Automatically generates narration subtitles in standard **WebVTT (`.vtt`)** and **SubRip (`.srt`)** formats, exported alongside the video.
   - Inserts the transcribed narration directly into the Markdown bug report.
-- 💾 **Visual Settings Confirmation**:
-  - Dedicated **Save Settings** button with instant confirmation alert confirming applied preferences.
 - 🟡 **Real-Time Bug Annotations & Numbered Steps**:
   - Press `Ctrl + Shift + D` anytime to trigger the live screen drawing overlay.
   - Use the **Bug Step Badge** tool to click and stamp numbered badges (`①`, `②`, `③`...) directly onto UI buttons to visually document reproduction steps!
@@ -75,8 +80,6 @@ npm start
 
 ## 🛠️ Building Windows Executables (.exe)
 
-QACaptureTool can be packaged into both portable executables and full Windows setup installers:
-
 ```bash
 # Build 64-bit portable executable (dist/QACaptureTool-Portable-1.0.0-x64.exe)
 npm run build:portable64
@@ -84,7 +87,7 @@ npm run build:portable64
 # Build 32-bit (x86) portable executable (dist/QACaptureTool-Portable-1.0.0-ia32.exe)
 npm run build:portable32
 
-# Build both 64-bit and 32-bit installers and portable binaries
+# Build all Windows installers and executables
 npm run build:all-win
 ```
 

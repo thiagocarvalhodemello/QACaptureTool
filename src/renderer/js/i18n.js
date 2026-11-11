@@ -60,6 +60,7 @@ const translations = {
     chkAutoReport: "Automatically generate Markdown/JSON Defect Report on recording completion",
     chkTelemetry: "Attach full OS, CPU, RAM, and display resolution telemetry",
     chkCaptions: "Generate speech captions (.vtt / .srt) from microphone narration",
+    chkHideProgram: "Hide program during recording (shows floating widget with timer & controls)",
     hotkeysTitle: "Global Hotkeys",
     hkRecStop: "Record / Stop:",
     hkPauseResume: "Pause / Resume:",
@@ -67,6 +68,7 @@ const translations = {
     hkDraw: "Toggle Screen Drawing:",
     saveSettingsBtn: "Save Settings",
     settingsSavedSuccess: "✓ Settings applied and saved successfully!",
+    videoAudioSavedSuccess: "✓ Video & Audio settings saved successfully!",
     
     // Video & Audio
     videoAudioTitle: "Video & Audio Parameters",
@@ -100,6 +102,10 @@ const translations = {
     openFolderBtn: "Open Folder",
     emptyLibraryTitle: "No recordings found in the output directory yet.",
     emptyLibrarySub: "Record a video or capture a screenshot to populate your QA evidence library.",
+    btnOpen: "Open",
+    btnShow: "Show",
+    btnDelete: "Delete",
+    confirmDelete: "Are you sure you want to delete this file and its associated reports?",
     
     // About
     aboutTagline: "Version 1.0.0 (Windows Release)",
@@ -176,6 +182,7 @@ const translations = {
     chkAutoReport: "Gerar automaticamente relatório Markdown/JSON ao finalizar a gravação",
     chkTelemetry: "Anexar telemetria completa de SO, CPU, RAM e resolução de tela",
     chkCaptions: "Gerar legendas automáticas (.vtt / .srt) a partir da narração do microfone",
+    chkHideProgram: "Ocultar programa durante a gravação (exibe botão flutuante com timer e controles)",
     hotkeysTitle: "Teclas de Atalho Globais",
     hkRecStop: "Gravar / Parar:",
     hkPauseResume: "Pausar / Retomar:",
@@ -183,6 +190,7 @@ const translations = {
     hkDraw: "Ativar Ferramenta de Desenho:",
     saveSettingsBtn: "Salvar Configurações",
     settingsSavedSuccess: "✓ Configurações salvas e aplicadas com sucesso!",
+    videoAudioSavedSuccess: "✓ Configurações de Vídeo & Áudio salvas com sucesso!",
     
     // Video & Audio
     videoAudioTitle: "Parâmetros de Vídeo & Áudio",
@@ -216,6 +224,10 @@ const translations = {
     openFolderBtn: "Abrir Pasta",
     emptyLibraryTitle: "Nenhuma gravação encontrada no diretório de saída.",
     emptyLibrarySub: "Grave um vídeo ou capture uma tela para preencher sua biblioteca de evidências.",
+    btnOpen: "Abrir",
+    btnShow: "Mostrar",
+    btnDelete: "Excluir",
+    confirmDelete: "Tem certeza de que deseja excluir este arquivo e seus relatórios associados?",
     
     // About
     aboutTagline: "Versão 1.0.0 (Lançamento Windows)",
@@ -292,6 +304,7 @@ const translations = {
     chkAutoReport: "Generar automáticamente informe Markdown/JSON al finalizar la grabación",
     chkTelemetry: "Adjuntar telemetría completa de SO, CPU, RAM y resolución de pantalla",
     chkCaptions: "Generar subtítulos automáticos (.vtt / .srt) a partir de la narración del micrófono",
+    chkHideProgram: "Ocultar programa durante la grabación (muestra botón flotante con temporizador y controles)",
     hotkeysTitle: "Atajos de Teclado Globales",
     hkRecStop: "Grabar / Parar:",
     hkPauseResume: "Pausar / Reanudar:",
@@ -299,6 +312,7 @@ const translations = {
     hkDraw: "Activar Herramienta de Dibujo:",
     saveSettingsBtn: "Guardar Ajustes",
     settingsSavedSuccess: "✓ ¡Ajustes guardados y aplicados con éxito!",
+    videoAudioSavedSuccess: "✓ ¡Ajustes de Vídeo y Audio guardados con éxito!",
     
     // Video & Audio
     videoAudioTitle: "Parámetros de Vídeo y Audio",
@@ -323,7 +337,7 @@ const translations = {
     stepsPlaceholder: "1. Iniciar sesión con usuario estándar\n2. Añadir producto al carrito\n3. Hacer clic en finalizar compra\n4. Observar error en pantalla",
     expectedLabel: "Resultado Esperado:",
     expectedPlaceholder: "El usuario es redirigido a la pasarela de pago",
-    actualLabel: "Resultado Obtenido:",
+    actualLabel: "Resultado Obtido:",
     actualPlaceholder: "La aplicación se congela y muestra pantalla en blanco",
     telemetryTitle: "Telemetría del Sistema (Adjunta a los Informes)",
     
@@ -332,6 +346,10 @@ const translations = {
     openFolderBtn: "Abrir Carpeta",
     emptyLibraryTitle: "No se encontraron grabaciones en el directorio de salida.",
     emptyLibrarySub: "Grabe un vídeo o tome una captura para poblar su biblioteca de evidencias.",
+    btnOpen: "Abrir",
+    btnShow: "Mostrar",
+    btnDelete: "Eliminar",
+    confirmDelete: "¿Está seguro de que desea eliminar este archivo y sus informes asociados?",
     
     // About
     aboutTagline: "Versión 1.0.0 (Lanzamiento Windows)",

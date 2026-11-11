@@ -27,7 +27,13 @@ class StorageService {
       if (fs.existsSync(this.configFile)) {
         const raw = fs.readFileSync(this.configFile, 'utf8');
         const parsed = JSON.parse(raw);
-        return { ...DEFAULT_CONFIG, ...parsed };
+        return {
+          ...DEFAULT_CONFIG,
+          ...parsed,
+          recording: { ...DEFAULT_CONFIG.recording, ...(parsed.recording || {}) },
+          qa: { ...DEFAULT_CONFIG.qa, ...(parsed.qa || {}) },
+          hotkeys: { ...DEFAULT_CONFIG.hotkeys, ...(parsed.hotkeys || {}) }
+        };
       }
     } catch (err) {
       console.warn('Could not read config file, using defaults:', err.message);
@@ -36,7 +42,13 @@ class StorageService {
   }
 
   saveConfig(newConfig) {
-    this.config = { ...this.config, ...newConfig };
+    this.config = {
+      ...this.config,
+      ...newConfig,
+      recording: { ...this.config.recording, ...(newConfig.recording || {}) },
+      qa: { ...this.config.qa, ...(newConfig.qa || {}) },
+      hotkeys: { ...this.config.hotkeys, ...(newConfig.hotkeys || {}) }
+    };
     try {
       this.ensureDirectory(this.userDataPath);
       fs.writeFileSync(this.configFile, JSON.stringify(this.config, null, 2), 'utf8');
@@ -59,7 +71,7 @@ class StorageService {
 
       const files = fs.readdirSync(outputDir);
       return files
-        .filter(f => /\.(webm|mp4|png|jpg|json|md)$/i.test(f))
+        .filter(f => /\.(webm|mp4|png|jpg|json|md|vtt|srt)$/i.test(f))
         .map(f => {
           const fullPath = path.join(outputDir, f);
           const stat = fs.statSync(fullPath);
@@ -75,6 +87,35 @@ class StorageService {
     } catch (err) {
       console.error('Failed to list recordings:', err);
       return [];
+    }
+  }
+
+  deleteRecording(filePath) {
+    try {
+      if (fs.existsSync(filePath)) {
+        fs.unlinkSync(filePath);
+        // Clean up companion defect reports and subtitle files with same prefix
+        const baseName = path.basename(filePath, path.extname(filePath));
+        const dirName = path.dirname(filePath);
+        const companionSuffixes = [
+          '',
+          '-Report.md',
+          '-Report.json',
+          '-Captions.vtt',
+          '-Captions.srt'
+        ];
+        companionSuffixes.forEach(suf => {
+          const compPath = path.join(dirName, `${baseName}${suf}`);
+          if (fs.existsSync(compPath)) {
+            try { fs.unlinkSync(compPath); } catch (_) {}
+          }
+        });
+        return { success: true };
+      }
+      return { success: false, error: 'File does not exist' };
+    } catch (err) {
+      console.error('Failed to delete recording:', err);
+      return { success: false, error: err.message };
     }
   }
 

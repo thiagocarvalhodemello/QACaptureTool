@@ -319,11 +319,18 @@
   display: flex;
   align-items: center;
   gap: 6px;
+  transition: all 0.15s ease;
 }
 
 .small-btn:hover {
   background-color: var(--bg-hover);
   border-color: var(--accent-cyan);
+}
+
+.delete-action-btn:hover {
+  background-color: rgba(239, 68, 68, 0.25);
+  border-color: #ef4444;
+  color: #ef4444;
 }
 
 /* Preview Card */

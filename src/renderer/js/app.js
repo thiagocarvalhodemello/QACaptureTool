@@ -10,7 +10,9 @@ document.addEventListener('DOMContentLoaded', async () => {
   const btnOpenLibraryFolder = document.getElementById('btnOpenLibraryFolder');
   const btnBrowseOutput = document.getElementById('btnBrowseOutput');
   const btnSaveSettings = document.getElementById('btnSaveSettings');
+  const btnSaveVideoAudio = document.getElementById('btnSaveVideoAudio');
   const saveConfirmationAlert = document.getElementById('saveConfirmationAlert');
+  const saveVideoAudioAlert = document.getElementById('saveVideoAudioAlert');
 
   const recBtnLabel = document.getElementById('recBtnLabel');
   const statusBadge = document.getElementById('statusBadge');
@@ -25,6 +27,16 @@ document.addEventListener('DOMContentLoaded', async () => {
   const recordingsList = document.getElementById('recordingsList');
   const selLanguage = document.getElementById('selLanguage');
   const chkGenerateCaptions = document.getElementById('chkGenerateCaptions');
+  const chkHideDuringRecording = document.getElementById('chkHideDuringRecording');
+
+  // Video & Audio Settings Elements
+  const selFormat = document.getElementById('selFormat');
+  const selFps = document.getElementById('selFps');
+  const selBitrate = document.getElementById('selBitrate');
+  const chkShowCursor = document.getElementById('chkShowCursor');
+  const chkSysAudio = document.getElementById('chkSysAudio');
+  const chkMicAudio = document.getElementById('chkMicAudio');
+  const selMicDevice = document.getElementById('selMicDevice');
 
   // Load config
   let appConfig = await window.qaAPI.getConfig();
@@ -45,12 +57,25 @@ document.addEventListener('DOMContentLoaded', async () => {
   let availableSources = [];
   let selectedSource = null;
 
-  // Initialize values from config
+  // Restore General Settings values from config
   if (inputOutputDir) {
     inputOutputDir.value = appConfig.outputDirectory;
   }
   if (chkGenerateCaptions) {
     chkGenerateCaptions.checked = appConfig.recording?.generateCaptions ?? true;
+  }
+  if (chkHideDuringRecording) {
+    chkHideDuringRecording.checked = appConfig.recording?.hideDuringRecording ?? true;
+  }
+
+  // Restore Video & Audio Settings values from config so user selections persist
+  if (appConfig.recording) {
+    if (selFormat && appConfig.recording.format) selFormat.value = appConfig.recording.format;
+    if (selFps && appConfig.recording.fps) selFps.value = String(appConfig.recording.fps);
+    if (selBitrate && appConfig.recording.videoBitrate) selBitrate.value = String(appConfig.recording.videoBitrate);
+    if (chkShowCursor) chkShowCursor.checked = appConfig.recording.showCursor ?? true;
+    if (chkSysAudio) chkSysAudio.checked = appConfig.recording.includeSystemAudio ?? true;
+    if (chkMicAudio) chkMicAudio.checked = appConfig.recording.includeMicrophone ?? true;
   }
 
   // Language Change Listener
@@ -59,20 +84,15 @@ document.addEventListener('DOMContentLoaded', async () => {
     i18n.setLanguage(selectedLang);
   });
 
-  // Save Settings Handler with visual confirmation
+  // Save General Settings Handler
   btnSaveSettings?.addEventListener('click', async () => {
     const updatedConfig = {
       language: selLanguage ? selLanguage.value : 'en',
       outputDirectory: inputOutputDir ? inputOutputDir.value : appConfig.outputDirectory,
       recording: {
         ...appConfig.recording,
-        format: document.getElementById('selFormat')?.value || 'webm',
-        fps: parseInt(document.getElementById('selFps')?.value || '30', 10),
-        videoBitrate: parseInt(document.getElementById('selBitrate')?.value || '8000000', 10),
         generateCaptions: chkGenerateCaptions ? chkGenerateCaptions.checked : true,
-        showCursor: document.getElementById('chkShowCursor')?.checked ?? true,
-        includeSystemAudio: document.getElementById('chkSysAudio')?.checked ?? true,
-        includeMicrophone: document.getElementById('chkMicAudio')?.checked ?? true
+        hideDuringRecording: chkHideDuringRecording ? chkHideDuringRecording.checked : true
       },
       qa: {
         ...appConfig.qa,
@@ -85,13 +105,39 @@ document.addEventListener('DOMContentLoaded', async () => {
     const res = await window.qaAPI.saveConfig(updatedConfig);
     if (res.success) {
       appConfig = updatedConfig;
-      // Show visual confirmation alert
       saveConfirmationAlert.classList.remove('hidden');
       setTimeout(() => {
         saveConfirmationAlert.classList.add('hidden');
       }, 3500);
     } else {
       alert('Failed to save settings: ' + res.error);
+    }
+  });
+
+  // Save Video & Audio Settings Handler (Persists on application restart)
+  btnSaveVideoAudio?.addEventListener('click', async () => {
+    const updatedConfig = {
+      recording: {
+        ...appConfig.recording,
+        format: selFormat?.value || 'webm',
+        fps: parseInt(selFps?.value || '30', 10),
+        videoBitrate: parseInt(selBitrate?.value || '8000000', 10),
+        showCursor: chkShowCursor?.checked ?? true,
+        includeSystemAudio: chkSysAudio?.checked ?? true,
+        includeMicrophone: chkMicAudio?.checked ?? true,
+        selectedAudioInput: selMicDevice?.value || 'default'
+      }
+    };
+
+    const res = await window.qaAPI.saveConfig(updatedConfig);
+    if (res.success) {
+      appConfig = { ...appConfig, recording: updatedConfig.recording };
+      saveVideoAudioAlert.classList.remove('hidden');
+      setTimeout(() => {
+        saveVideoAudioAlert.classList.add('hidden');
+      }, 3500);
+    } else {
+      alert('Failed to save video & audio settings: ' + res.error);
     }
   });
 
@@ -140,7 +186,6 @@ document.addEventListener('DOMContentLoaded', async () => {
       currentMode = card.dataset.mode;
 
       if (currentMode === 'rectangle') {
-        // Open the floating target rectangle frame
         await window.qaAPI.toggleSelectionOverlay(true);
       } else {
         await window.qaAPI.toggleSelectionOverlay(false);
@@ -178,7 +223,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   async function attachPreviewStream(sourceId) {
     try {
-      const fps = parseInt(document.getElementById('selFps')?.value || '30', 10);
+      const fps = parseInt(selFps?.value || '30', 10);
       const stream = await captureEngine.initializeSourceStream(sourceId, currentMode, { fps });
       livePreview.srcObject = stream;
       previewPlaceholder.style.display = 'none';
@@ -207,18 +252,19 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (!captureEngine.isRecording) {
       // START RECORDING
       try {
-        const format = document.getElementById('selFormat')?.value || 'webm';
-        const fps = parseInt(document.getElementById('selFps')?.value || '30', 10);
-        const videoBitrate = parseInt(document.getElementById('selBitrate')?.value || '8000000', 10);
-        const includeMic = document.getElementById('chkMicAudio')?.checked ?? true;
-        const includeSystem = document.getElementById('chkSysAudio')?.checked ?? true;
+        const format = selFormat?.value || 'webm';
+        const fps = parseInt(selFps?.value || '30', 10);
+        const videoBitrate = parseInt(selBitrate?.value || '8000000', 10);
+        const includeMic = chkMicAudio?.checked ?? true;
+        const includeSystem = chkSysAudio?.checked ?? true;
         const shouldGenCaptions = chkGenerateCaptions?.checked ?? true;
+        const shouldHide = chkHideDuringRecording?.checked ?? true;
 
         if (!selectedSource && currentMode !== 'audio') {
           await refreshSources();
         }
 
-        // Start captions transcription if enabled
+        // Start speech captions if enabled
         if (shouldGenCaptions && includeMic) {
           captionGenerator.start(i18n.getLanguage());
         }
@@ -233,12 +279,11 @@ document.addEventListener('DOMContentLoaded', async () => {
         }, ({ timecode, sizeMB }) => {
           displayTimecode.textContent = timecode;
           displayFileSize.textContent = `${sizeMB} MB`;
-          // Broadcast live timer to floating target rectangle
           window.qaAPI.broadcastTick({ timecode, isRecording: true });
         });
 
-        // Broadcast recording state to overlay
-        window.qaAPI.broadcastState({ isRecording: true });
+        // Broadcast recording state to overlays
+        window.qaAPI.broadcastState({ isRecording: true, isPaused: false });
 
         // Update UI
         btnRec.classList.add('recording');
@@ -246,6 +291,11 @@ document.addEventListener('DOMContentLoaded', async () => {
         btnPause.disabled = false;
         statusBadge.className = 'status-badge status-recording';
         statusText.textContent = i18n.t('statusRecording');
+
+        // Hide program during recording if enabled
+        if (shouldHide) {
+          await window.qaAPI.setProgramHiddenState(true);
+        }
       } catch (err) {
         console.error('Failed to start recording:', err);
         alert('Could not start recording: ' + err.message);
@@ -254,7 +304,10 @@ document.addEventListener('DOMContentLoaded', async () => {
       // STOP RECORDING
       try {
         statusText.textContent = i18n.t('statusFinalizing');
-        
+
+        // Restore main program if it was hidden
+        await window.qaAPI.setProgramHiddenState(false);
+
         // Stop captions & generate VTT/SRT
         const captions = captionGenerator.stop();
         const vttContent = captionGenerator.toVtt();
@@ -287,7 +340,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         }
 
         // Broadcast stop to overlay
-        window.qaAPI.broadcastState({ isRecording: false });
+        window.qaAPI.broadcastState({ isRecording: false, isPaused: false });
 
         btnRec.classList.remove('recording');
         recBtnLabel.textContent = i18n.t('recLabel');
@@ -309,11 +362,13 @@ document.addEventListener('DOMContentLoaded', async () => {
       statusBadge.className = 'status-badge status-paused';
       statusText.textContent = i18n.t('statusPaused');
       btnPause.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>';
+      window.qaAPI.broadcastState({ isRecording: true, isPaused: true });
     } else {
       captureEngine.resumeRecording();
       statusBadge.className = 'status-badge status-recording';
       statusText.textContent = i18n.t('statusRecording');
       btnPause.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16"></rect><rect x="14" y="4" width="4" height="16"></rect></svg>';
+      window.qaAPI.broadcastState({ isRecording: true, isPaused: false });
     }
   });
 
@@ -353,11 +408,12 @@ document.addEventListener('DOMContentLoaded', async () => {
   });
 
   window.qaAPI.onOverlayAction((action) => {
-    if (action === 'recordStop') toggleRecord();
+    if (action === 'recordStop' || action === 'stop') toggleRecord();
+    else if (action === 'pauseResume') btnPause.click();
     else if (action === 'screenshot') btnScreenshot.click();
   });
 
-  // Library Loader
+  // Library Loader with Delete Action
   async function loadRecordingsLibrary() {
     if (!recordingsList) return;
     try {
@@ -391,8 +447,9 @@ document.addEventListener('DOMContentLoaded', async () => {
               </div>
             </div>
             <div class="item-actions">
-              <button class="small-btn btn-open-file" data-path="${item.path.replace(/\\/g, '\\\\')}">Open</button>
-              <button class="small-btn btn-reveal-file" data-path="${item.path.replace(/\\/g, '\\\\')}">Show</button>
+              <button class="small-btn btn-open-file" data-path="${item.path.replace(/\\/g, '\\\\')}">${i18n.t('btnOpen')}</button>
+              <button class="small-btn btn-reveal-file" data-path="${item.path.replace(/\\/g, '\\\\')}">${i18n.t('btnShow')}</button>
+              <button class="small-btn btn-delete-file delete-action-btn" data-path="${item.path.replace(/\\/g, '\\\\')}">${i18n.t('btnDelete')}</button>
             </div>
           </div>
         `;
@@ -403,6 +460,19 @@ document.addEventListener('DOMContentLoaded', async () => {
       });
       document.querySelectorAll('.btn-reveal-file').forEach(btn => {
         btn.addEventListener('click', () => window.qaAPI.showInFolder(btn.dataset.path));
+      });
+      document.querySelectorAll('.btn-delete-file').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          const filePath = btn.dataset.path;
+          if (confirm(i18n.t('confirmDelete'))) {
+            const res = await window.qaAPI.deleteRecording(filePath);
+            if (res.success) {
+              loadRecordingsLibrary();
+            } else {
+              alert('Error deleting recording: ' + res.error);
+            }
+          }
+        });
       });
     } catch (err) {
       console.error('Error loading library:', err);

@@ -20,13 +20,13 @@ Instead of just saving a video file, QACaptureTool automatically pairs your reco
 1. **Launch QACaptureTool**: Open the application via desktop shortcut or `QACaptureTool.exe`.
 2. **Select Your Target**:
    - **Full Desktop**: Records your entire monitor screen.
-   - **Target Rectangle**: Opens a floating, resizable green frame. Drag it over the area you want to record. The inside area is completely hollow/transparent so you can click and interact with applications beneath it!
+   - **Target Rectangle**: Opens a floating, fully resizable green frame. Drag any of its 4 borders or 4 corner handles to adjust the capture area to any size. The inside area is completely hollow/transparent so you can click and interact with applications beneath it!
    - **Application Window**: Choose a single browser or application window.
 3. **Press Record (`F12`)**:
    - Click the large red **`REC`** button (or press `F12` on your keyboard).
-   - Watch the live timer tick on both the main dashboard and the floating frame.
+   - If **Hide program during recording** is enabled, QACaptureTool minimizes automatically so it doesn't clutter your test screen, leaving a sleek floating mini-controller with live timer, Pause, Snapshot, and Stop buttons!
    - Speak your reproduction steps if microphone audio is enabled to auto-generate speech captions (`.vtt` / `.srt`).
-   - Press **`REC`** (or `F12`) again to stop. Your video, captions, and Markdown bug report are saved instantly!
+   - Press **`REC`** (or `F12` or Stop on the mini controller) to finish. Your video, captions, and Markdown bug report are saved instantly!
 
 ---
 
@@ -40,30 +40,33 @@ QACaptureTool natively supports 3 languages:
 To change the language:
 1. Open the **General** tab in the sidebar.
 2. Under **Application Language**, choose your preferred language from the dropdown.
-3. Click the green **Save Settings** button. All menus, buttons, and bug ticket templates update immediately, and a visual confirmation badge verifies that changes are saved!
+3. Click the green **Save Settings** button. All menus, buttons, and bug ticket templates update immediately, and a visual confirmation banner verifies that changes are saved!
+
+---
+
+## 💾 Persisting Settings ('Save Settings' Buttons)
+
+Both the **General** preferences and the **Video & Audio** configuration tabs feature dedicated green **Save Settings** buttons:
+- **General Settings**: Persists language, output folder, caption generation, and the "Hide program during recording" toggle.
+- **Video & Audio Settings**: Persists your preferred container format (WebM/MP4), target framerate (60 FPS, 30 FPS, 15 FPS), video bitrate, cursor capture preference, and audio devices.
+- Whenever you click Save, a green notification banner (`✓ Settings applied and saved successfully!`) confirms that preferences will remain intact across app restarts.
 
 ---
 
 ## 🎯 Recording Modes Explained
 
-```
-┌─────────────────┐   ┌─────────────────┐   ┌─────────────────┐
-│   Full Desktop  │   │ Target Rectangle│   │Application Window│
-│  Entire display │   │ Hollow frame    │   │  Single app only │
-└─────────────────┘   └─────────────────┘   └─────────────────┘
-```
-
 ### 1. Full Desktop Mode
 - **When to use**: Testing multi-window flows, system notifications, or when an issue causes desktop popups.
 - **How it works**: Records everything displayed on your primary monitor.
 
-### 2. Target Rectangle Mode (Hollow & Interactive)
+### 2. Target Rectangle Mode (Hollow & Smoothly Resizable)
 - **When to use**: Focusing attention on a specific component (e.g., a buggy checkout widget or broken modal dialog) while hiding the rest of your screen.
 - **Controls & Features**:
+  - **Full Resizability**: Drag any of the 4 borders (left, right, bottom) or corner handles to smoothly adjust width and height.
+  - **Window Controls**: Includes dedicated **Minimize (`—`)**, **Maximize / Restore (`🗖`)**, and **Close (`✕`)** buttons directly in the top bar.
   - **Hollow Center**: You can click, type, and interact freely with elements inside the green selection area without interference!
   - **Live Timer**: A dedicated digital timer right next to the **REC** and **SNAP** buttons starts ticking the second you press Record.
   - **Preset Snapping**: Use the dropdown to instantly snap to **1080p**, **720p**, **480p**, or **Square (1:1)**.
-  - Drag the top bar to move the frame anywhere, or drag corners to adjust.
 
 ### 3. Application Window Mode
 - **When to use**: Testing a specific desktop app or browser tab. Only records inside that chosen window.
@@ -76,9 +79,24 @@ To change the language:
 
 ---
 
+## 🪟 Hide Program During Recording (Floating Mini Controller)
+
+When **Hide program during recording** is checked in General settings:
+1. Starting a recording automatically minimizes the main window so it never obstructs your test area or appears in the recording.
+2. A sleek, translucent, pill-shaped **Mini Controller** appears on top of your screen:
+   - Displays a red pulsing recording status
+   - Live recording timer (`00:00:00`)
+   - **Pause / Resume** button
+   - **Snapshot** button
+   - **Stop** button
+   - **Restore Full Window** button (to bring back the main application anytime)
+3. Upon stopping the recording, the mini controller automatically closes and the main application window restores and focuses for reviewing your recording!
+
+---
+
 ## 🎙️ Speech-to-Text Captions (`.vtt` & `.srt`)
 
-When **Generate Captions** is enabled under General settings:
+When **Generate Captions** is enabled:
 1. As you speak into your microphone during the test session, QACaptureTool captures your voiceover in real-time.
 2. Upon stopping the recording, it automatically exports:
    - `QACaptureTool_timestamp-Captions.vtt` (Standard WebVTT for web players and video embeds)
@@ -87,9 +105,16 @@ When **Generate Captions** is enabled under General settings:
 
 ---
 
-## ✏️ Real-Time Screen Annotation & Numbered Bug Steps
+## 📁 Library Management (Open, Show, & Delete)
 
-Need to highlight an error on screen while recording? QACaptureTool includes an instant drawing overlay.
+The **Library** tab lets you review all your test evidence:
+- **Open**: Plays the video or opens the screenshot/report in your default viewer.
+- **Show**: Reveals the item highlighted in Windows Explorer.
+- **Delete**: Safely removes the recording file along with its paired Markdown report and caption files after a confirmation prompt.
+
+---
+
+## ✏️ Real-Time Screen Annotation & Numbered Bug Steps
 
 Press **`Ctrl + Shift + D`** (or click **Draw / Steps** in the top bar):
 
@@ -101,24 +126,6 @@ Press **`Ctrl + Shift + D`** (or click **Draw / Steps** in the top bar):
 | **Bug Step** | 🟡 `1`, `2`, `3` | **Click anywhere to drop numbered badges!** Stamp "Step 1", "Step 2", "Step 3" directly onto the buttons you click during bug reproduction. |
 | **Clear** | 🧹 | Erases all annotations and resets the step counter. |
 | **Close** | ❌ / `Esc` | Exits drawing mode and resumes normal desktop interaction. |
-
----
-
-## 📋 The QA Defect Hub: One-Click Bug Reports
-
-Before or during your test session, switch to the **QA Defect Hub** tab in the sidebar:
-
-1. **Title**: Enter a brief description (e.g. `Payment button disabled after entering valid coupon`).
-2. **Severity**: Choose `Blocker`, `Critical`, `Major`, `Minor`, or `Trivial`.
-3. **Steps to Reproduce**: Type or paste the steps.
-4. **Expected & Actual**: What should have happened vs. what actually happened.
-
-### What QACaptureTool Outputs Automatically:
-When you click **Stop Recording**, QACaptureTool creates:
-1. `QACaptureTool_YYYY-MM-DD_HH-mm-ss.webm` — High-definition video recording.
-2. `QACaptureTool_YYYY-MM-DD_HH-mm-ss-Report.md` — Formatted Markdown report ready for Jira or GitHub.
-3. `QACaptureTool_YYYY-MM-DD_HH-mm-ss-Report.json` — Machine-readable defect file.
-4. `QACaptureTool_YYYY-MM-DD_HH-mm-ss-Captions.vtt` & `.srt` — Narration subtitles.
 
 ---
 

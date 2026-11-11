@@ -12,6 +12,7 @@ const DEFAULT_CONFIG = {
     includeMicrophone: true,
     includeSystemAudio: true,
     generateCaptions: true, // Auto speech-to-text subtitle generation
+    hideDuringRecording: true, // Hide main program during recording and show floating mini widget
     selectedAudioInput: 'default',
     captureMode: 'screen', // 'screen', 'rectangle', 'window', 'game', 'audio'
     targetArea: { x: 100, y: 100, width: 1280, height: 720 },

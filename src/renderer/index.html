@@ -246,6 +246,10 @@
                 <input type="checkbox" id="chkGenerateCaptions" checked>
                 <span data-i18n="chkCaptions">Generate speech captions (.vtt / .srt) from microphone narration</span>
               </label>
+              <label class="checkbox-row">
+                <input type="checkbox" id="chkHideDuringRecording" checked>
+                <span data-i18n="chkHideProgram">Hide program during recording (shows floating widget with timer &amp; controls)</span>
+              </label>
             </div>
 
             <div class="settings-group">
@@ -340,6 +344,17 @@
                     <option value="default">Default System Microphone</option>
                   </select>
                 </div>
+              </div>
+            </div>
+
+            <!-- Save Video & Audio Button & Confirmation -->
+            <div class="save-settings-bar">
+              <button id="btnSaveVideoAudio" class="primary-action-btn">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path><polyline points="17 21 17 13 7 13 7 21"></polyline><polyline points="7 3 7 8 15 8"></polyline></svg>
+                <span data-i18n="saveSettingsBtn">Save Settings</span>
+              </button>
+              <div id="saveVideoAudioAlert" class="save-confirmation-alert hidden">
+                <span data-i18n="videoAudioSavedSuccess">✓ Video &amp; Audio settings saved successfully!</span>
               </div>
             </div>
           </section>

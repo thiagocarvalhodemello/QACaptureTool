@@ -19,6 +19,7 @@
       display: flex;
       flex-direction: column;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      position: relative;
     }
 
     /* Top Control Bar */
@@ -36,6 +37,7 @@
       color: #f1f5f9;
       box-shadow: 0 4px 12px rgba(0,0,0,0.6);
       pointer-events: auto;
+      z-index: 100;
     }
 
     .header-left {
@@ -68,10 +70,21 @@
       border-radius: 4px;
     }
 
+    .preset-select {
+      background: #1e293b;
+      color: #38bdf8;
+      border: 1px solid #334155;
+      border-radius: 4px;
+      font-size: 11px;
+      padding: 3px 6px;
+      outline: none;
+      -webkit-app-region: no-drag;
+    }
+
     .header-actions {
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: 6px;
       -webkit-app-region: no-drag;
     }
 
@@ -135,36 +148,55 @@
       100% { transform: scale(1.05); }
     }
 
-    .btn-close {
+    /* Window Control Buttons (Minimize, Maximize, Close) */
+    .window-controls-group {
+      display: flex;
+      align-items: center;
+      gap: 3px;
+      margin-left: 6px;
+      border-left: 1px solid #334155;
+      padding-left: 6px;
+    }
+
+    .win-btn {
       background: transparent;
       border: none;
       color: #94a3b8;
-      font-size: 14px;
+      width: 24px;
+      height: 24px;
+      border-radius: 4px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
       cursor: pointer;
-      padding: 2px 6px;
+      font-size: 12px;
+      transition: all 0.15s ease;
+    }
+
+    .win-btn:hover {
+      background: #334155;
+      color: #f1f5f9;
     }
 
     .btn-close:hover {
-      color: #ef4444;
+      background: #ef4444;
+      color: #fff;
     }
 
-    .preset-select {
-      background: #1e293b;
-      color: #38bdf8;
-      border: 1px solid #334155;
-      border-radius: 4px;
-      font-size: 11px;
-      padding: 3px 6px;
-      outline: none;
+    /* Viewport Area */
+    .selection-body {
+      flex: 1;
+      position: relative;
+      display: flex;
     }
 
-    /* Hollow Transparent Recording Viewport */
     .selection-viewport {
       flex: 1;
       border: 3px dashed #10b981;
       border-radius: 0 0 8px 8px;
       background: transparent;
       position: relative;
+      margin: 0;
     }
 
     /* Corner Crosshairs */
@@ -172,9 +204,27 @@
     .crosshair-tr { position: absolute; top: 6px; right: 6px; width: 14px; height: 14px; border-top: 3px solid #10b981; border-right: 3px solid #10b981; pointer-events: none; }
     .crosshair-bl { position: absolute; bottom: 6px; left: 6px; width: 14px; height: 14px; border-bottom: 3px solid #10b981; border-left: 3px solid #10b981; pointer-events: none; }
     .crosshair-br { position: absolute; bottom: 6px; right: 6px; width: 14px; height: 14px; border-bottom: 3px solid #10b981; border-right: 3px solid #10b981; pointer-events: none; }
+
+    /* Interactive Resize Handles (Edges and Corners) */
+    .resize-handle {
+      position: absolute;
+      z-index: 90;
+      background: transparent;
+      pointer-events: auto;
+    }
+
+    .edge-bottom { bottom: 0; left: 16px; right: 16px; height: 10px; cursor: ns-resize; }
+    .edge-left { top: 38px; bottom: 16px; left: 0; width: 10px; cursor: ew-resize; }
+    .edge-right { top: 38px; bottom: 16px; right: 0; width: 10px; cursor: ew-resize; }
+
+    .corner-bl { bottom: 0; left: 0; width: 18px; height: 18px; cursor: nesw-resize; }
+    .corner-br { bottom: 0; right: 0; width: 18px; height: 18px; cursor: nwse-resize; }
+    .corner-tl { top: 0; left: 0; width: 18px; height: 18px; cursor: nwse-resize; z-index: 110; }
+    .corner-tr { top: 0; right: 0; width: 18px; height: 18px; cursor: nesw-resize; z-index: 110; }
   </style>
 </head>
 <body>
+  <!-- Header with controls -->
   <div class="selection-header" id="selectionHeader">
     <div class="header-left">
       <div class="bug-badge">
@@ -192,20 +242,40 @@
     </div>
 
     <div class="header-actions">
-      <!-- Timer next to REC and SNAP -->
+      <!-- Live Timer -->
       <span id="overlayTimer" class="overlay-timer">00:00:00</span>
       <button id="btnOverlayRec" class="mini-btn btn-rec">REC</button>
       <button id="btnOverlaySnap" class="mini-btn">SNAP</button>
-      <button id="btnOverlayClose" class="btn-close" title="Close Frame">✕</button>
+
+      <!-- Minimize, Maximize, Close Buttons -->
+      <div class="window-controls-group">
+        <button id="btnOverlayMin" class="win-btn" title="Minimize Frame">
+          <svg width="10" height="2" viewBox="0 0 10 2" fill="currentColor"><rect width="10" height="2" rx="1"></rect></svg>
+        </button>
+        <button id="btnOverlayMax" class="win-btn" title="Maximize / Restore Frame">
+          <svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="1" y="1" width="8" height="8" rx="1"></rect></svg>
+        </button>
+        <button id="btnOverlayClose" class="win-btn btn-close" title="Close Frame">✕</button>
+      </div>
     </div>
   </div>
 
-  <!-- Hollow Viewport: Mouse events are forwarded so clicks pass through! -->
-  <div class="selection-viewport" id="selectionViewport">
-    <div class="crosshair-tl"></div>
-    <div class="crosshair-tr"></div>
-    <div class="crosshair-bl"></div>
-    <div class="crosshair-br"></div>
+  <!-- Selection Viewport Body -->
+  <div class="selection-body">
+    <!-- Hollow center: clicks pass through to whatever is behind! -->
+    <div class="selection-viewport" id="selectionViewport">
+      <div class="crosshair-tl"></div>
+      <div class="crosshair-tr"></div>
+      <div class="crosshair-bl"></div>
+      <div class="crosshair-br"></div>
+    </div>
+
+    <!-- Active Resize Handles -->
+    <div class="resize-handle edge-bottom" id="handleB"></div>
+    <div class="resize-handle edge-left" id="handleL"></div>
+    <div class="resize-handle edge-right" id="handleR"></div>
+    <div class="resize-handle corner-bl" id="handleBL"></div>
+    <div class="resize-handle corner-br" id="handleBR"></div>
   </div>
 
   <script>
@@ -215,33 +285,49 @@
     const selPreset = document.getElementById('selPreset');
     const btnOverlayRec = document.getElementById('btnOverlayRec');
     const btnOverlaySnap = document.getElementById('btnOverlaySnap');
+    const btnOverlayMin = document.getElementById('btnOverlayMin');
+    const btnOverlayMax = document.getElementById('btnOverlayMax');
     const btnOverlayClose = document.getElementById('btnOverlayClose');
     const overlayTimer = document.getElementById('overlayTimer');
 
     // Click-through hollow interaction:
-    // When hovering over header, accept mouse events for controls & dragging.
-    header.addEventListener('mouseenter', () => {
-      window.overlayAPI.setIgnoreMouseEvents(false);
+    // When hovering over header or any resize handle, accept mouse events!
+    const interactiveElements = [
+      header,
+      document.getElementById('handleB'),
+      document.getElementById('handleL'),
+      document.getElementById('handleR'),
+      document.getElementById('handleBL'),
+      document.getElementById('handleBR')
+    ];
+
+    interactiveElements.forEach(el => {
+      if (!el) return;
+      el.addEventListener('mouseenter', () => {
+        window.overlayAPI.setIgnoreMouseEvents(false);
+      });
     });
 
-    // When hovering over viewport, ignore mouse events so clicks pass straight to underlying desktop apps!
+    // When hovering over the hollow viewport, ignore mouse events so clicks pass straight to underlying apps!
     viewport.addEventListener('mouseenter', () => {
       window.overlayAPI.setIgnoreMouseEvents(true, { forward: true });
     });
 
-    // Window size display
+    // Size display
     function updateSizeDisplay() {
       labelDim.textContent = `${window.innerWidth} × ${window.innerHeight - 38}`;
     }
     window.addEventListener('resize', updateSizeDisplay);
     updateSizeDisplay();
 
+    // Preset selection
     selPreset.addEventListener('change', (e) => {
       if (e.target.value !== 'custom') {
         window.overlayAPI.setPreset(e.target.value);
       }
     });
 
+    // Actions
     btnOverlayRec.addEventListener('click', () => {
       window.overlayAPI.triggerAction('recordStop');
     });
@@ -250,11 +336,66 @@
       window.overlayAPI.triggerAction('screenshot');
     });
 
+    btnOverlayMin.addEventListener('click', () => {
+      window.overlayAPI.minimize();
+    });
+
+    btnOverlayMax.addEventListener('click', () => {
+      window.overlayAPI.maximize();
+    });
+
     btnOverlayClose.addEventListener('click', () => {
       window.overlayAPI.close();
     });
 
-    // Recording State and Live Timer updates
+    // Drag-to-Resize Implementation for Frameless Window
+    let isResizing = false;
+    let resizeType = '';
+    let startMouseX = 0;
+    let startMouseY = 0;
+    let startWinW = 0;
+    let startWinH = 0;
+
+    function initResize(e, type) {
+      isResizing = true;
+      resizeType = type;
+      startMouseX = e.screenX;
+      startMouseY = e.screenY;
+      startWinW = window.innerWidth;
+      startWinH = window.innerHeight;
+      window.overlayAPI.setIgnoreMouseEvents(false);
+      e.preventDefault();
+    }
+
+    document.getElementById('handleR').addEventListener('mousedown', (e) => initResize(e, 'r'));
+    document.getElementById('handleB').addEventListener('mousedown', (e) => initResize(e, 'b'));
+    document.getElementById('handleL').addEventListener('mousedown', (e) => initResize(e, 'l'));
+    document.getElementById('handleBR').addEventListener('mousedown', (e) => initResize(e, 'br'));
+    document.getElementById('handleBL').addEventListener('mousedown', (e) => initResize(e, 'bl'));
+
+    window.addEventListener('mousemove', (e) => {
+      if (!isResizing) return;
+      const dx = e.screenX - startMouseX;
+      const dy = e.screenY - startMouseY;
+
+      let newW = startWinW;
+      let newH = startWinH;
+
+      if (resizeType.includes('r')) newW = Math.max(320, startWinW + dx);
+      if (resizeType.includes('b')) newH = Math.max(200, startWinH + dy);
+      if (resizeType.includes('l')) newW = Math.max(320, startWinW - dx);
+
+      window.overlayAPI.setBounds({ width: newW, height: newH });
+    });
+
+    window.addEventListener('mouseup', () => {
+      if (isResizing) {
+        isResizing = false;
+        updateSizeDisplay();
+      }
+    });
+
+    // Live Recording State & Timer
     let isCurrentlyRecording = false;
 
     window.overlayAPI.onRecordingTick((data) => {

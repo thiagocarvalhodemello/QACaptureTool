@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>QACaptureTool Mini Controller</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+    }
+
+    body {
+      background: transparent;
+      overflow: hidden;
+      width: 100vw;
+      height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    .mini-widget {
+      width: 100%;
+      height: 48px;
+      background: rgba(13, 19, 31, 0.94);
+      backdrop-filter: blur(8px);
+      border: 1.5px solid #ef4444;
+      box-shadow: 0 0 16px rgba(239, 68, 68, 0.45);
+      border-radius: 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 12px;
+      -webkit-app-region: drag;
+      color: #f1f5f9;
+    }
+
+    .widget-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .status-pulse {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background-color: #ef4444;
+      box-shadow: 0 0 8px #ef4444;
+      animation: pulse-dot 1s infinite;
+    }
+
+    @keyframes pulse-dot {
+      0%, 100% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(1.3); opacity: 0.6; }
+    }
+
+    .mini-timer {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 14px;
+      font-weight: 800;
+      color: #ef4444;
+      letter-spacing: 1px;
+    }
+
+    .widget-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      -webkit-app-region: no-drag;
+    }
+
+    .btn-action {
+      background: #1e293b;
+      border: 1px solid #334155;
+      color: #f8fafc;
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      outline: none;
+    }
+
+    .btn-action:hover {
+      background: #334155;
+      border-color: #38bdf8;
+      color: #38bdf8;
+    }
+
+    .btn-stop {
+      background: #ef4444;
+      border-color: #f87171;
+      color: #fff;
+      width: 60px;
+      border-radius: 16px;
+      font-size: 11px;
+      font-weight: 800;
+      gap: 4px;
+    }
+
+    .btn-stop:hover {
+      background: #dc2626;
+      border-color: #ef4444;
+      color: #fff;
+    }
+
+    .btn-restore {
+      background: transparent;
+      border: 1px solid #475569;
+      color: #94a3b8;
+    }
+
+    .btn-restore:hover {
+      border-color: #10b981;
+      color: #10b981;
+    }
+  </style>
+</head>
+<body>
+  <div class="mini-widget">
+    <div class="widget-left">
+      <div class="status-pulse" id="statusPulse"></div>
+      <span class="mini-timer" id="miniTimer">00:00:00</span>
+    </div>
+
+    <div class="widget-actions">
+      <!-- Pause / Resume -->
+      <button class="btn-action" id="btnMiniPause" title="Pause / Resume">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16"></rect><rect x="14" y="4" width="4" height="16"></rect></svg>
+      </button>
+
+      <!-- Snapshot -->
+      <button class="btn-action" id="btnMiniSnap" title="Capture Screenshot">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path><circle cx="12" cy="13" r="4"></circle></svg>
+      </button>
+
+      <!-- Stop Recording -->
+      <button class="btn-action btn-stop" id="btnMiniStop" title="Stop Recording">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><rect x="4" y="4" width="16" height="16" rx="2"></rect></svg>
+        <span>STOP</span>
+      </button>
+
+      <!-- Restore Full Window -->
+      <button class="btn-action btn-restore" id="btnMiniRestore" title="Restore Full Program">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 3 21 3 21 9"></polyline><polyline points="9 21 3 21 3 15"></polyline><line x1="21" y1="3" x2="14" y2="10"></line><line x1="3" y1="21" x2="10" y2="14"></line></svg>
+      </button>
+    </div>
+  </div>
+
+  <script>
+    const miniTimer = document.getElementById('miniTimer');
+    const btnMiniStop = document.getElementById('btnMiniStop');
+    const btnMiniPause = document.getElementById('btnMiniPause');
+    const btnMiniSnap = document.getElementById('btnMiniSnap');
+    const btnMiniRestore = document.getElementById('btnMiniRestore');
+    const statusPulse = document.getElementById('statusPulse');
+
+    let isPaused = false;
+
+    window.miniAPI.onRecordingTick((data) => {
+      if (data && data.timecode) {
+        miniTimer.textContent = data.timecode;
+      }
+    });
+
+    window.miniAPI.onRecordingState((state) => {
+      if (state.isPaused !== undefined) {
+        isPaused = state.isPaused;
+        if (isPaused) {
+          statusPulse.style.backgroundColor = '#f59e0b';
+          statusPulse.style.boxShadow = '0 0 8px #f59e0b';
+          btnMiniPause.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>';
+        } else {
+          statusPulse.style.backgroundColor = '#ef4444';
+          statusPulse.style.boxShadow = '0 0 8px #ef4444';
+          btnMiniPause.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16"></rect><rect x="14" y="4" width="4" height="16"></rect></svg>';
+        }
+      }
+    });
+
+    btnMiniStop.addEventListener('click', () => {
+      window.miniAPI.triggerAction('stop');
+    });
+
+    btnMiniPause.addEventListener('click', () => {
+      window.miniAPI.triggerAction('pauseResume');
+    });
+
+    btnMiniSnap.addEventListener('click', () => {
+      window.miniAPI.triggerAction('screenshot');
+    });
+
+    btnMiniRestore.addEventListener('click', () => {
+      window.miniAPI.triggerAction('restore');
+    });
+  </script>
+</body>
+</html>
