@@ -81,4 +81,36 @@ console.log('✓ All application icons verified (SVG, ICO, PNG).');
 console.log('[Test 5] Verifying Bandicam MP4 Duration & Timescale Matching...');
 require('./test_mp4_duration');
 
+// 6. Test Session Folder Creation, Subfolder Discovery & Auto-cleanup
+console.log('[Test 6] Testing Session Folder Creation & Subdirectory Management...');
+const storageService = require('../src/main/services/storageService');
+const testDate = new Date('2026-11-11T14:30:15');
+const session = storageService.createSessionFolder('Payment Checkout Crash [Bug #123]?', testDate);
+assert.strictEqual(session.folderName, 'Payment_Checkout_Crash_[Bug_#123]_2026-11-11_14-30-15');
+assert.ok(fs.existsSync(session.folderPath), 'Session directory must exist');
+
+const mockFile = path.join(session.folderPath, `${session.folderName}.mp4`);
+fs.writeFileSync(mockFile, Buffer.from('mock mp4 data'));
+
+// Generate report companion files
+const mockReport = defectReportService.generateReport(mockFile, {
+  ticketId: 'BUG-123',
+  title: 'Payment Checkout Crash',
+  captionsText: 'Narration test'
+});
+
+// Verify getRecordings discovers file in session subfolder
+const recordings = storageService.getRecordings();
+const found = recordings.find(r => r.filename === `${session.folderName}.mp4`);
+assert.ok(found, 'Recording in session subfolder must be found by getRecordings()');
+assert.strictEqual(found.folder, session.folderName, 'Item folder must match session folder name');
+
+// Delete recording and verify companion cleanup and empty folder removal
+const delRes = storageService.deleteRecording(mockFile);
+assert.strictEqual(delRes.success, true);
+assert.strictEqual(fs.existsSync(mockFile), false, 'Media file must be deleted');
+assert.strictEqual(fs.existsSync(mockReport.mdFilePath), false, 'Companion MD report must be deleted');
+assert.strictEqual(fs.existsSync(session.folderPath), false, 'Empty session folder must be automatically removed');
+console.log('✓ Session folder creation, subfolder scanning, and auto-cleanup verified.');
+
 console.log('--- ALL QACAPTURETOOL TESTS PASSED! ---');

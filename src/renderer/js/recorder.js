@@ -228,13 +228,8 @@ class CaptureEngine {
 
     const processor = new MediaStreamTrackProcessor({ track: sourceTrack });
     const generator = new MediaStreamTrackGenerator({ kind: 'video' });
-    const reader = processor.readable.getReader();
-    const writer = generator.writable.getWriter();
     const screenW = window.screen.width || 0;
     const screenH = window.screen.height || 0;
-    const t0 = performance.now();
-
-    const state = { running: true, latest: null, writing: false, sourceFrames: 0, writtenFrames: 0 };
 
     const even = (v) => Math.max(0, Math.floor(v / 2) * 2);
     const cropRectFor = (frame) => {
@@ -250,72 +245,47 @@ class CaptureEngine {
       return { x, y, width: w, height: h };
     };
 
-    // 1) Reader loop: keep only the most recent (cropped) source frame, always closing originals
-    (async () => {
-      while (state.running) {
-        let result;
-        try {
-          result = await reader.read();
-        } catch (_) {
-          break;
-        }
-        if (result.done) break;
-        const frame = result.value;
+    let sourceFrames = 0;
+    let writtenFrames = 0;
+    const abortController = new AbortController();
+
+    // Standard W3C WebCodecs TransformStream:
+    // Transforms incoming desktop frames into cropped sub-rectangle views without leaking buffers or destroying active GPU textures.
+    const transform = new TransformStream({
+      transform(frame, controller) {
+        sourceFrames++;
         try {
           const rect = cropRectFor(frame);
-          const next = rect ? new VideoFrame(frame, { visibleRect: rect }) : frame.clone();
-          if (state.latest) state.latest.close();
-          state.latest = next;
-          state.sourceFrames++;
+          if (rect) {
+            const cropped = new VideoFrame(frame, { visibleRect: rect });
+            controller.enqueue(cropped);
+            writtenFrames++;
+          } else {
+            controller.enqueue(frame.clone());
+            writtenFrames++;
+          }
         } catch (e) {
-          console.warn('[CaptureEngine] frame crop failed:', e);
+          console.warn('[CaptureEngine] Frame transform warning:', e);
         } finally {
-          frame.close();
+          try { frame.close(); } catch (_) {}
         }
       }
-    })();
+    });
 
-    // 2) Constant-rate writer driven by a Worker clock (not throttled when the window is hidden)
-    const workerBlob = new Blob([`
-      let timer = null;
-      self.onmessage = (e) => {
-        if (e.data.action === 'start') timer = setInterval(() => self.postMessage(0), 1000 / e.data.fps);
-        else if (e.data.action === 'stop' && timer) clearInterval(timer);
-      };
-    `], { type: 'application/javascript' });
-    const workerUrl = URL.createObjectURL(workerBlob);
-    const clock = new Worker(workerUrl);
-    clock.onmessage = () => {
-      if (!state.running || !state.latest || state.writing) return;
-      state.writing = true;
-      let out;
-      try {
-        out = new VideoFrame(state.latest, { timestamp: Math.round((performance.now() - t0) * 1000) });
-      } catch (e) {
-        state.writing = false;
-        return;
-      }
-      writer.write(out)
-        .then(() => { state.writtenFrames++; })
-        .catch(() => {})
-        .finally(() => {
-          try { out.close(); } catch (_) {}
-          state.writing = false;
-        });
-    };
-    clock.postMessage({ action: 'start', fps: fps || 30 });
+    processor.readable
+      .pipeThrough(transform, { signal: abortController.signal })
+      .pipeTo(generator.writable, { signal: abortController.signal })
+      .catch((err) => {
+        if (err && err.name !== 'AbortError') {
+          console.warn('[CaptureEngine] Frame pipeline stopped or aborted:', err);
+        }
+      });
 
     this.framePipeline = {
-      state,
       stop: () => {
-        state.running = false;
-        try { clock.postMessage({ action: 'stop' }); clock.terminate(); } catch (_) {}
-        URL.revokeObjectURL(workerUrl);
-        try { reader.cancel(); } catch (_) {}
-        try { writer.close(); } catch (_) {}
+        try { abortController.abort(); } catch (_) {}
         try { generator.stop(); } catch (_) {}
-        if (state.latest) { try { state.latest.close(); } catch (_) {} state.latest = null; }
-        console.log(`[CaptureEngine] Frame pipeline stopped: source=${state.sourceFrames}, written=${state.writtenFrames}`);
+        console.log(`[CaptureEngine] Frame pipeline stopped: source=${sourceFrames}, written=${writtenFrames}`);
       }
     };
     return generator;
@@ -331,6 +301,13 @@ class CaptureEngine {
   async buildMixedStream(options = {}) {
     const { includeMic = true, includeSystem = true, fps = 30 } = options;
     const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioContext.state === 'suspended') {
+      try {
+        await audioContext.resume();
+      } catch (e) {
+        console.warn('AudioContext resume failed:', e);
+      }
+    }
     const destination = audioContext.createMediaStreamDestination();
 
     let micStream = null;
@@ -382,7 +359,9 @@ class CaptureEngine {
       }
     }
 
-    if (includeMic || includeSystem) {
+    // Only attach audio if an audio source was successfully opened and connected
+    const hasAudioConnected = !!(micStream || sysAudioStream);
+    if ((includeMic || includeSystem) && hasAudioConnected) {
       const mixedAudioTracks = destination.stream.getAudioTracks();
       if (mixedAudioTracks.length > 0) {
         combinedTracks.push(mixedAudioTracks[0]);

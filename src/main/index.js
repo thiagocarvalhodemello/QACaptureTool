@@ -156,13 +156,11 @@ ipcMain.handle('storage:showInFolder', (_event, filePath) => storageService.show
 ipcMain.handle('storage:saveBuffer', async (_event, { arrayBuffer, extension = 'webm', defectData = {} }) => {
   try {
     const config = storageService.getConfig();
-    const outputDir = config.outputDirectory;
-    storageService.ensureDirectory(outputDir);
-
     const now = new Date();
-    const timestamp = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}_${String(now.getHours()).padStart(2, '0')}-${String(now.getMinutes()).padStart(2, '0')}-${String(now.getSeconds()).padStart(2, '0')}`;
-    const filename = `QACaptureTool_${timestamp}.${extension}`;
-    const fullPath = path.join(outputDir, filename);
+    const title = (defectData && defectData.title && defectData.title.trim()) || 'Recording';
+    const session = storageService.createSessionFolder(title, now);
+    const filename = `${session.folderName}.${extension}`;
+    const fullPath = path.join(session.folderPath, filename);
 
     const buffer = Buffer.from(arrayBuffer);
     fs.writeFileSync(fullPath, buffer);
@@ -176,6 +174,8 @@ ipcMain.handle('storage:saveBuffer', async (_event, { arrayBuffer, extension = '
     return {
       success: true,
       filePath: fullPath,
+      folderPath: session.folderPath,
+      folderName: session.folderName,
       filename,
       report: reportResult
     };
@@ -188,16 +188,15 @@ ipcMain.handle('storage:saveBuffer', async (_event, { arrayBuffer, extension = '
 ipcMain.handle('storage:saveScreenshot', async (_event, { dataUrl, defectData = {} }) => {
   try {
     const config = storageService.getConfig();
-    const outputDir = config.outputDirectory;
-    storageService.ensureDirectory(outputDir);
-
     const base64Data = dataUrl.replace(/^data:image\/png;base64,/, '');
     const now = new Date();
-    const timestamp = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}_${String(now.getHours()).padStart(2, '0')}-${String(now.getMinutes()).padStart(2, '0')}-${String(now.getSeconds()).padStart(2, '0')}`;
-    const filename = `QAScreenshot_${timestamp}.png`;
-    const fullPath = path.join(outputDir, filename);
+    const title = (defectData && defectData.title && defectData.title.trim()) || 'Screenshot';
+    const session = storageService.createSessionFolder(title, now, 'Screenshot');
+    const filename = `${session.folderName}.png`;
+    const fullPath = path.join(session.folderPath, filename);
 
     fs.writeFileSync(fullPath, Buffer.from(base64Data, 'base64'));
+    console.log(`Saved screenshot: ${fullPath} (${base64Data.length} chars)`);
 
     let reportResult = null;
     if (config.qa.autoGenerateBugReport) {
@@ -207,6 +206,8 @@ ipcMain.handle('storage:saveScreenshot', async (_event, { dataUrl, defectData = 
     return {
       success: true,
       filePath: fullPath,
+      folderPath: session.folderPath,
+      folderName: session.folderName,
       filename,
       report: reportResult
     };

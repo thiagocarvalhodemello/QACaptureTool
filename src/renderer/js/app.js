@@ -556,7 +556,7 @@ document.addEventListener('DOMContentLoaded', async () => {
               <span class="item-badge ${badgeClass}">${item.type}</span>
               <div>
                 <div class="item-name">${item.filename}</div>
-                <div class="item-meta">${sizeMB} MB • ${dateStr}</div>
+                <div class="item-meta">${item.folder ? `<span style="color: #60a5fa; font-weight: 500; margin-right: 6px;">📁 ${item.folder}</span>• ` : ''}${sizeMB} MB • ${dateStr}</div>
               </div>
             </div>
             <div class="item-actions">

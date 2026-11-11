@@ -26,6 +26,28 @@ class StorageService {
     }
   }
 
+  sanitizeFileName(str, fallback = 'Recording') {
+    if (!str || typeof str !== 'string') return fallback;
+    // Replace characters invalid in Windows paths: < > : " / \ | ? * and control chars
+    let clean = str.replace(/[<>:"/\\|?*\x00-\x1F]/g, '_').trim();
+    // Collapse whitespace and multiple underscores
+    clean = clean.replace(/[\s_]+/g, '_').replace(/^[._]+|[._]+$/g, '');
+    if (!clean) clean = fallback;
+    return clean.slice(0, 60);
+  }
+
+  createSessionFolder(title, date = new Date(), prefix = '') {
+    const outputDir = this.config.outputDirectory;
+    this.ensureDirectory(outputDir);
+    const cleanTitle = this.sanitizeFileName(title, prefix ? `${prefix}_Recording` : 'Recording');
+    const dateStr = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+    const timeStr = `${String(date.getHours()).padStart(2, '0')}-${String(date.getMinutes()).padStart(2, '0')}-${String(date.getSeconds()).padStart(2, '0')}`;
+    const folderName = `${cleanTitle}_${dateStr}_${timeStr}`;
+    const folderPath = path.join(outputDir, folderName);
+    this.ensureDirectory(folderPath);
+    return { folderName, folderPath, cleanTitle, dateStr, timeStr };
+  }
+
   loadConfig() {
     try {
       if (fs.existsSync(this.configFile)) {
@@ -73,21 +95,44 @@ class StorageService {
       const outputDir = this.config.outputDirectory;
       if (!fs.existsSync(outputDir)) return [];
 
-      const files = fs.readdirSync(outputDir);
-      return files
-        .filter(f => /\.(webm|mp4|png|jpg|json|md|vtt|srt)$/i.test(f))
-        .map(f => {
-          const fullPath = path.resolve(path.join(outputDir, f));
-          const stat = fs.statSync(fullPath);
-          return {
-            filename: f,
-            path: fullPath,
+      const allFiles = [];
+      const entries = fs.readdirSync(outputDir, { withFileTypes: true });
+
+      for (const entry of entries) {
+        const fullEntryPath = path.join(outputDir, entry.name);
+        if (entry.isDirectory()) {
+          // Scan subfolder for recording files
+          try {
+            const subEntries = fs.readdirSync(fullEntryPath, { withFileTypes: true });
+            for (const sub of subEntries) {
+              if (sub.isFile() && /\.(webm|mp4|png|jpg|json|md|vtt|srt)$/i.test(sub.name)) {
+                const subFullPath = path.resolve(path.join(fullEntryPath, sub.name));
+                const stat = fs.statSync(subFullPath);
+                allFiles.push({
+                  filename: sub.name,
+                  folder: entry.name,
+                  path: subFullPath,
+                  size: stat.size,
+                  created: stat.birthtime,
+                  type: path.extname(sub.name).toLowerCase().replace('.', '')
+                });
+              }
+            }
+          } catch (_) {}
+        } else if (entry.isFile() && /\.(webm|mp4|png|jpg|json|md|vtt|srt)$/i.test(entry.name)) {
+          const stat = fs.statSync(fullEntryPath);
+          allFiles.push({
+            filename: entry.name,
+            folder: '',
+            path: path.resolve(fullEntryPath),
             size: stat.size,
             created: stat.birthtime,
-            type: path.extname(f).toLowerCase().replace('.', '')
-          };
-        })
-        .sort((a, b) => b.created - a.created);
+            type: path.extname(entry.name).toLowerCase().replace('.', '')
+          });
+        }
+      }
+
+      return allFiles.sort((a, b) => b.created - a.created);
     } catch (err) {
       console.error('Failed to list recordings:', err);
       return [];
@@ -115,6 +160,18 @@ class StorageService {
             try { fs.unlinkSync(compPath); } catch (_) {}
           }
         });
+
+        // Clean up parent session directory if empty and not the root outputDirectory
+        try {
+          const resolvedOutputDir = path.resolve(this.config.outputDirectory);
+          if (dirName !== resolvedOutputDir) {
+            const remaining = fs.readdirSync(dirName);
+            if (remaining.length === 0) {
+              fs.rmdirSync(dirName);
+            }
+          }
+        } catch (_) {}
+
         return { success: true };
       }
       return { success: false, error: 'File does not exist' };

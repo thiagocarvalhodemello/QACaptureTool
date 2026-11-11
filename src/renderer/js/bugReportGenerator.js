@@ -1,6 +1,6 @@
 class BugReportGenerator {
   static getFormData() {
-    const title = document.getElementById('defectTitle')?.value.trim() || 'Defect observed in test session';
+    const rawTitle = document.getElementById('defectTitle')?.value.trim() || '';
     const ticketId = document.getElementById('defectTicketId')?.value.trim() || `BUG-${Date.now().toString().slice(-6)}`;
     const severity = document.getElementById('defectSeverity')?.value || 'Major';
     
@@ -18,7 +18,7 @@ class BugReportGenerator {
 
     return {
       ticketId,
-      title,
+      title: rawTitle,
       severity,
       steps,
       expected,
