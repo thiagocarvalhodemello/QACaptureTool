@@ -113,4 +113,29 @@ assert.strictEqual(fs.existsSync(mockReport.mdFilePath), false, 'Companion MD re
 assert.strictEqual(fs.existsSync(session.folderPath), false, 'Empty session folder must be automatically removed');
 console.log('✓ Session folder creation, subfolder scanning, and auto-cleanup verified.');
 
+// 7. Test Mouse Cursor Effects Configuration & Native Hook Service
+console.log('[Test 7] Testing Mouse Cursor Effects & i18n Translations...');
+assert.strictEqual(DEFAULT_CONFIG.recording.clickEffect, true, 'clickEffect default must be true');
+assert.strictEqual(DEFAULT_CONFIG.recording.pointerLocator, true, 'pointerLocator default must be true');
+assert.strictEqual(DEFAULT_CONFIG.recording.cursorHighlight, true, 'cursorHighlight default must be true');
+assert.strictEqual(DEFAULT_CONFIG.recording.cursorHighlightColor, '#FFE600', 'cursorHighlightColor default must be #FFE600');
+assert.strictEqual(DEFAULT_CONFIG.recording.cursorHighlightSize, 40, 'cursorHighlightSize default must be 40');
+
+const mouseHookService = require('../src/main/services/mouseHookService');
+const hookExe = mouseHookService.getExecutablePath();
+assert.ok(hookExe && fs.existsSync(hookExe), `MouseHook executable must exist at ${hookExe}`);
+
+// Verify i18n keys in all 3 languages
+const { I18nManager } = require('../src/renderer/js/i18n');
+['en', 'pt-BR', 'es'].forEach(lang => {
+  const i18nInst = new I18nManager(lang);
+  assert.ok(i18nInst.t('clickEffect'), `clickEffect translation must exist for ${lang}`);
+  assert.ok(i18nInst.t('pointerLocator'), `pointerLocator translation must exist for ${lang}`);
+  assert.ok(i18nInst.t('cursorHighlight'), `cursorHighlight translation must exist for ${lang}`);
+  assert.ok(i18nInst.t('highlightColor'), `highlightColor translation must exist for ${lang}`);
+  assert.ok(i18nInst.t('highlightSize'), `highlightSize translation must exist for ${lang}`);
+  assert.ok(i18nInst.t('highlightPreview'), `highlightPreview translation must exist for ${lang}`);
+});
+console.log('✓ Mouse effects configuration, native hook binary, and i18n verified.');
+
 console.log('--- ALL QACAPTURETOOL TESTS PASSED! ---');

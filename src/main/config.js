@@ -17,6 +17,12 @@ const DEFAULT_CONFIG = {
     captureMode: 'screen', // 'screen', 'rectangle', 'window', 'game', 'audio'
     targetArea: { x: 100, y: 100, width: 1280, height: 720 },
     showCursor: true,
+    clickEffect: true,
+    pointerLocator: true,
+    cursorHighlight: true,
+    cursorHighlightColor: '#FFE600',
+    cursorHighlightSize: 40,
+    cursorHighlightOpacity: 0.35,
     highlightClicks: true,
     highlightKeypresses: true,
     countdownSeconds: 3

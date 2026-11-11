@@ -32,6 +32,7 @@ contextBridge.exposeInMainWorld('qaAPI', {
   broadcastState: (state) => ipcRenderer.send('recorder:broadcastState', state),
   broadcastLanguage: (lang) => ipcRenderer.send('app:setLanguage', lang),
   setProgramHiddenState: (shouldHide) => ipcRenderer.invoke('program:setHiddenState', shouldHide),
+  updateCursorConfig: (config) => ipcRenderer.send('cursor:updateConfig', config),
 
   // Window Controls
   minimizeWindow: () => ipcRenderer.invoke('window:minimize'),

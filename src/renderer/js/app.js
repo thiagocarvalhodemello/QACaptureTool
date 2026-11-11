@@ -35,9 +35,51 @@ document.addEventListener('DOMContentLoaded', async () => {
   const selFps = document.getElementById('selFps');
   const selBitrate = document.getElementById('selBitrate');
   const chkShowCursor = document.getElementById('chkShowCursor');
+  const chkClickEffect = document.getElementById('chkClickEffect');
+  const chkPointerLocator = document.getElementById('chkPointerLocator');
+  const chkCursorHighlight = document.getElementById('chkCursorHighlight');
+  const highlightCustomizationPanel = document.getElementById('highlightCustomizationPanel');
+  const cursorHighlightColor = document.getElementById('cursorHighlightColor');
+  const cursorHighlightSize = document.getElementById('cursorHighlightSize');
+  const highlightSizeLabel = document.getElementById('highlightSizeLabel');
+  const previewHalo = document.getElementById('previewHalo');
+  const colorSwatches = document.querySelectorAll('.color-swatch-btn');
   const chkSysAudio = document.getElementById('chkSysAudio');
   const chkMicAudio = document.getElementById('chkMicAudio');
   const selMicDevice = document.getElementById('selMicDevice');
+
+  function hexToRgba(hex, alpha) {
+    let c = (hex || '#FFE600').replace('#', '');
+    if (c.length === 3) c = c.split('').map(x => x + x).join('');
+    const num = parseInt(c, 16);
+    const r = (num >> 16) & 255;
+    const g = (num >> 8) & 255;
+    const b = num & 255;
+    return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+  }
+
+  function updateHighlightPreview(color, size) {
+    if (highlightSizeLabel) highlightSizeLabel.textContent = `${size}px`;
+    if (previewHalo) {
+      previewHalo.style.width = `${size}px`;
+      previewHalo.style.height = `${size}px`;
+      previewHalo.style.backgroundColor = hexToRgba(color, 0.4);
+      previewHalo.style.border = `2px solid ${hexToRgba(color, 0.85)}`;
+    }
+  }
+
+  function syncLiveCursorConfig() {
+    const liveConfig = {
+      clickEffect: chkClickEffect?.checked ?? true,
+      pointerLocator: chkPointerLocator?.checked ?? true,
+      cursorHighlight: chkCursorHighlight?.checked ?? true,
+      cursorHighlightColor: cursorHighlightColor?.value || '#FFE600',
+      cursorHighlightSize: parseInt(cursorHighlightSize?.value || '40', 10)
+    };
+    if (window.qaAPI && window.qaAPI.updateCursorConfig) {
+      window.qaAPI.updateCursorConfig(liveConfig);
+    }
+  }
 
   // In-memory recordings cache for Library
   let currentRecordings = [];
@@ -87,9 +129,67 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (selFps && appConfig.recording.fps) selFps.value = String(appConfig.recording.fps);
     if (selBitrate && appConfig.recording.videoBitrate) selBitrate.value = String(appConfig.recording.videoBitrate);
     if (chkShowCursor) chkShowCursor.checked = appConfig.recording.showCursor ?? true;
+    if (chkClickEffect) chkClickEffect.checked = appConfig.recording.clickEffect ?? true;
+    if (chkPointerLocator) chkPointerLocator.checked = appConfig.recording.pointerLocator ?? true;
+    if (chkCursorHighlight) {
+      chkCursorHighlight.checked = appConfig.recording.cursorHighlight ?? true;
+      if (highlightCustomizationPanel) {
+        highlightCustomizationPanel.classList.toggle('hidden', !chkCursorHighlight.checked);
+      }
+    }
+    const savedColor = appConfig.recording.cursorHighlightColor || '#FFE600';
+    const savedSize = appConfig.recording.cursorHighlightSize || 40;
+    if (cursorHighlightColor) cursorHighlightColor.value = savedColor;
+    if (cursorHighlightSize) cursorHighlightSize.value = savedSize;
+    updateHighlightPreview(savedColor, savedSize);
+
+    colorSwatches.forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.color.toLowerCase() === savedColor.toLowerCase());
+    });
+
     if (chkSysAudio) chkSysAudio.checked = appConfig.recording.includeSystemAudio ?? true;
     if (chkMicAudio) chkMicAudio.checked = appConfig.recording.includeMicrophone ?? true;
   }
+
+  // Mouse Effects Interaction Listeners
+  chkCursorHighlight?.addEventListener('change', () => {
+    if (highlightCustomizationPanel) {
+      highlightCustomizationPanel.classList.toggle('hidden', !chkCursorHighlight.checked);
+    }
+    syncLiveCursorConfig();
+  });
+
+  chkClickEffect?.addEventListener('change', syncLiveCursorConfig);
+  chkPointerLocator?.addEventListener('change', syncLiveCursorConfig);
+
+  cursorHighlightSize?.addEventListener('input', () => {
+    const curColor = cursorHighlightColor?.value || '#FFE600';
+    const curSize = parseInt(cursorHighlightSize.value, 10);
+    updateHighlightPreview(curColor, curSize);
+    syncLiveCursorConfig();
+  });
+
+  cursorHighlightColor?.addEventListener('input', () => {
+    const curColor = cursorHighlightColor.value;
+    const curSize = parseInt(cursorHighlightSize?.value || '40', 10);
+    updateHighlightPreview(curColor, curSize);
+    colorSwatches.forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.color.toLowerCase() === curColor.toLowerCase());
+    });
+    syncLiveCursorConfig();
+  });
+
+  colorSwatches.forEach(btn => {
+    btn.addEventListener('click', () => {
+      const selected = btn.dataset.color;
+      if (cursorHighlightColor) cursorHighlightColor.value = selected;
+      const curSize = parseInt(cursorHighlightSize?.value || '40', 10);
+      updateHighlightPreview(selected, curSize);
+      colorSwatches.forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      syncLiveCursorConfig();
+    });
+  });
 
   // Immediate FPS badge update on selector change
   selFps?.addEventListener('change', () => {
@@ -186,6 +286,11 @@ document.addEventListener('DOMContentLoaded', async () => {
       fps: chosenFps,
       videoBitrate: parseInt(selBitrate?.value || '8000000', 10),
       showCursor: chkShowCursor?.checked ?? true,
+      clickEffect: chkClickEffect?.checked ?? true,
+      pointerLocator: chkPointerLocator?.checked ?? true,
+      cursorHighlight: chkCursorHighlight?.checked ?? true,
+      cursorHighlightColor: cursorHighlightColor?.value || '#FFE600',
+      cursorHighlightSize: parseInt(cursorHighlightSize?.value || '40', 10),
       includeSystemAudio: chkSysAudio?.checked ?? true,
       includeMicrophone: chkMicAudio?.checked ?? true,
       selectedAudioInput: selMicDevice?.value || 'default'
@@ -374,6 +479,8 @@ document.addEventListener('DOMContentLoaded', async () => {
           captionGenerator.start(i18n.getLanguage());
         }
 
+        syncLiveCursorConfig();
+
         await captureEngine.startRecording({
           format,
           fps,
@@ -381,7 +488,12 @@ document.addEventListener('DOMContentLoaded', async () => {
           includeMic,
           includeSystem,
           selectedMicId,
-          mode: currentMode
+          mode: currentMode,
+          clickEffect: chkClickEffect?.checked ?? true,
+          pointerLocator: chkPointerLocator?.checked ?? true,
+          cursorHighlight: chkCursorHighlight?.checked ?? true,
+          cursorHighlightColor: cursorHighlightColor?.value || '#FFE600',
+          cursorHighlightSize: parseInt(cursorHighlightSize?.value || '40', 10)
         }, ({ timecode, sizeMB }) => {
           displayTimecode.textContent = timecode;
           displayFileSize.textContent = `${sizeMB} MB`;

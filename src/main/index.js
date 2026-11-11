@@ -12,6 +12,13 @@ const {
 } = require('./windows/selectionOverlay');
 const { createDrawingOverlay, getDrawingOverlay, closeDrawingOverlay } = require('./windows/drawingOverlay');
 const { createMiniController, getMiniController, closeMiniController } = require('./windows/miniControllerWindow');
+const {
+  createCursorOverlay,
+  getCursorOverlay,
+  closeCursorOverlay,
+  updateCursorConfig,
+  syncCursorOverlayState
+} = require('./windows/cursorOverlay');
 const storageService = require('./services/storageService');
 const systemInfoService = require('./services/systemInfoService');
 const defectReportService = require('./services/defectReportService');
@@ -78,6 +85,9 @@ app.whenReady().then(() => {
     }
   });
 
+  // Initialize cursor overlay based on saved preferences
+  syncCursorOverlayState(config.recording || {});
+
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) {
       createMainWindow();
@@ -87,12 +97,22 @@ app.whenReady().then(() => {
 
 app.on('will-quit', () => {
   hotkeyManager.unregisterAll();
+  closeCursorOverlay();
 });
 
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') {
     app.quit();
   }
+});
+
+// IPC: Cursor Effects & Overlay
+ipcMain.on('cursor:updateConfig', (_event, cfg) => {
+  updateCursorConfig(cfg);
+});
+
+ipcMain.handle('cursor:getScreenPoint', () => {
+  return screen.getCursorScreenPoint();
 });
 
 // IPC: Desktop Sources
@@ -120,6 +140,9 @@ ipcMain.handle('capture:getSources', async (_event, options) => {
 ipcMain.handle('config:get', () => storageService.getConfig());
 ipcMain.handle('config:save', (_event, newConfig) => {
   const res = storageService.saveConfig(newConfig);
+  if (newConfig.recording) {
+    syncCursorOverlayState(newConfig.recording);
+  }
   if (newConfig.hotkeys) {
     const mainWin = getMainWindow();
     hotkeyManager.registerHotkeys(mainWin, newConfig.hotkeys, {

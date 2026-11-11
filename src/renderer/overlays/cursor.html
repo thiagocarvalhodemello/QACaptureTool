@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>QACaptureTool - Cursor Overlay</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body {
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      background: transparent;
+      user-select: none;
+      pointer-events: none;
+    }
+    #cursorCanvas {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      pointer-events: none;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="cursorCanvas"></canvas>
+
+  <script>
+    const canvas = document.getElementById('cursorCanvas');
+    const ctx = canvas.getContext('2d');
+
+    let screenW = window.innerWidth;
+    let screenH = window.innerHeight;
+
+    function resizeCanvas() {
+      screenW = window.innerWidth;
+      screenH = window.innerHeight;
+      canvas.width = screenW;
+      canvas.height = screenH;
+    }
+    window.addEventListener('resize', resizeCanvas);
+    resizeCanvas();
+
+    // State
+    let curX = -1000;
+    let curY = -1000;
+    let config = {
+      clickEffect: true,
+      pointerLocator: true,
+      cursorHighlight: true,
+      cursorHighlightColor: '#FFE600',
+      cursorHighlightSize: 40,
+      cursorHighlightOpacity: 0.35
+    };
+
+    const clickRipples = [];
+    const buttonPressIcons = [];
+    const locatorWaves = [];
+
+    // Helper: Hex to RGBA
+    function hexToRgba(hex, alpha) {
+      let c = hex.replace('#', '');
+      if (c.length === 3) c = c.split('').map(x => x + x).join('');
+      const num = parseInt(c, 16);
+      const r = (num >> 16) & 255;
+      const g = (num >> 8) & 255;
+      const b = num & 255;
+      return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+    }
+
+    // IPC Listeners
+    if (window.cursorAPI) {
+      window.cursorAPI.onConfig((newCfg) => {
+        config = { ...config, ...newCfg };
+      });
+
+      window.cursorAPI.onEvent((evt) => {
+        if (!evt) return;
+        const x = evt.canvasX !== undefined ? evt.canvasX : evt.x;
+        const y = evt.canvasY !== undefined ? evt.canvasY : evt.y;
+
+        if (x !== undefined && y !== undefined) {
+          curX = x;
+          curY = y;
+        }
+
+        const now = performance.now();
+
+        if (evt.type === 'click' && config.clickEffect) {
+          const btn = evt.button || 'left';
+          // 1. Click Ripple
+          clickRipples.push({
+            x: curX,
+            y: curY,
+            button: btn,
+            start: now,
+            duration: 450
+          });
+
+          // 2. Button Press Icon indicating which button was pressed
+          buttonPressIcons.push({
+            x: curX,
+            y: curY,
+            button: btn,
+            start: now,
+            duration: 380
+          });
+        } else if (evt.type === 'locator' && config.pointerLocator) {
+          // Double CTRL Vibrating Locator Wave
+          locatorWaves.push({
+            x: curX,
+            y: curY,
+            start: now,
+            duration: 1250
+          });
+        }
+      });
+    }
+
+    // Animation Render Loop
+    function render(now) {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      const hasCursor = curX >= 0 && curY >= 0 && curX <= canvas.width && curY <= canvas.height;
+
+      // 1. Persistent Cursor Highlight
+      if (hasCursor && config.cursorHighlight) {
+        const radius = Math.max(15, config.cursorHighlightSize || 40);
+        const hex = config.cursorHighlightColor || '#FFE600';
+        const baseOpacity = config.cursorHighlightOpacity || 0.35;
+
+        // Radial glow fill
+        const grad = ctx.createRadialGradient(curX, curY, 0, curX, curY, radius);
+        grad.addColorStop(0, hexToRgba(hex, baseOpacity * 1.3));
+        grad.addColorStop(0.75, hexToRgba(hex, baseOpacity));
+        grad.addColorStop(1, hexToRgba(hex, 0.05));
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(curX, curY, radius, 0, Math.PI * 2);
+        ctx.fillStyle = grad;
+        ctx.fill();
+
+        // Subtle crisp border
+        ctx.beginPath();
+        ctx.arc(curX, curY, radius, 0, Math.PI * 2);
+        ctx.strokeStyle = hexToRgba(hex, 0.7);
+        ctx.lineWidth = 1.8;
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // 2. Click Effect: Expanding Ripples
+      for (let i = clickRipples.length - 1; i >= 0; i--) {
+        const rip = clickRipples[i];
+        const elapsed = now - rip.start;
+        const progress = elapsed / rip.duration;
+
+        if (progress >= 1) {
+          clickRipples.splice(i, 1);
+          continue;
+        }
+
+        const easeOut = 1 - Math.pow(1 - progress, 3);
+        const curRadius = 10 + easeOut * 42;
+        const alpha = Math.max(0, 1 - progress);
+
+        let color = '#FF2D55'; // Left: Red
+        if (rip.button === 'right') color = '#00A6FF'; // Right: Blue
+        else if (rip.button === 'middle') color = '#FFB300'; // Middle: Amber
+
+        ctx.save();
+        // Primary ripple ring
+        ctx.beginPath();
+        ctx.arc(rip.x, rip.y, curRadius, 0, Math.PI * 2);
+        ctx.strokeStyle = hexToRgba(color, alpha * 0.9);
+        ctx.lineWidth = Math.max(1, 3.5 * (1 - progress));
+        ctx.stroke();
+
+        // Inner secondary echo ring
+        if (curRadius > 14) {
+          ctx.beginPath();
+          ctx.arc(rip.x, rip.y, curRadius * 0.65, 0, Math.PI * 2);
+          ctx.strokeStyle = hexToRgba(color, alpha * 0.5);
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      // 3. Click Effect: Button Press Indicator Icon (indicates which button is pressed)
+      for (let i = buttonPressIcons.length - 1; i >= 0; i--) {
+        const item = buttonPressIcons[i];
+        const elapsed = now - item.start;
+        const progress = elapsed / item.duration;
+
+        if (progress >= 1) {
+          buttonPressIcons.splice(i, 1);
+          continue;
+        }
+
+        const alpha = Math.max(0, 1 - Math.pow(progress, 2.5));
+        const ix = item.x + 14;
+        const iy = item.y + 14;
+        const w = 20;
+        const h = 28;
+        const r = 5;
+
+        ctx.save();
+        ctx.globalAlpha = alpha;
+
+        // Draw mouse body shadow
+        ctx.shadowColor = 'rgba(0, 0, 0, 0.45)';
+        ctx.shadowBlur = 8;
+        ctx.shadowOffsetX = 1;
+        ctx.shadowOffsetY = 2;
+
+        // Draw mouse outer container
+        ctx.beginPath();
+        ctx.moveTo(ix + r, iy);
+        ctx.lineTo(ix + w - r, iy);
+        ctx.quadraticCurveTo(ix + w, iy, ix + w, iy + r);
+        ctx.lineTo(ix + w, iy + h - r);
+        ctx.quadraticCurveTo(ix + w, iy + h, ix + w - r, iy + h);
+        ctx.lineTo(ix + r, iy + h);
+        ctx.quadraticCurveTo(ix, iy + h, ix, iy + h - r);
+        ctx.lineTo(ix, iy + r);
+        ctx.quadraticCurveTo(ix, iy, ix + r, iy);
+        ctx.closePath();
+
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.92)';
+        ctx.fill();
+        ctx.shadowColor = 'transparent';
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+
+        // Button split line
+        const midX = ix + w / 2;
+        const btnSplitY = iy + h * 0.45;
+
+        // Draw Left or Right button highlight
+        ctx.beginPath();
+        if (item.button === 'left') {
+          // Left button sector
+          ctx.moveTo(ix + r, iy);
+          ctx.lineTo(midX, iy);
+          ctx.lineTo(midX, btnSplitY);
+          ctx.lineTo(ix, btnSplitY);
+          ctx.lineTo(ix, iy + r);
+          ctx.quadraticCurveTo(ix, iy, ix + r, iy);
+          ctx.fillStyle = '#FF2D55';
+          ctx.fill();
+        } else if (item.button === 'right') {
+          // Right button sector
+          ctx.moveTo(midX, iy);
+          ctx.lineTo(ix + w - r, iy);
+          ctx.quadraticCurveTo(ix + w, iy, ix + w, iy + r);
+          ctx.lineTo(ix + w, btnSplitY);
+          ctx.lineTo(midX, btnSplitY);
+          ctx.closePath();
+          ctx.fillStyle = '#00A6FF';
+          ctx.fill();
+        } else {
+          // Middle button sector
+          ctx.arc(midX, iy + h * 0.3, 3, 0, Math.PI * 2);
+          ctx.fillStyle = '#FFB300';
+          ctx.fill();
+        }
+
+        // Horizontal dividing line
+        ctx.beginPath();
+        ctx.moveTo(ix, btnSplitY);
+        ctx.lineTo(ix + w, btnSplitY);
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.6)';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+
+        // Vertical dividing line
+        ctx.beginPath();
+        ctx.moveTo(midX, iy);
+        ctx.lineTo(midX, btnSplitY);
+        ctx.stroke();
+
+        // Button Click Action Bursts
+        const burstColor = item.button === 'left' ? '#FF2D55' : (item.button === 'right' ? '#00A6FF' : '#FFB300');
+        const bx = item.button === 'left' ? ix - 4 : ix + w + 4;
+        const by = iy + 3;
+        ctx.strokeStyle = burstColor;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(bx, by);
+        ctx.lineTo(bx + (item.button === 'left' ? -5 : 5), by - 4);
+        ctx.moveTo(bx, by + 4);
+        ctx.lineTo(bx + (item.button === 'left' ? -7 : 7), by + 4);
+        ctx.moveTo(bx, by + 8);
+        ctx.lineTo(bx + (item.button === 'left' ? -5 : 5), by + 12);
+        ctx.stroke();
+
+        ctx.restore();
+      }
+
+      // 4. Mouse Pointer Locator: Double CTRL Vibrating Ripple Effect
+      for (let i = locatorWaves.length - 1; i >= 0; i--) {
+        const wave = locatorWaves[i];
+        const elapsed = now - wave.start;
+        const progress = elapsed / wave.duration;
+
+        if (progress >= 1) {
+          locatorWaves.splice(i, 1);
+          continue;
+        }
+
+        const alpha = Math.max(0, 1 - Math.pow(progress, 1.8));
+        const vibration = Math.sin(now / 18) * 3.5 * (1 - progress);
+
+        ctx.save();
+
+        // 4 Concentric Vibrating Radar Rings
+        const ringCounts = 4;
+        for (let rIdx = 0; rIdx < ringCounts; rIdx++) {
+          const delayOffset = rIdx * 0.18;
+          const ringProgress = Math.max(0, Math.min(1, (progress - delayOffset) / (1 - delayOffset)));
+          if (ringProgress <= 0) continue;
+
+          const ringRadius = 18 + ringProgress * 115 + vibration;
+          const ringAlpha = alpha * (1 - ringProgress);
+
+          ctx.beginPath();
+          ctx.arc(wave.x, wave.y, Math.max(4, ringRadius), 0, Math.PI * 2);
+          ctx.strokeStyle = hexToRgba('#00F0FF', ringAlpha * 0.95);
+          ctx.lineWidth = Math.max(1, 3.5 * (1 - ringProgress));
+          ctx.shadowColor = '#00F0FF';
+          ctx.shadowBlur = 10;
+          ctx.stroke();
+
+          // Auxiliary thin golden wave
+          ctx.beginPath();
+          ctx.arc(wave.x, wave.y, Math.max(2, ringRadius * 0.8), 0, Math.PI * 2);
+          ctx.strokeStyle = hexToRgba('#FFE600', ringAlpha * 0.6);
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+        }
+
+        // Radar Crosshair Target Reticle
+        const reticleLen = 30 + (1 - progress) * 20;
+        const reticleGap = 12 + progress * 20;
+        ctx.strokeStyle = hexToRgba('#00F0FF', alpha * 0.85);
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        // Top
+        ctx.moveTo(wave.x, wave.y - reticleGap);
+        ctx.lineTo(wave.x, wave.y - reticleGap - reticleLen);
+        // Bottom
+        ctx.moveTo(wave.x, wave.y + reticleGap);
+        ctx.lineTo(wave.x, wave.y + reticleGap + reticleLen);
+        // Left
+        ctx.moveTo(wave.x - reticleGap, wave.y);
+        ctx.lineTo(wave.x - reticleGap - reticleLen, wave.y);
+        // Right
+        ctx.moveTo(wave.x + reticleGap, wave.y);
+        ctx.lineTo(wave.x + reticleGap + reticleLen, wave.y);
+        ctx.stroke();
+
+        // Pulsing Central Target Core
+        ctx.beginPath();
+        ctx.arc(wave.x, wave.y, 4 + Math.sin(now / 30) * 1.5, 0, Math.PI * 2);
+        ctx.fillStyle = '#FFE600';
+        ctx.fill();
+
+        ctx.restore();
+      }
+
+      requestAnimationFrame(render);
+    }
+
+    requestAnimationFrame(render);
+  </script>
+</body>
+</html>

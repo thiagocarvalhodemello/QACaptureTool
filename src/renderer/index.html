@@ -322,6 +322,73 @@
                     <span data-i18n="captureCursor">Capture Mouse Cursor</span>
                   </label>
                 </div>
+
+                <!-- Mouse Cursor Effects (Bandicam Standard) -->
+                <div class="mouse-effects-box">
+                  <!-- 1. Display Click Effect -->
+                  <div class="form-row">
+                    <label class="checkbox-row">
+                      <input type="checkbox" id="chkClickEffect" checked>
+                      <span data-i18n="clickEffect">Display click effect</span>
+                    </label>
+                    <p class="setting-desc" data-i18n="clickEffectDesc">Show visual ripple and button press indicator icon on mouse click</p>
+                  </div>
+
+                  <!-- 2. Mouse Pointer Locator -->
+                  <div class="form-row">
+                    <label class="checkbox-row">
+                      <input type="checkbox" id="chkPointerLocator" checked>
+                      <span data-i18n="pointerLocator">Mouse pointer locator</span>
+                    </label>
+                    <p class="setting-desc" data-i18n="pointerLocatorDesc">Press CTRL key twice during recording to trigger vibrating ripple around pointer</p>
+                  </div>
+
+                  <!-- 3. Persistent Cursor Highlight -->
+                  <div class="form-row">
+                    <label class="checkbox-row">
+                      <input type="checkbox" id="chkCursorHighlight" checked>
+                      <span data-i18n="cursorHighlight">Persistent cursor highlight</span>
+                    </label>
+                    <p class="setting-desc" data-i18n="cursorHighlightDesc">Display a colored circle around mouse pointer at all times</p>
+                  </div>
+
+                  <!-- Highlight Customization Panel (Palette & Size) -->
+                  <div id="highlightCustomizationPanel" class="highlight-custom-panel">
+                    <div class="form-row">
+                      <label data-i18n="highlightColor">Highlight Color:</label>
+                      <div class="palette-row">
+                        <div class="palette-swatches">
+                          <button type="button" class="color-swatch-btn active" data-color="#FFE600" style="background-color: #FFE600;" title="Yellow"></button>
+                          <button type="button" class="color-swatch-btn" data-color="#00E5FF" style="background-color: #00E5FF;" title="Cyan"></button>
+                          <button type="button" class="color-swatch-btn" data-color="#00FF66" style="background-color: #00FF66;" title="Lime Green"></button>
+                          <button type="button" class="color-swatch-btn" data-color="#FF7700" style="background-color: #FF7700;" title="Orange"></button>
+                          <button type="button" class="color-swatch-btn" data-color="#FF2D55" style="background-color: #FF2D55;" title="Magenta"></button>
+                        </div>
+                        <input type="color" id="cursorHighlightColor" value="#FFE600" class="palette-color-picker" title="Custom color picker">
+                      </div>
+                    </div>
+
+                    <div class="form-row">
+                      <div class="slider-header-row">
+                        <label data-i18n="highlightSize">Highlight Size:</label>
+                        <span id="highlightSizeLabel" class="size-indicator-badge">40px</span>
+                      </div>
+                      <input type="range" id="cursorHighlightSize" min="20" max="80" value="40" step="5" class="custom-range-input">
+                    </div>
+
+                    <!-- Live Highlight Preview Box -->
+                    <div class="preview-mini-stage">
+                      <span class="preview-stage-label" data-i18n="highlightPreview">Preview:</span>
+                      <div class="preview-halo-box">
+                        <div id="previewHalo" class="preview-halo-circle" style="width: 40px; height: 40px; background-color: rgba(255, 230, 0, 0.4); border: 2px solid rgba(255, 230, 0, 0.8);">
+                          <svg width="14" height="14" viewBox="0 0 24 24" fill="#ffffff" stroke="#1e293b" stroke-width="1.5">
+                            <polygon points="3 3 10 21 14 14 21 10 3 3"></polygon>
+                          </svg>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
               </div>
 
               <div class="settings-col">
