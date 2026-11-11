@@ -15,6 +15,7 @@ class CaptureEngine {
     this.estimatedBytes = 0;
     this.selectedSourceId = null;
     this.captureMode = 'screen'; // 'screen', 'rectangle', 'window', 'game', 'audio'
+    this.selectedFormat = 'webm';
   }
 
   async initializeSourceStream(sourceId, mode = 'screen', customConstraints = {}) {
@@ -27,7 +28,6 @@ class CaptureEngine {
       }
 
       if (mode === 'audio') {
-        // Audio only stream
         const micStream = await navigator.mediaDevices.getUserMedia({
           audio: { echoCancellation: true, noiseSuppression: true }
         });
@@ -35,15 +35,14 @@ class CaptureEngine {
         return micStream;
       }
 
-      // Video + Audio stream via desktopCapturer source
       const targetFps = customConstraints.fps || 30;
       const constraints = {
-        audio: false, // will capture separate loopback/mic
+        audio: false,
         video: {
           mandatory: {
             chromeMediaSource: 'desktop',
             chromeMediaSourceId: sourceId,
-            minFrameRate: 15,
+            minFrameRate: Math.min(15, targetFps),
             maxFrameRate: targetFps
           }
         }
@@ -59,7 +58,7 @@ class CaptureEngine {
   }
 
   async buildMixedStream(options = {}) {
-    const { includeMic = true, includeSystem = true, fps = 30 } = options;
+    const { includeMic = true, includeSystem = true } = options;
     const audioContext = new (window.AudioContext || window.webkitAudioContext)();
     const destination = audioContext.createMediaStreamDestination();
 
@@ -68,12 +67,12 @@ class CaptureEngine {
 
     if (includeMic) {
       try {
+        const audioConstraints = options.selectedMicId && options.selectedMicId !== 'default'
+          ? { deviceId: { exact: options.selectedMicId } }
+          : true;
+
         micStream = await navigator.mediaDevices.getUserMedia({
-          audio: {
-            echoCancellation: false,
-            noiseSuppression: false,
-            autoGainControl: true
-          }
+          audio: audioConstraints
         });
         this.micStream = micStream;
         const micSource = audioContext.createMediaStreamSource(micStream);
@@ -107,20 +106,46 @@ class CaptureEngine {
   async startRecording(options = {}, onTick) {
     if (this.isRecording) return;
 
+    this.selectedFormat = (options.format || 'webm').toLowerCase();
     const streamToRecord = await this.buildMixedStream(options);
-    const format = options.format || 'webm';
-    
-    // Choose optimal MIME type
+
+    // Select optimal MIME type reflecting format selection
     let mimeType = 'video/webm;codecs=vp9,opus';
-    if (!MediaRecorder.isTypeSupported(mimeType)) {
-      mimeType = 'video/webm;codecs=vp8,opus';
+    if (this.selectedFormat === 'mp4') {
+      const mp4Types = [
+        'video/mp4;codecs=avc1.4d002a,mp4a.40.2',
+        'video/mp4;codecs=avc1,mp4a.40.2',
+        'video/mp4;codecs=h264,aac',
+        'video/mp4;codecs=avc1',
+        'video/mp4'
+      ];
+      for (const t of mp4Types) {
+        if (MediaRecorder.isTypeSupported(t)) {
+          mimeType = t;
+          break;
+        }
+      }
+    } else {
+      const webmTypes = [
+        'video/webm;codecs=vp9,opus',
+        'video/webm;codecs=vp8,opus',
+        'video/webm'
+      ];
+      for (const t of webmTypes) {
+        if (MediaRecorder.isTypeSupported(t)) {
+          mimeType = t;
+          break;
+        }
+      }
     }
-    if (!MediaRecorder.isTypeSupported(mimeType)) {
-      mimeType = 'video/webm';
-    }
+
     if (options.mode === 'audio') {
-      mimeType = 'audio/webm;codecs=opus';
+      mimeType = MediaRecorder.isTypeSupported('audio/mp4') && this.selectedFormat === 'mp4'
+        ? 'audio/mp4'
+        : 'audio/webm;codecs=opus';
     }
+
+    console.log(`Starting recording with MIME type: ${mimeType} (Requested format: ${this.selectedFormat}, Bitrate: ${options.videoBitrate || 8000000} bps, FPS: ${options.fps || 30})`);
 
     this.recordedChunks = [];
     this.estimatedBytes = 0;
@@ -134,7 +159,7 @@ class CaptureEngine {
     try {
       this.mediaRecorder = new MediaRecorder(streamToRecord, recorderOptions);
     } catch (e) {
-      console.warn('Fallback to standard MediaRecorder:', e);
+      console.warn('Fallback to default MediaRecorder options:', e);
       this.mediaRecorder = new MediaRecorder(streamToRecord);
     }
 
@@ -178,7 +203,8 @@ class CaptureEngine {
       this.stopTimer();
 
       this.mediaRecorder.onstop = async () => {
-        const blob = new Blob(this.recordedChunks, { type: this.mediaRecorder.mimeType });
+        const actualMime = this.mediaRecorder.mimeType || '';
+        const blob = new Blob(this.recordedChunks, { type: actualMime });
         const arrayBuffer = await blob.arrayBuffer();
 
         // Release mic tracks
@@ -194,11 +220,17 @@ class CaptureEngine {
         this.isRecording = false;
         this.isPaused = false;
 
+        let outputExtension = this.selectedFormat;
+        if (!outputExtension) {
+          outputExtension = actualMime.includes('mp4') ? 'mp4' : 'webm';
+        }
+
         resolve({
           arrayBuffer,
           blob,
           sizeBytes: blob.size,
-          mimeType: this.mediaRecorder.mimeType
+          mimeType: actualMime,
+          extension: outputExtension
         });
       };
 

@@ -1,6 +1,7 @@
 const fs = require('fs');
 const path = require('path');
 const { app, shell } = require('electron');
+const { exec } = require('child_process');
 const { DEFAULT_CONFIG } = require('../config');
 
 class StorageService {
@@ -73,7 +74,7 @@ class StorageService {
       return files
         .filter(f => /\.(webm|mp4|png|jpg|json|md|vtt|srt)$/i.test(f))
         .map(f => {
-          const fullPath = path.join(outputDir, f);
+          const fullPath = path.resolve(path.join(outputDir, f));
           const stat = fs.statSync(fullPath);
           return {
             filename: f,
@@ -92,11 +93,12 @@ class StorageService {
 
   deleteRecording(filePath) {
     try {
-      if (fs.existsSync(filePath)) {
-        fs.unlinkSync(filePath);
+      const cleanPath = path.resolve(path.normalize(filePath));
+      if (fs.existsSync(cleanPath)) {
+        fs.unlinkSync(cleanPath);
         // Clean up companion defect reports and subtitle files with same prefix
-        const baseName = path.basename(filePath, path.extname(filePath));
-        const dirName = path.dirname(filePath);
+        const baseName = path.basename(cleanPath, path.extname(cleanPath));
+        const dirName = path.dirname(cleanPath);
         const companionSuffixes = [
           '',
           '-Report.md',
@@ -131,18 +133,52 @@ class StorageService {
 
   openFile(filePath) {
     try {
-      shell.openPath(filePath);
-      return { success: true };
+      const cleanPath = path.resolve(path.normalize(filePath));
+      if (!fs.existsSync(cleanPath)) {
+        console.warn('File not found for opening:', cleanPath);
+        return { success: false, error: 'File not found' };
+      }
+
+      if (process.platform === 'win32') {
+        // Launches Windows system program selection dialog ("How do you want to open this file?")
+        exec(`rundll32.exe shell32.dll,OpenAs_RunDLL "${cleanPath}"`, (err) => {
+          if (err) {
+            shell.openPath(cleanPath);
+          }
+        });
+        return { success: true };
+      } else {
+        shell.openPath(cleanPath);
+        return { success: true };
+      }
     } catch (err) {
+      console.error('Failed to open file:', err);
       return { success: false, error: err.message };
     }
   }
 
   showInFolder(filePath) {
     try {
-      shell.showItemInFolder(filePath);
-      return { success: true };
+      const cleanPath = path.resolve(path.normalize(filePath));
+      if (!fs.existsSync(cleanPath)) {
+        console.warn('File not found for showing in folder:', cleanPath);
+        return { success: false, error: 'File not found' };
+      }
+
+      if (process.platform === 'win32') {
+        // Opens Windows Explorer with this specific file selected
+        exec(`explorer.exe /select,"${cleanPath}"`, (err) => {
+          if (err) {
+            shell.showItemInFolder(cleanPath);
+          }
+        });
+        return { success: true };
+      } else {
+        shell.showItemInFolder(cleanPath);
+        return { success: true };
+      }
     } catch (err) {
+      console.error('Failed to show file in folder:', err);
       return { success: false, error: err.message };
     }
   }
