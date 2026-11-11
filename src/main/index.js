@@ -347,12 +347,13 @@ ipcMain.handle('program:setHiddenState', (_event, shouldHide) => {
   if (shouldHide) {
     createMiniController();
     if (mainWin && !mainWin.isDestroyed()) {
-      mainWin.minimize();
+      mainWin.hide();
     }
   } else {
     closeMiniController();
     if (mainWin && !mainWin.isDestroyed()) {
       if (mainWin.isMinimized()) mainWin.restore();
+      mainWin.show();
       mainWin.focus();
     }
   }
@@ -364,6 +365,7 @@ ipcMain.on('mini:action', (_event, action, payload) => {
     closeMiniController();
     if (mainWin && !mainWin.isDestroyed()) {
       if (mainWin.isMinimized()) mainWin.restore();
+      mainWin.show();
       mainWin.focus();
     }
   } else if (mainWin && !mainWin.isDestroyed()) {

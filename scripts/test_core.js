@@ -77,4 +77,8 @@ assert.ok(fs.existsSync(iconIco), 'icon.ico must exist');
 assert.ok(fs.existsSync(iconPng), 'icon.png must exist');
 console.log('✓ All application icons verified (SVG, ICO, PNG).');
 
+// 5. Test Bandicam Rule MP4 Duration and Timescale Patching
+console.log('[Test 5] Verifying Bandicam MP4 Duration & Timescale Matching...');
+require('./test_mp4_duration');
+
 console.log('--- ALL QACAPTURETOOL TESTS PASSED! ---');
