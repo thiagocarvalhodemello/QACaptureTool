@@ -303,8 +303,22 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
   }
 
-  // REC / Stop Action
+  // REC / Stop Action (guarded: F12, buttons, mini controller and overlay can all trigger it)
+  let recordToggleBusy = false;
   async function toggleRecord() {
+    if (recordToggleBusy) {
+      console.warn('toggleRecord ignored: start/stop already in progress');
+      return;
+    }
+    recordToggleBusy = true;
+    try {
+      await toggleRecordInner();
+    } finally {
+      recordToggleBusy = false;
+    }
+  }
+
+  async function toggleRecordInner() {
     if (!captureEngine.isRecording) {
       // START RECORDING
       try {

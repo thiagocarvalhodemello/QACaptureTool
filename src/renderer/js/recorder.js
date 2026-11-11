@@ -170,14 +170,11 @@ class CaptureEngine {
     this.pausedDuration = 0;
     this.pauseStartTime = null;
     this.timerInterval = null;
-    this.framePumpWorker = null;
+    this.framePipeline = null;
     this.estimatedBytes = 0;
     this.selectedSourceId = null;
     this.captureMode = 'screen'; // 'screen', 'rectangle', 'window', 'game', 'audio'
     this.selectedFormat = 'mp4';
-    this.hiddenVideo = null;
-    this.compositorCanvas = null;
-    this.compositorCtx = null;
     this.targetBounds = null;
   }
 
@@ -224,6 +221,110 @@ class CaptureEngine {
     }
   }
 
+  createFramePipeline(sourceTrack, cropBounds, fps) {
+    if (typeof MediaStreamTrackProcessor !== 'function' || typeof MediaStreamTrackGenerator !== 'function') {
+      throw new Error('WebCodecs insertable streams not supported');
+    }
+
+    const processor = new MediaStreamTrackProcessor({ track: sourceTrack });
+    const generator = new MediaStreamTrackGenerator({ kind: 'video' });
+    const reader = processor.readable.getReader();
+    const writer = generator.writable.getWriter();
+    const screenW = window.screen.width || 0;
+    const screenH = window.screen.height || 0;
+    const t0 = performance.now();
+
+    const state = { running: true, latest: null, writing: false, sourceFrames: 0, writtenFrames: 0 };
+
+    const even = (v) => Math.max(0, Math.floor(v / 2) * 2);
+    const cropRectFor = (frame) => {
+      const vr = frame.visibleRect || { x: 0, y: 0, width: frame.codedWidth, height: frame.codedHeight };
+      if (!cropBounds || !screenW || !screenH) return null;
+      const sx = vr.width / screenW;
+      const sy = vr.height / screenH;
+      const x = even(vr.x + cropBounds.x * sx);
+      const y = even(vr.y + cropBounds.y * sy);
+      const w = even(Math.min(cropBounds.width * sx, vr.x + vr.width - x));
+      const h = even(Math.min(cropBounds.height * sy, vr.y + vr.height - y));
+      if (w < 16 || h < 16) return null;
+      return { x, y, width: w, height: h };
+    };
+
+    // 1) Reader loop: keep only the most recent (cropped) source frame, always closing originals
+    (async () => {
+      while (state.running) {
+        let result;
+        try {
+          result = await reader.read();
+        } catch (_) {
+          break;
+        }
+        if (result.done) break;
+        const frame = result.value;
+        try {
+          const rect = cropRectFor(frame);
+          const next = rect ? new VideoFrame(frame, { visibleRect: rect }) : frame.clone();
+          if (state.latest) state.latest.close();
+          state.latest = next;
+          state.sourceFrames++;
+        } catch (e) {
+          console.warn('[CaptureEngine] frame crop failed:', e);
+        } finally {
+          frame.close();
+        }
+      }
+    })();
+
+    // 2) Constant-rate writer driven by a Worker clock (not throttled when the window is hidden)
+    const workerBlob = new Blob([`
+      let timer = null;
+      self.onmessage = (e) => {
+        if (e.data.action === 'start') timer = setInterval(() => self.postMessage(0), 1000 / e.data.fps);
+        else if (e.data.action === 'stop' && timer) clearInterval(timer);
+      };
+    `], { type: 'application/javascript' });
+    const workerUrl = URL.createObjectURL(workerBlob);
+    const clock = new Worker(workerUrl);
+    clock.onmessage = () => {
+      if (!state.running || !state.latest || state.writing) return;
+      state.writing = true;
+      let out;
+      try {
+        out = new VideoFrame(state.latest, { timestamp: Math.round((performance.now() - t0) * 1000) });
+      } catch (e) {
+        state.writing = false;
+        return;
+      }
+      writer.write(out)
+        .then(() => { state.writtenFrames++; })
+        .catch(() => { try { out.close(); } catch (_) {} })
+        .finally(() => { state.writing = false; });
+    };
+    clock.postMessage({ action: 'start', fps: fps || 30 });
+
+    this.framePipeline = {
+      state,
+      stop: () => {
+        state.running = false;
+        try { clock.postMessage({ action: 'stop' }); clock.terminate(); } catch (_) {}
+        URL.revokeObjectURL(workerUrl);
+        try { reader.cancel(); } catch (_) {}
+        try { writer.close(); } catch (_) {}
+        try { generator.stop(); } catch (_) {}
+        if (state.latest) { try { state.latest.close(); } catch (_) {} state.latest = null; }
+        console.log(`[CaptureEngine] Frame pipeline stopped: source=${state.sourceFrames}, written=${state.writtenFrames}`);
+      }
+    };
+    return generator;
+  }
+
+  stopFramePipeline() {
+    if (this.framePipeline) {
+      this.framePipeline.stop();
+      this.framePipeline = null;
+    }
+  }
+
   async buildMixedStream(options = {}) {
     const { includeMic = true, includeSystem = true, fps = 30 } = options;
     const audioContext = new (window.AudioContext || window.webkitAudioContext)();
@@ -256,106 +357,21 @@ class CaptureEngine {
 
     const combinedTracks = [];
 
-    // Video Pipeline: Following Bandicam Direct Hardware Capture rules:
-    // For 'screen', 'window', and 'game' modes, capture directly from the native GPU desktop/window video track.
-    // This runs completely independent of the DOM, avoids canvas throttling when the app window is hidden/minimized,
-    // and guarantees 100% fluid, buttery-smooth 60 FPS motion with zero CPU overhead.
+    // Video Pipeline (render-independent, Bandicam-style):
+    // Frames are pulled straight from the native desktop track with WebCodecs (MediaStreamTrackProcessor),
+    // cropped in memory (VideoFrame.visibleRect) and pushed into a MediaStreamTrackGenerator at a constant
+    // frame rate. Nothing depends on DOM <video>/<canvas> painting, so hiding or minimizing the app window
+    // can no longer freeze the recording, and static screens still fill the full recording duration.
     if (this.activeStream && this.activeStream.getVideoTracks().length > 0 && options.mode !== 'audio') {
       const nativeVideoTrack = this.activeStream.getVideoTracks()[0];
-
-      if (options.mode !== 'rectangle' || !this.targetBounds) {
-        console.log(`[CaptureEngine] Direct Hardware Video Stream (Bandicam Mode) for: ${options.mode}`);
+      const crop = (options.mode === 'rectangle' && this.targetBounds) ? this.targetBounds : null;
+      try {
+        combinedTracks.push(this.createFramePipeline(nativeVideoTrack, crop, fps));
+        console.log(`[CaptureEngine] Render-independent frame pipeline active (mode=${options.mode}, crop=${!!crop}, fps=${fps})`);
+      } catch (err) {
+        // Never fall back to a DOM canvas: record the native track directly (full frame) instead of losing video
+        console.warn('[CaptureEngine] Frame pipeline unavailable, recording native track directly:', err);
         combinedTracks.push(nativeVideoTrack);
-      } else {
-        // Targeted Rectangle Cropping: Crops out frame borders and top header cleanly
-        try {
-          this.hiddenVideo = document.createElement('video');
-          this.hiddenVideo.muted = true;
-          this.hiddenVideo.playsInline = true;
-          this.hiddenVideo.autoplay = true;
-          this.hiddenVideo.style.position = 'fixed';
-          this.hiddenVideo.style.left = '-9999px';
-          this.hiddenVideo.style.top = '-9999px';
-          this.hiddenVideo.style.width = '1px';
-          this.hiddenVideo.style.height = '1px';
-          this.hiddenVideo.style.pointerEvents = 'none';
-          document.body.appendChild(this.hiddenVideo);
-
-          this.hiddenVideo.srcObject = this.activeStream;
-          await this.hiddenVideo.play();
-
-          // Wait for video dimensions
-          if (!this.hiddenVideo.videoWidth) {
-            await new Promise((resolve) => {
-              this.hiddenVideo.onloadedmetadata = () => resolve();
-              setTimeout(resolve, 350);
-            });
-          }
-
-          const vWidth = this.hiddenVideo.videoWidth || 1920;
-          const vHeight = this.hiddenVideo.videoHeight || 1080;
-
-          const tb = this.targetBounds;
-          const scaleX = vWidth / (window.screen.width || vWidth);
-          const scaleY = vHeight / (window.screen.height || vHeight);
-
-          const drawX = Math.max(0, Math.round(tb.x * scaleX));
-          const drawY = Math.max(0, Math.round(tb.y * scaleY));
-          const drawW = Math.min(vWidth - drawX, Math.round(tb.width * scaleX));
-          const drawH = Math.min(vHeight - drawY, Math.round(tb.height * scaleY));
-
-          // Enforce even dimensions for H.264/AVC compatibility (Bandicam Rule)
-          const outW = drawW - (drawW % 2);
-          const outH = drawH - (drawH % 2);
-
-          // Attach compositor canvas to DOM
-          this.compositorCanvas = document.createElement('canvas');
-          this.compositorCanvas.width = outW;
-          this.compositorCanvas.height = outH;
-          this.compositorCanvas.style.position = 'fixed';
-          this.compositorCanvas.style.left = '-9999px';
-          this.compositorCanvas.style.top = '-9999px';
-          this.compositorCanvas.style.width = '1px';
-          this.compositorCanvas.style.height = '1px';
-          this.compositorCanvas.style.pointerEvents = 'none';
-          document.body.appendChild(this.compositorCanvas);
-
-          this.compositorCtx = this.compositorCanvas.getContext('2d', { alpha: false, desynchronized: true });
-
-          // Immediate first frame
-          if (this.hiddenVideo.readyState >= 2) {
-            this.compositorCtx.drawImage(this.hiddenVideo, drawX, drawY, drawW, drawH, 0, 0, outW, outH);
-          }
-
-          // Continuous stream at exact target framerate (30 or 60 fps)
-          const continuousStream = this.compositorCanvas.captureStream(fps);
-          combinedTracks.push(continuousStream.getVideoTracks()[0]);
-
-          // Start Web Worker Frame Pump
-          const workerBlob = new Blob([`
-            let timer = null;
-            self.onmessage = (e) => {
-              if (e.data.action === 'start') {
-                const interval = 1000 / e.data.fps;
-                timer = setInterval(() => self.postMessage('frame'), interval);
-              } else if (e.data.action === 'stop') {
-                if (timer) clearInterval(timer);
-              }
-            };
-          `], { type: 'application/javascript' });
-
-          this.framePumpWorker = new Worker(URL.createObjectURL(workerBlob));
-          this.framePumpWorker.onmessage = () => {
-            if (!this.isRecording) return;
-            if (this.hiddenVideo && this.hiddenVideo.readyState >= 2) {
-              this.compositorCtx.drawImage(this.hiddenVideo, drawX, drawY, drawW, drawH, 0, 0, outW, outH);
-            }
-          };
-          this.framePumpWorker.postMessage({ action: 'start', fps });
-        } catch (err) {
-          console.warn('[CaptureEngine] Frame pump fallback to direct track:', err);
-          combinedTracks.push(nativeVideoTrack);
-        }
       }
     }
 
@@ -482,37 +498,8 @@ class CaptureEngine {
       this.stopTimer();
 
       this.mediaRecorder.onstop = async () => {
-        // Clean up frame pump worker
-        if (this.framePumpWorker) {
-          try {
-            this.framePumpWorker.postMessage({ action: 'stop' });
-            this.framePumpWorker.terminate();
-          } catch (_) {}
-          this.framePumpWorker = null;
-        }
-
-        // Clean up video element
-        if (this.hiddenVideo) {
-          try {
-            this.hiddenVideo.pause();
-            this.hiddenVideo.srcObject = null;
-            if (this.hiddenVideo.parentNode) {
-              this.hiddenVideo.parentNode.removeChild(this.hiddenVideo);
-            }
-          } catch (_) {}
-          this.hiddenVideo = null;
-        }
-
-        // Clean up canvas
-        if (this.compositorCanvas) {
-          try {
-            if (this.compositorCanvas.parentNode) {
-              this.compositorCanvas.parentNode.removeChild(this.compositorCanvas);
-            }
-          } catch (_) {}
-          this.compositorCanvas = null;
-          this.compositorCtx = null;
-        }
+        // Stop render-independent frame pipeline
+        this.stopFramePipeline();
 
         // Release mic tracks
         if (this.micStream) {
