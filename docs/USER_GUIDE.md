@@ -114,18 +114,51 @@ The **Library** tab lets you review all your test evidence:
 
 ---
 
-## ✏️ Real-Time Screen Annotation & Numbered Bug Steps
+## ✏️ Real-Time Screen Annotation, Shapes & Numbered Bug Steps
 
-Press **`Ctrl + Shift + D`** (or click **Draw / Steps** in the top bar):
+Press **`Ctrl + Shift + D`** (or click **Draw / Steps** in the top bar) — **now available both before AND during active recording on any connected monitor**:
 
 | Tool | Icon | Description |
 | :--- | :---: | :--- |
-| **Pen** | ✏️ | Freehand drawing with red marker to circle defects. |
-| **Arrow** | ➡️ | Draw clean arrows pointing directly to the UI defect. |
-| **Box** | 🔲 | Draw a red highlight rectangle around error banners or broken elements. |
+| **Pen** | ✏️ | Freehand drawing using the selected color to circle or underline defects. |
+| **Shapes & Colors Menu** | 🔷 ▾ | Dropdown menu with **Box** (`🔲`), **Circle** (`⭕`), **Triangle** (`🔺`), **Arrow** (`➡️`), preset color swatches, and a custom color picker. |
 | **Bug Step** | 🟡 `1`, `2`, `3` | **Click anywhere to drop numbered badges!** Stamp "Step 1", "Step 2", "Step 3" directly onto the buttons you click during bug reproduction. |
-| **Clear** | 🧹 | Erases all annotations and resets the step counter. |
+| **Clear** | 🧹 | Erases all annotations across all monitors and resets the step counter. |
 | **Close** | ❌ / `Esc` | Exits drawing mode and resumes normal desktop interaction. |
+
+---
+
+## 🖱️ Multi-Monitor Mouse Effects & Application Window / RDS Capture
+
+- **Multi-Monitor Overlays**: Cursor highlight halos, left/right/middle click ripples, and the pointer locator (`Ctrl + Shift + L` or double-`CTRL`) render cleanly on primary and secondary monitors, even with mixed DPI scaling.
+- **Application Window & RDS Mode**: When recording a single window (such as Remote Desktop / `RDS`), QACaptureTool composites the cursor highlight and click ripples directly onto both the **Target Stream Preview** and the recorded video.
+
+---
+
+## 🧪 QA Test Data Generators (Person & Company)
+
+Open **Person Generator** (`Gerador de Pessoas`) or **Company Generator** (`Gerador de Empresas`) in the sidebar:
+
+- **100% Offline & UF-Consistent**: Select a Brazilian State (**UF**) and optionally gender, age/years, and punctuation formatting.
+- **Valid Test Documents & Real CEPs**: Generates mathematically valid **CPF**, **CNPJ**, **RG**, **Inscrição Estadual**, DDD-matched phones, and **ViaCEP-verified real Correios CEPs** paired with matching street, neighborhood, and city.
+- **One-Click Copy**: Every generated field has its own **Copy** button beside it, plus **Copy JSON** and **Copy Text** for the complete record.
+
+---
+
+## 🎨 Modern Color Themes & Typography
+
+In **General** settings (or via the header `🌙` / `☀️` quick toggle):
+
+- **8 Color Themes**: *Classic Light* (Default), *Warm Paper*, *Arctic Mint*, *Dark Cyber*, *Midnight Indigo*, *Nord Frost*, *Dracula Neon*, and *Emerald Studio*.
+- **5 Typography Presets**: *Modern Sans (Inter / Segoe UI)*, *Geometric Studio (Plus Jakarta Sans)*, *Tech Display (Space Grotesk)*, *Developer Mono (JetBrains Mono)*, and *Clean Editorial (DM Sans)* with a live preview box.
+
+---
+
+## ☁️ Google Drive Cloud Sharing
+
+1. Open **Settings** or click **Share** on any item in **Library**.
+2. Click **Continue with Google** (with a Google Cloud Desktop OAuth Client ID configured for direct browser login) or click **Open Google OAuth Playground**, authorize `https://www.googleapis.com/auth/drive.file`, and paste the generated `access_token`.
+3. Once connected, click **Share** on any video or screenshot to upload it to Google Drive and copy the public shareable link.
 
 ---
 
@@ -134,5 +167,6 @@ Press **`Ctrl + Shift + D`** (or click **Draw / Steps** in the top bar):
 - **`F12`**: Start / Stop Recording
 - **`Shift + F12`**: Pause / Resume Recording
 - **`F11`**: Take Instant Defect Screenshot
-- **`Ctrl + Shift + D`**: Open / Close Screen Annotation & Bug Steps Toolbar
+- **`Ctrl + Shift + D`**: Open / Close Screen Annotation & Bug Steps Toolbar (works before and during recording)
+- **`Ctrl + Shift + L`** (or double-`CTRL`): Trigger Mouse Pointer Locator
 - **`Esc`**: Exit Screen Annotation Toolbar

@@ -2,8 +2,10 @@ const path = require('path');
 const os = require('os');
 
 const DEFAULT_CONFIG = {
-  version: '1.0.0',
+  version: '1.1.0',
   language: 'en', // 'en', 'pt-BR', 'es'
+  theme: 'light', // 'light' (default), 'warm-paper', 'arctic-mint', 'dark', 'midnight-indigo', 'nord-frost', 'dracula-neon', 'emerald-matrix'
+  fontFamily: 'modern-sans', // 'modern-sans', 'geometric', 'tech-studio', 'developer-mono', 'editorial'
   recording: {
     format: 'mp4', // mp4 (H.264/AAC - universal Windows compatible) or webm
     fps: 60,
@@ -12,7 +14,7 @@ const DEFAULT_CONFIG = {
     includeMicrophone: true,
     includeSystemAudio: true,
     generateCaptions: true, // Auto speech-to-text subtitle generation
-    hideDuringRecording: true, // Hide main program during recording and show floating mini widget
+    hideDuringRecording: false, // Default to false so user can showcase the program while recording (floating mini widget used if toggled on)
     selectedAudioInput: 'default',
     captureMode: 'screen', // 'screen', 'rectangle', 'window', 'game', 'audio'
     targetArea: { x: 100, y: 100, width: 1280, height: 720 },
@@ -32,6 +34,7 @@ const DEFAULT_CONFIG = {
     generateCaptions: true,
     projectPrefix: 'BUG-',
     includeSystemSpecs: true,
+    includeTelemetry: true,
     severityDefault: 'Major',
     environmentTemplate: 'Default QA Windows Environment'
   },
@@ -39,7 +42,17 @@ const DEFAULT_CONFIG = {
     recordStop: 'F12',
     pauseResume: 'Shift+F12',
     screenshot: 'F11',
-    toggleDrawing: 'Ctrl+Shift+D'
+    toggleDrawing: 'Ctrl+Shift+D',
+    pointerLocator: 'Ctrl+Shift+L'
+  },
+  googleDrive: {
+    connected: false,
+    email: '',
+    accessToken: '',
+    refreshToken: '',
+    tokenExpiry: 0,
+    clientId: '',
+    clientSecret: ''
   },
   outputDirectory: path.join(os.homedir(), 'Videos', 'QACaptureTool')
 };

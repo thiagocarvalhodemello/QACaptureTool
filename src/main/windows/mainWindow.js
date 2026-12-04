@@ -26,15 +26,30 @@ function createMainWindow() {
     }
   });
 
-  // Windows DWM Screen Capture Exclusion:
-  // Hides the main tool window from screen capture/recording so it never blocks desktop evidence.
+  // Windows DWM Screen Capture Inclusion:
+  // Explicitly ensure the main window is capturable (setContentProtection: false)
+  // so users can showcase the program in screenshots & screen recordings.
   try {
-    mainWindowInstance.setContentProtection(true);
+    mainWindowInstance.setContentProtection(false);
   } catch (err) {
     console.warn('Failed to setContentProtection on mainWindowInstance:', err);
   }
 
   mainWindowInstance.loadFile(path.join(__dirname, '../../renderer/index.html'));
+
+  mainWindowInstance.on('restore', () => {
+    try {
+      const { closeMiniController } = require('./miniControllerWindow');
+      closeMiniController();
+    } catch (_) {}
+  });
+
+  mainWindowInstance.on('close', () => {
+    try {
+      const storageService = require('../services/storageService');
+      storageService.saveConfig(storageService.getConfig());
+    } catch (_) {}
+  });
 
   mainWindowInstance.on('closed', () => {
     mainWindowInstance = null;

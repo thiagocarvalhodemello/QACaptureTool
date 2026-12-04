@@ -176,6 +176,12 @@ class CaptureEngine {
     this.captureMode = 'screen'; // 'screen', 'rectangle', 'window', 'game', 'audio'
     this.selectedFormat = 'mp4';
     this.targetBounds = null;
+    this.audioDestination = null;
+    this.audioRecorder = null;
+    this.audioChunks = [];
+    this.cursorRenderer = typeof window.CursorEffectsRenderer === 'function'
+      ? new window.CursorEffectsRenderer()
+      : null;
   }
 
   setTargetBounds(bounds) {
@@ -200,19 +206,50 @@ class CaptureEngine {
       }
 
       const targetFps = customConstraints.fps || 60;
-      const constraints = {
-        audio: false,
-        video: {
-          mandatory: {
-            chromeMediaSource: 'desktop',
-            chromeMediaSourceId: sourceId,
-            minFrameRate: Math.min(30, targetFps),
-            maxFrameRate: targetFps
-          }
-        }
-      };
+      const includeSystem = customConstraints.includeSystem !== false;
 
-      const videoStream = await navigator.mediaDevices.getUserMedia(constraints);
+      let videoStream = null;
+
+      // 1. Try requesting desktop video WITH loopback audio directly in getUserMedia
+      if (includeSystem && mode !== 'audio') {
+        try {
+          const sysConstraints = {
+            audio: {
+              mandatory: {
+                chromeMediaSource: 'desktop'
+              }
+            },
+            video: {
+              mandatory: {
+                chromeMediaSource: 'desktop',
+                chromeMediaSourceId: sourceId,
+                minFrameRate: Math.min(30, targetFps),
+                maxFrameRate: targetFps
+              }
+            }
+          };
+          videoStream = await navigator.mediaDevices.getUserMedia(sysConstraints);
+          console.log('[CaptureEngine] Desktop capture with audio initialized. Audio tracks:', videoStream.getAudioTracks().length);
+        } catch (audioErr) {
+          console.warn('[CaptureEngine] Desktop capture with audio failed, falling back to video-only:', audioErr);
+        }
+      }
+
+      if (!videoStream) {
+        const constraints = {
+          audio: false,
+          video: {
+            mandatory: {
+              chromeMediaSource: 'desktop',
+              chromeMediaSourceId: sourceId,
+              minFrameRate: Math.min(30, targetFps),
+              maxFrameRate: targetFps
+            }
+          }
+        };
+        videoStream = await navigator.mediaDevices.getUserMedia(constraints);
+      }
+
       this.activeStream = videoStream;
       return videoStream;
     } catch (err) {
@@ -228,19 +265,35 @@ class CaptureEngine {
 
     const processor = new MediaStreamTrackProcessor({ track: sourceTrack });
     const generator = new MediaStreamTrackGenerator({ kind: 'video' });
-    const screenW = window.screen.width || 0;
-    const screenH = window.screen.height || 0;
+    const screenW = (cropBounds && cropBounds.displayWidth) || window.screen.width || 0;
+    const screenH = (cropBounds && cropBounds.displayHeight) || window.screen.height || 0;
 
     const even = (v) => Math.max(0, Math.floor(v / 2) * 2);
     const cropRectFor = (frame) => {
       const vr = frame.visibleRect || { x: 0, y: 0, width: frame.codedWidth, height: frame.codedHeight };
-      if (!cropBounds || !screenW || !screenH) return null;
-      const sx = vr.width / screenW;
-      const sy = vr.height / screenH;
-      const x = even(vr.x + cropBounds.x * sx);
-      const y = even(vr.y + cropBounds.y * sy);
-      const w = even(Math.min(cropBounds.width * sx, vr.x + vr.width - x));
-      const h = even(Math.min(cropBounds.height * sy, vr.y + vr.height - y));
+      const baseW = screenW || vr.width;
+      const baseH = screenH || vr.height;
+      if (!cropBounds || !baseW || !baseH) return null;
+
+      const sx = vr.width / baseW;
+      const sy = vr.height / baseH;
+
+      const boundX = (cropBounds.localX !== undefined) ? cropBounds.localX : cropBounds.x;
+      const boundY = (cropBounds.localY !== undefined) ? cropBounds.localY : cropBounds.y;
+      const boundW = (cropBounds.localWidth !== undefined) ? cropBounds.localWidth : cropBounds.width;
+      const boundH = (cropBounds.localHeight !== undefined) ? cropBounds.localHeight : cropBounds.height;
+
+      const rawLeft = Math.max(0, boundX);
+      const rawTop = Math.max(0, boundY);
+      const rawRight = Math.min(baseW, boundX + boundW);
+      const rawBottom = Math.min(baseH, boundY + boundH);
+
+      if (rawRight <= rawLeft || rawBottom <= rawTop) return null;
+
+      const x = even(vr.x + rawLeft * sx);
+      const y = even(vr.y + rawTop * sy);
+      const w = even(Math.min((rawRight - rawLeft) * sx, vr.x + vr.width - x));
+      const h = even(Math.min((rawBottom - rawTop) * sy, vr.y + vr.height - y));
       if (w < 16 || h < 16) return null;
       return { x, y, width: w, height: h };
     };
@@ -291,6 +344,75 @@ class CaptureEngine {
     return generator;
   }
 
+  createWindowEffectsPipeline(sourceTrack) {
+    if (typeof MediaStreamTrackProcessor !== 'function' || typeof MediaStreamTrackGenerator !== 'function') {
+      throw new Error('WebCodecs insertable streams not supported');
+    }
+
+    const processor = new MediaStreamTrackProcessor({ track: sourceTrack });
+    const generator = new MediaStreamTrackGenerator({ kind: 'video' });
+    const even = (v) => Math.max(2, Math.floor(v / 2) * 2);
+
+    const canvas = typeof OffscreenCanvas === 'function'
+      ? new OffscreenCanvas(640, 480)
+      : document.createElement('canvas');
+    const ctx = canvas.getContext('2d');
+    const cursorRenderer = this.cursorRenderer;
+
+    let sourceFrames = 0;
+    let writtenFrames = 0;
+    const abortController = new AbortController();
+
+    const transform = new TransformStream({
+      transform(frame, controller) {
+        sourceFrames++;
+        try {
+          const w = even(frame.displayWidth || frame.codedWidth || 640);
+          const h = even(frame.displayHeight || frame.codedHeight || 480);
+          if (canvas.width !== w || canvas.height !== h) {
+            canvas.width = w;
+            canvas.height = h;
+          }
+          ctx.clearRect(0, 0, w, h);
+          ctx.drawImage(frame, 0, 0, w, h);
+
+          if (cursorRenderer) {
+            cursorRenderer.render(ctx, { x: 0, y: 0, width: w, height: h });
+          }
+
+          const outFrame = new VideoFrame(canvas, {
+            timestamp: frame.timestamp,
+            duration: frame.duration
+          });
+          controller.enqueue(outFrame);
+          writtenFrames++;
+        } catch (e) {
+          console.warn('[CaptureEngine] Window effects transform warning:', e);
+        } finally {
+          try { frame.close(); } catch (_) {}
+        }
+      }
+    });
+
+    processor.readable
+      .pipeThrough(transform, { signal: abortController.signal })
+      .pipeTo(generator.writable, { signal: abortController.signal })
+      .catch((err) => {
+        if (err && err.name !== 'AbortError') {
+          console.warn('[CaptureEngine] Window effects pipeline stopped or aborted:', err);
+        }
+      });
+
+    this.framePipeline = {
+      stop: () => {
+        try { abortController.abort(); } catch (_) {}
+        try { generator.stop(); } catch (_) {}
+        console.log(`[CaptureEngine] Window effects pipeline stopped: source=${sourceFrames}, written=${writtenFrames}`);
+      }
+    };
+    return generator;
+  }
+
   stopFramePipeline() {
     if (this.framePipeline) {
       this.framePipeline.stop();
@@ -309,6 +431,7 @@ class CaptureEngine {
       }
     }
     const destination = audioContext.createMediaStreamDestination();
+    this.audioDestination = destination;
 
     let micStream = null;
     let sysAudioStream = null;
@@ -330,6 +453,37 @@ class CaptureEngine {
       }
     }
 
+    // System sound (Windows loopback) — captures device audio/speakers
+    if (includeSystem) {
+      // 1. First priority: Use loopback audio track from activeStream if available
+      const activeAudioTracks = this.activeStream ? this.activeStream.getAudioTracks() : [];
+      if (activeAudioTracks.length > 0 && activeAudioTracks[0].readyState === 'live') {
+        sysAudioStream = new MediaStream([activeAudioTracks[0]]);
+        const sysSource = audioContext.createMediaStreamSource(sysAudioStream);
+        sysSource.connect(destination);
+        console.log('[CaptureEngine] System audio (from activeStream) connected:', activeAudioTracks[0].label);
+      } else {
+        // 2. Fallback: Acquire standalone loopback stream
+        try {
+          const screenId = (this.selectedSourceId && String(this.selectedSourceId).startsWith('screen:'))
+            ? this.selectedSourceId
+            : options.screenSourceId;
+          sysAudioStream = await window.AudioMeterManager.acquireSystemAudio(screenId);
+          if (sysAudioStream) {
+            this.sysAudioStream = sysAudioStream;
+            const sysSource = audioContext.createMediaStreamSource(sysAudioStream);
+            sysSource.connect(destination);
+            console.log('[CaptureEngine] System audio (loopback fallback) connected:', sysAudioStream.getAudioTracks()[0].label);
+          } else {
+            console.warn('[CaptureEngine] System audio requested but no loopback track could be opened');
+          }
+        } catch (e) {
+          console.warn('System audio capture unavailable:', e);
+        }
+      }
+    }
+    this.mixAudioContext = audioContext;
+
     // Attach VU meters
     if (this.audioMeter) {
       this.audioMeter.attachStreams(sysAudioStream, micStream);
@@ -343,14 +497,34 @@ class CaptureEngine {
     // and guarantees 100% fluid, buttery-smooth motion with zero CPU/GPU frame pooling overhead.
     if (this.activeStream && this.activeStream.getVideoTracks().length > 0 && options.mode !== 'audio') {
       const nativeVideoTrack = this.activeStream.getVideoTracks()[0];
+      const targetBounds = options.targetBounds || this.targetBounds;
 
-      if (options.mode !== 'rectangle' || !this.targetBounds) {
+      if (this.cursorRenderer) {
+        this.cursorRenderer.setConfig({
+          clickEffect: options.clickEffect,
+          pointerLocator: options.pointerLocator,
+          cursorHighlight: options.cursorHighlight,
+          cursorHighlightColor: options.cursorHighlightColor,
+          cursorHighlightSize: options.cursorHighlightSize
+        });
+      }
+
+      const isWindowSource = options.mode !== 'rectangle' && typeof this.selectedSourceId === 'string' && this.selectedSourceId.startsWith('window:');
+      if (isWindowSource && this.cursorRenderer && this.cursorRenderer.hasActiveEffects()) {
+        try {
+          combinedTracks.push(this.createWindowEffectsPipeline(nativeVideoTrack));
+          console.log('[CaptureEngine] Window cursor/click effects compositing pipeline active');
+        } catch (err) {
+          console.warn('[CaptureEngine] Window effects pipeline fallback to direct track:', err);
+          combinedTracks.push(nativeVideoTrack);
+        }
+      } else if (options.mode !== 'rectangle' || !targetBounds) {
         console.log(`[CaptureEngine] Direct Hardware Video Stream (Bandicam Mode) active for: ${options.mode}`);
         combinedTracks.push(nativeVideoTrack);
       } else {
         // Targeted Rectangle Cropping: Crops out frame borders and top header cleanly via WebCodecs
         try {
-          combinedTracks.push(this.createFramePipeline(nativeVideoTrack, this.targetBounds, fps));
+          combinedTracks.push(this.createFramePipeline(nativeVideoTrack, targetBounds, fps));
           console.log(`[CaptureEngine] Rectangle cropping pipeline active (mode=${options.mode}, fps=${fps})`);
         } catch (err) {
           console.warn('[CaptureEngine] Frame pipeline fallback to direct track:', err);
@@ -374,6 +548,10 @@ class CaptureEngine {
 
   async startRecording(options = {}, onTick) {
     if (this.isRecording) return;
+
+    if (options.targetBounds) {
+      this.targetBounds = options.targetBounds;
+    }
 
     this.selectedFormat = (options.format || 'mp4').toLowerCase();
     const streamToRecord = await this.buildMixedStream(options);
@@ -454,6 +632,30 @@ class CaptureEngine {
     this.startTime = Date.now();
     this.pausedDuration = 0;
 
+    // Companion isolated audio recorder: Captures pristine audio track from destination.stream
+    // to enable 100% reliable post-video speech energy analysis and transcription
+    this.audioChunks = [];
+    if (hasAudioTrack && this.audioDestination && this.audioDestination.stream.getAudioTracks().length > 0) {
+      try {
+        const audioStream = new MediaStream(this.audioDestination.stream.getAudioTracks());
+        const audioMime = MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
+          ? 'audio/webm;codecs=opus'
+          : (MediaRecorder.isTypeSupported('audio/webm') ? 'audio/webm' : '');
+        this.audioRecorder = audioMime ? new MediaRecorder(audioStream, { mimeType: audioMime }) : new MediaRecorder(audioStream);
+        this.audioRecorder.ondataavailable = (event) => {
+          if (event.data && event.data.size > 0) {
+            this.audioChunks.push(event.data);
+          }
+        };
+        this.audioRecorder.start(1000);
+      } catch (e) {
+        console.warn('[CaptureEngine] Audio-only companion recorder warning:', e);
+        this.audioRecorder = null;
+      }
+    } else {
+      this.audioRecorder = null;
+    }
+
     // Bandicam Rule: Continuous chunk delivery every 1000ms ensures accurate real-time file size and memory safety
     this.mediaRecorder.start(1000);
 
@@ -463,6 +665,9 @@ class CaptureEngine {
   pauseRecording() {
     if (!this.isRecording || this.isPaused) return;
     this.mediaRecorder.pause();
+    if (this.audioRecorder && this.audioRecorder.state === 'recording') {
+      try { this.audioRecorder.pause(); } catch (_) {}
+    }
     this.isPaused = true;
     this.pauseStartTime = Date.now();
   }
@@ -470,6 +675,9 @@ class CaptureEngine {
   resumeRecording() {
     if (!this.isRecording || !this.isPaused) return;
     this.mediaRecorder.resume();
+    if (this.audioRecorder && this.audioRecorder.state === 'paused') {
+      try { this.audioRecorder.resume(); } catch (_) {}
+    }
     this.isPaused = false;
     if (this.pauseStartTime) {
       this.pausedDuration += (Date.now() - this.pauseStartTime);
@@ -484,6 +692,25 @@ class CaptureEngine {
       this.stopTimer();
 
       this.mediaRecorder.onstop = async () => {
+        // Stop audio companion recorder and pack audio buffer
+        let audioBlob = null;
+        let audioBuffer = null;
+        if (this.audioRecorder && this.audioRecorder.state !== 'inactive') {
+          await new Promise((resAudio) => {
+            this.audioRecorder.onstop = async () => {
+              try {
+                const aMime = this.audioRecorder.mimeType || 'audio/webm';
+                audioBlob = new Blob(this.audioChunks, { type: aMime });
+                audioBuffer = await audioBlob.arrayBuffer();
+              } catch (ae) {
+                console.warn('[CaptureEngine] Audio packing warning:', ae);
+              }
+              resAudio();
+            };
+            try { this.audioRecorder.stop(); } catch (_) { resAudio(); }
+          });
+        }
+
         // Stop render-independent frame pipeline
         this.stopFramePipeline();
 
@@ -491,6 +718,14 @@ class CaptureEngine {
         if (this.micStream) {
           this.micStream.getTracks().forEach(t => t.stop());
           this.micStream = null;
+        }
+        if (this.sysAudioStream) {
+          this.sysAudioStream.getTracks().forEach(t => t.stop());
+          this.sysAudioStream = null;
+        }
+        if (this.mixAudioContext) {
+          try { this.mixAudioContext.close(); } catch (_) {}
+          this.mixAudioContext = null;
         }
 
         if (this.audioMeter) {
@@ -528,7 +763,9 @@ class CaptureEngine {
           sizeBytes: arrayBuffer.byteLength,
           mimeType: actualMime,
           extension: outputExtension,
-          durationSec: wallDurationSec
+          durationSec: wallDurationSec,
+          audioBlob,
+          audioBuffer
         });
       };
 
@@ -566,33 +803,74 @@ class CaptureEngine {
     }
   }
 
-  async captureScreenshot(videoElement) {
-    if (!videoElement || !videoElement.videoWidth) {
+  async captureScreenshot(videoElement, mode) {
+    let sourceElement = videoElement;
+    const effectiveMode = mode || this.captureMode;
+
+    // Fallback: If videoElement lacks dimensions but activeStream has a live video track,
+    // load it temporarily to extract the frame.
+    if ((!sourceElement || !sourceElement.videoWidth) && this.activeStream) {
+      const tracks = this.activeStream.getVideoTracks();
+      if (tracks.length > 0 && tracks[0].readyState === 'live') {
+        const tempVideo = document.createElement('video');
+        tempVideo.muted = true;
+        tempVideo.playsInline = true;
+        tempVideo.srcObject = new MediaStream([tracks[0]]);
+        await new Promise((resolve) => {
+          let resolved = false;
+          const done = () => {
+            if (!resolved) {
+              resolved = true;
+              resolve();
+            }
+          };
+          tempVideo.onloadedmetadata = () => {
+            tempVideo.play().then(done).catch(done);
+          };
+          setTimeout(done, 350);
+        });
+        if (tempVideo.videoWidth) {
+          sourceElement = tempVideo;
+        }
+      }
+    }
+
+    if (!sourceElement || !sourceElement.videoWidth) {
       throw new Error('No active video feed for screenshot.');
     }
 
     const canvas = document.createElement('canvas');
     const ctx = canvas.getContext('2d');
 
-    if (this.captureMode === 'rectangle' && this.targetBounds) {
-      const screenW = window.screen.width || videoElement.videoWidth;
-      const screenH = window.screen.height || videoElement.videoHeight;
-      const sx = videoElement.videoWidth / screenW;
-      const sy = videoElement.videoHeight / screenH;
+    if (effectiveMode === 'rectangle' && this.targetBounds) {
+      const baseW = this.targetBounds.displayWidth || window.screen.width || sourceElement.videoWidth;
+      const baseH = this.targetBounds.displayHeight || window.screen.height || sourceElement.videoHeight;
+      const sx = sourceElement.videoWidth / baseW;
+      const sy = sourceElement.videoHeight / baseH;
+
+      const boundX = (this.targetBounds.localX !== undefined) ? this.targetBounds.localX : this.targetBounds.x;
+      const boundY = (this.targetBounds.localY !== undefined) ? this.targetBounds.localY : this.targetBounds.y;
+      const boundW = (this.targetBounds.localWidth !== undefined) ? this.targetBounds.localWidth : this.targetBounds.width;
+      const boundH = (this.targetBounds.localHeight !== undefined) ? this.targetBounds.localHeight : this.targetBounds.height;
+
+      const rawLeft = Math.max(0, boundX);
+      const rawTop = Math.max(0, boundY);
+      const rawRight = Math.min(baseW, boundX + boundW);
+      const rawBottom = Math.min(baseH, boundY + boundH);
 
       const even = (v) => Math.max(0, Math.floor(v / 2) * 2);
-      const cropX = even(this.targetBounds.x * sx);
-      const cropY = even(this.targetBounds.y * sy);
-      const cropW = even(Math.min(this.targetBounds.width * sx, videoElement.videoWidth - cropX));
-      const cropH = even(Math.min(this.targetBounds.height * sy, videoElement.videoHeight - cropY));
+      const cropX = even(rawLeft * sx);
+      const cropY = even(rawTop * sy);
+      const cropW = even(Math.min((rawRight - rawLeft) * sx, sourceElement.videoWidth - cropX));
+      const cropH = even(Math.min((rawBottom - rawTop) * sy, sourceElement.videoHeight - cropY));
 
       canvas.width = Math.max(16, cropW);
       canvas.height = Math.max(16, cropH);
-      ctx.drawImage(videoElement, cropX, cropY, cropW, cropH, 0, 0, canvas.width, canvas.height);
+      ctx.drawImage(sourceElement, cropX, cropY, cropW, cropH, 0, 0, canvas.width, canvas.height);
     } else {
-      canvas.width = videoElement.videoWidth;
-      canvas.height = videoElement.videoHeight;
-      ctx.drawImage(videoElement, 0, 0, canvas.width, canvas.height);
+      canvas.width = sourceElement.videoWidth;
+      canvas.height = sourceElement.videoHeight;
+      ctx.drawImage(sourceElement, 0, 0, canvas.width, canvas.height);
     }
 
     return canvas.toDataURL('image/png');

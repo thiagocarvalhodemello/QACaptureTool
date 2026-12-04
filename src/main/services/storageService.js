@@ -7,6 +7,14 @@ const { DEFAULT_CONFIG } = require('../config');
 const app = typeof electron === 'object' && electron.app ? electron.app : null;
 const shell = typeof electron === 'object' && electron.shell ? electron.shell : null;
 
+if (app) {
+  try {
+    app.setName('QACaptureTool');
+    const appData = app.getPath('appData');
+    app.setPath('userData', path.join(appData, 'QACaptureTool'));
+  } catch (_) {}
+}
+
 class StorageService {
   constructor() {
     this.userDataPath = app ? app.getPath('userData') : path.join(__dirname, '../../temp');
@@ -58,7 +66,8 @@ class StorageService {
           ...parsed,
           recording: { ...DEFAULT_CONFIG.recording, ...(parsed.recording || {}) },
           qa: { ...DEFAULT_CONFIG.qa, ...(parsed.qa || {}) },
-          hotkeys: { ...DEFAULT_CONFIG.hotkeys, ...(parsed.hotkeys || {}) }
+          hotkeys: { ...DEFAULT_CONFIG.hotkeys, ...(parsed.hotkeys || {}) },
+          googleDrive: { ...DEFAULT_CONFIG.googleDrive, ...(parsed.googleDrive || {}) }
         };
       }
     } catch (err) {
@@ -73,7 +82,8 @@ class StorageService {
       ...newConfig,
       recording: { ...this.config.recording, ...(newConfig.recording || {}) },
       qa: { ...this.config.qa, ...(newConfig.qa || {}) },
-      hotkeys: { ...this.config.hotkeys, ...(newConfig.hotkeys || {}) }
+      hotkeys: { ...this.config.hotkeys, ...(newConfig.hotkeys || {}) },
+      googleDrive: { ...this.config.googleDrive, ...(newConfig.googleDrive || {}) }
     };
     try {
       this.ensureDirectory(this.userDataPath);

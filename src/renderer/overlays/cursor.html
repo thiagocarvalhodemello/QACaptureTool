@@ -73,15 +73,25 @@
     // IPC Listeners
     if (window.cursorAPI) {
       window.cursorAPI.onConfig((newCfg) => {
-        config = { ...config, ...newCfg };
+        if (!newCfg) return;
+        Object.keys(newCfg).forEach(k => {
+          if (newCfg[k] !== undefined) {
+            config[k] = newCfg[k];
+          }
+        });
       });
 
       window.cursorAPI.onEvent((evt) => {
         if (!evt) return;
+        if (evt.type === 'leave') {
+          curX = -1000;
+          curY = -1000;
+          return;
+        }
         const x = evt.canvasX !== undefined ? evt.canvasX : evt.x;
         const y = evt.canvasY !== undefined ? evt.canvasY : evt.y;
 
-        if (x !== undefined && y !== undefined) {
+        if (x !== undefined && y !== undefined && x > -500 && y > -500) {
           curX = x;
           curY = y;
         }
@@ -91,33 +101,37 @@
 
         const now = performance.now();
 
-        if (evt.type === 'click' && config.clickEffect) {
-          const btn = evt.button || 'left';
-          // 1. Click Ripple
-          clickRipples.push({
-            x: eventX,
-            y: eventY,
-            button: btn,
-            start: now,
-            duration: 450
-          });
+        if (evt.type === 'click') {
+          if (config.clickEffect !== false) {
+            const btn = evt.button || 'left';
+            // 1. Click Ripple
+            clickRipples.push({
+              x: eventX,
+              y: eventY,
+              button: btn,
+              start: now,
+              duration: 450
+            });
 
-          // 2. Button Press Icon indicating which button was pressed
-          buttonPressIcons.push({
-            x: eventX,
-            y: eventY,
-            button: btn,
-            start: now,
-            duration: 380
-          });
-        } else if (evt.type === 'locator' && config.pointerLocator) {
-          // Double CTRL Vibrating Locator Wave
-          locatorWaves.push({
-            x: eventX,
-            y: eventY,
-            start: now,
-            duration: 1250
-          });
+            // 2. Button Press Icon indicating which button was pressed
+            buttonPressIcons.push({
+              x: eventX,
+              y: eventY,
+              button: btn,
+              start: now,
+              duration: 380
+            });
+          }
+        } else if (evt.type === 'locator') {
+          if (config.pointerLocator !== false) {
+            // Double CTRL Vibrating Locator Wave
+            locatorWaves.push({
+              x: eventX,
+              y: eventY,
+              start: now,
+              duration: 1250
+            });
+          }
         }
       });
     }
@@ -130,7 +144,7 @@
 
       // 1. Persistent Cursor Highlight
       if (hasCursor && config.cursorHighlight) {
-        const radius = Math.max(15, config.cursorHighlightSize || 40);
+        const radius = Math.max(10, config.cursorHighlightSize !== undefined ? config.cursorHighlightSize : 40);
         const hex = config.cursorHighlightColor || '#FFE600';
         const baseOpacity = config.cursorHighlightOpacity || 0.35;
 

@@ -1,9 +1,13 @@
 {
   "name": "qacapturetool",
   "productName": "QACaptureTool",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "High-Precision Screen & Defect Recording Studio for Quality Assurance and Software Testing",
   "main": "src/main/index.js",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/thiagocarvalhodemello/QACaptureTool.git"
+  },
   "author": "Thiago Carvalho de Mello",
   "license": "MIT",
   "scripts": {
@@ -26,9 +30,13 @@
     },
     "files": [
       "src/**/*",
+      "!src/temp/**",
       "assets/**/*",
       "Logo.png",
       "package.json"
+    ],
+    "asarUnpack": [
+      "assets/bin/**"
     ],
     "win": {
       "target": [

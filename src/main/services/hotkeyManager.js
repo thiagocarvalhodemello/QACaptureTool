@@ -9,7 +9,13 @@ class HotkeyManager {
     this.unregisterAll();
     this.callbacks = callbacks || {};
 
-    const { recordStop = 'F12', pauseResume = 'Shift+F12', screenshot = 'F11', toggleDrawing = 'Ctrl+Shift+D' } = hotkeyConfig || {};
+    const {
+      recordStop = 'F12',
+      pauseResume = 'Shift+F12',
+      screenshot = 'F11',
+      toggleDrawing = 'Ctrl+Shift+D',
+      pointerLocator = 'Ctrl+Shift+L'
+    } = hotkeyConfig || {};
 
     try {
       if (recordStop) {
@@ -36,7 +42,13 @@ class HotkeyManager {
         });
       }
 
-      console.log('Registered global QA hotkeys:', { recordStop, pauseResume, screenshot, toggleDrawing });
+      if (pointerLocator) {
+        globalShortcut.register(pointerLocator, () => {
+          if (this.callbacks.onPointerLocator) this.callbacks.onPointerLocator();
+        });
+      }
+
+      console.log('Registered global QA hotkeys:', { recordStop, pauseResume, screenshot, toggleDrawing, pointerLocator });
     } catch (err) {
       console.error('Failed to register global shortcuts:', err);
     }

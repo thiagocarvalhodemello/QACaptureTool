@@ -7,7 +7,7 @@ console.log('--- RUNNING QACAPTURETOOL CORE SYSTEM TESTS ---');
 // 1. Test Config & Storage
 console.log('[Test 1] Testing Default Configuration...');
 const { DEFAULT_CONFIG } = require('../src/main/config');
-assert.strictEqual(DEFAULT_CONFIG.version, '1.0.0');
+assert.strictEqual(DEFAULT_CONFIG.version, '1.1.0');
 assert.strictEqual(DEFAULT_CONFIG.language, 'en');
 assert.strictEqual(DEFAULT_CONFIG.recording.fps, 60);
 assert.strictEqual(DEFAULT_CONFIG.hotkeys.recordStop, 'F12');
@@ -137,5 +137,31 @@ const { I18nManager } = require('../src/renderer/js/i18n');
   assert.ok(i18nInst.t('highlightPreview'), `highlightPreview translation must exist for ${lang}`);
 });
 console.log('✓ Mouse effects configuration, native hook binary, and i18n verified.');
+
+// 8. Test Hide Program During Recording & Floating Mini Controller Configuration
+console.log('[Test 8] Testing Hide Program & Floating Mini Controller Configuration...');
+assert.strictEqual(DEFAULT_CONFIG.recording.hideDuringRecording, false, 'hideDuringRecording default must be false');
+const miniWinModule = require('../src/main/windows/miniControllerWindow');
+assert.strictEqual(typeof miniWinModule.createMiniController, 'function', 'createMiniController must be a function');
+assert.strictEqual(typeof miniWinModule.getMiniController, 'function', 'getMiniController must be a function');
+assert.strictEqual(typeof miniWinModule.closeMiniController, 'function', 'closeMiniController must be a function');
+
+const miniHtmlPath = path.join(__dirname, '../src/renderer/overlays/miniController.html');
+assert.ok(fs.existsSync(miniHtmlPath), 'miniController.html must exist');
+const miniHtmlContent = fs.readFileSync(miniHtmlPath, 'utf8');
+assert.ok(miniHtmlContent.includes('id="miniTimer"'), 'miniController must have miniTimer');
+assert.ok(miniHtmlContent.includes('id="btnMiniStop"'), 'miniController must have btnMiniStop');
+assert.ok(miniHtmlContent.includes('id="btnMiniPause"'), 'miniController must have btnMiniPause');
+assert.ok(miniHtmlContent.includes('id="btnMiniSnap"'), 'miniController must have btnMiniSnap');
+assert.ok(miniHtmlContent.includes('id="btnMiniRestore"'), 'miniController must have btnMiniRestore');
+
+['en', 'pt-BR', 'es'].forEach(lang => {
+  const i18nInst = new I18nManager(lang);
+  assert.ok(i18nInst.t('chkHideProgram'), `chkHideProgram translation must exist for ${lang}`);
+  assert.ok(i18nInst.t('ttRestore'), `ttRestore translation must exist for ${lang}`);
+  assert.ok(i18nInst.t('ttStopRec'), `ttStopRec translation must exist for ${lang}`);
+  assert.ok(i18nInst.t('stopLabel'), `stopLabel translation must exist for ${lang}`);
+});
+console.log('✓ Hide Program & Floating Mini Controller configuration and markup verified.');
 
 console.log('--- ALL QACAPTURETOOL TESTS PASSED! ---');

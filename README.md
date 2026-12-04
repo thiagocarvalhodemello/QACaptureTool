@@ -1,11 +1,12 @@
 # QACaptureTool 🐛
 ### DEFECT & SCREEN STUDIO
 **Author & Lead Developer:** Thiago Carvalho de Mello  
+**Current Version:** `1.1.0`  
 **License:** MIT  
 
 ![QA Bug Emblem](assets/icons/bug-icon.svg)
 
-> **QACaptureTool** is a modern, open-source desktop screen recording and defect documentation application designed specifically for the Quality Assurance (QA), testing, and software engineering community. Engineered from the ground up with a sleek cyber-bug aesthetic, zero proprietary baggage, and one-click defect report generation for Jira, GitHub Issues, and Azure DevOps.
+> **QACaptureTool** is a modern, open-source desktop screen recording, QA test-data, and defect documentation studio designed specifically for the Quality Assurance (QA), testing, and software engineering community. Engineered with a customizable Light & Dark interface, zero proprietary baggage, and one-click defect report generation + Google Drive sharing for Jira, GitHub Issues, and Azure DevOps.
 
 ---
 
@@ -13,57 +14,52 @@
 
 - 🖥️ **Multi-Mode Screen Recording**:
   - **Full Desktop**: Complete monitor capture with all system alerts.
-  - **Target Rectangle**: Smoothly resizable floating frame with drag border handles, snap presets (`1080p`, `720p`, `480p`, `1:1`), and dedicated **Minimize**, **Maximize**, and **Close** controls. The center is **completely hollow and click-through**, allowing full interaction with applications underneath. Features an integrated live digital timer next to the REC button.
-  - **Application Window**: Pinpoint a single test application, browser, or client.
+  - **Target Rectangle**: Smoothly resizable floating frame with drag border handles, snap presets (`1080p`, `720p`, `480p`, `1:1`), and **Minimize / Maximize / Restore / Close** controls. The center is **completely hollow and click-through**, and minimized frames automatically restore on re-selection or recording start.
+  - **Application Window**: Pinpoint a single test application, browser, or Remote Desktop (`RDS` / `mstsc.exe`) window — with **live cursor highlight & click-effect compositing** in both the preview and the final video.
   - **Game & 3D Engine Mode**: High-framerate 60 FPS recording with low-latency GPU pipeline.
   - **Audio Narration Only**: Records voiceover commentary and system audio without video overhead.
+- 🖱️ **Multi-Monitor Mouse & Click Effects**:
+  - Dedicated per-display click-through overlay windows (`cursorOverlay`) across any monitor topology and mixed DPI scales.
+  - Persistent cursor highlight halo (custom color & size), left/right/middle click ripples with button indicator icon, and Double-`CTRL` / `Ctrl+Shift+L` vibrating pointer locator.
+- ✏️ **Real-Time Bug Annotations, Shapes & Numbered Steps (Usable During Recording)**:
+  - Press `Ctrl + Shift + D` or click **Draw / Steps** anytime — **before or during active recording** — across **all connected monitors**.
+  - Single-line draggable toolbar with Freehand Pen, **Shapes & Colors menu** (**Rectangle**, **Circle**, **Triangle**, **Arrow**, color swatches + custom picker), and **Bug Step Badge** (`①`, `②`, `③`...) stamps captured directly into your recording.
+- 🧪 **Built-In QA Test Data Generators (Person & Company)**:
+  - Dedicated **Person Generator** (`Gerador de Pessoas`) and **Company Generator** (`Gerador de Empresas`) sidebar views inspired by 4Devs, working **100% offline**.
+  - Generates valid CPFs, CNPJs, RGs, State Registrations (IE), DDD-matched phones, and **ViaCEP-verified real Correios CEPs** with matching street, neighborhood, and city for all 27 Brazilian UFs.
+  - One-click **Copy** button beside every field, plus **Copy JSON** and **Copy Text**.
+- 🎨 **Modern Themes & Typography**:
+  - **8 curated color themes** (Light default): *Classic Light*, *Warm Paper*, *Arctic Mint*, *Dark Cyber*, *Midnight Indigo*, *Nord Frost*, *Dracula Neon*, and *Emerald Studio*.
+  - **5 modern font presets**: *Modern Sans (Inter)*, *Geometric Studio (Plus Jakarta Sans)*, *Tech Display (Space Grotesk)*, *Developer Mono (JetBrains Mono)*, and *Clean Editorial (DM Sans)*.
+- ☁️ **Google Drive Cloud Upload & Sharing**:
+  - Connect via browser OAuth 2.0 (PKCE + local loopback) or Google OAuth Playground token, upload recordings directly from the Library, and generate public shareable links with automatic token refresh.
 - 🪟 **Hide Program During Recording & Floating Mini Controller**:
-  - Automatically minimizes the main window when recording begins to keep your screen clean.
-  - Replaces it with a floating, always-on-top pill widget featuring a live timer, Pause/Resume, Snapshot, Stop, and Restore controls.
+  - Automatically minimizes the main window when recording begins and provides an always-on-top pill widget with live timer, Pause/Resume, Snapshot, Stop, and Restore controls.
 - 🌐 **Native Multilingual Support**:
-  - **International English (`en`)** (Default)
-  - **Português do Brasil (`pt-BR`)**
-  - **Español (`es`)**
-  - Seamlessly switch languages in General Settings and save preferences with instant visual feedback.
-- 💾 **Persistent Settings**:
-  - Dedicated **Save Settings** buttons in both **General** and **Video & Audio** menus with confirmation banners ensuring configurations remain saved upon reopening.
-- 📁 **Complete Library Evidence Management**:
-  - Browse past recordings, screenshots, captions, and reports with **Open**, **Show in Explorer**, and **Delete** actions.
-- 🎙️ **Speech-to-Text Voiceover Captions**:
-  - Automatically generates narration subtitles in standard **WebVTT (`.vtt`)** and **SubRip (`.srt`)** formats, exported alongside the video.
-  - Inserts the transcribed narration directly into the Markdown bug report.
-- 🟡 **Real-Time Bug Annotations & Numbered Steps**:
-  - Press `Ctrl + Shift + D` anytime to trigger the live screen drawing overlay.
-  - Use the **Bug Step Badge** tool to click and stamp numbered badges (`①`, `②`, `③`...) directly onto UI buttons to visually document reproduction steps!
-  - Freehand Pen, Directed Arrows, and Highlight Boxes.
-- 📋 **Automated QA Defect Package Generator**:
-  - Generates a rich **Markdown** (`-Report.md`) and **JSON** (`-Report.json`) bug report alongside your recording.
-  - Automatically captures environment telemetry: Operating System, CPU model, RAM usage, display resolution, scale factor, and exact timestamps.
-- 🎙️ **Dual-Channel Audio & Live VU Meters**:
-  - Live visual audio level indicators for system audio (loopback) and microphone voiceover.
+  - **International English (`en`)**, **Português do Brasil (`pt-BR`)**, and **Español (`es`)**.
+- 🎙️ **Speech-to-Text Voiceover Captions & Automated Defect Packages**:
+  - Generates **WebVTT (`.vtt`)** and **SubRip (`.srt`)** subtitles alongside **Markdown** (`-Report.md`) and **JSON** (`-Report.json`) defect reports with OS, CPU, RAM, display topology, and timestamps.
 - ⌨️ **Global Hotkeys**:
   - `F12`: Start / Stop Recording
   - `Shift + F12`: Pause / Resume Recording
   - `F11`: Instant Defect Screenshot
   - `Ctrl + Shift + D`: Open / Close Screen Annotation & Bug Steps Canvas
-- 📦 **Cross-Platform Architecture**:
-  - Initial target: **Windows 10 / 11** (x86 and x64 executables).
-  - Roadmap: macOS and Linux support.
+  - `Ctrl + Shift + L`: Trigger Mouse Pointer Locator
 
 ---
 
 ## 🚀 Installation & Running
 
 ### Option 1: Running the Windows Executable (.exe)
-1. Download `QACaptureTool-Portable-1.0.0-x64.exe` (or `ia32.exe` for 32-bit systems) from `dist/` or GitHub Releases.
-2. Double-click to launch—no installation required!
+1. Download `QACaptureTool-Portable-1.1.0-x64.exe` (portable, no installation required) or `QACaptureTool-Setup-1.1.0-x64.exe` (Windows installer) from [GitHub Releases](https://github.com/thiagocarvalhodemello/QACaptureTool/releases) or `dist/`.
+2. Double-click to launch or install.
 
 ### Option 2: Running from Source Code (Developers)
 Make sure you have [Node.js](https://nodejs.org/) (v18 or higher) installed:
 
 ```bash
 # Clone the repository
-git clone https://github.com/your-org/QACaptureTool.git
+git clone https://github.com/thiagocarvalhodemello/QACaptureTool.git
 cd QACaptureTool
 
 # Install dependencies
@@ -81,13 +77,16 @@ npm start
 ## 🛠️ Building Windows Executables (.exe)
 
 ```bash
-# Build 64-bit portable executable (dist/QACaptureTool-Portable-1.0.0-x64.exe)
+# Build 64-bit Windows Portable & NSIS Setup Installer
+npm run build:win64
+
+# Build 64-bit portable executable only (dist/QACaptureTool-Portable-1.1.0-x64.exe)
 npm run build:portable64
 
-# Build 32-bit (x86) portable executable (dist/QACaptureTool-Portable-1.0.0-ia32.exe)
+# Build 32-bit (x86) portable executable only (dist/QACaptureTool-Portable-1.1.0-ia32.exe)
 npm run build:portable32
 
-# Build all Windows installers and executables
+# Build all Windows installers and executables (x64 + ia32)
 npm run build:all-win
 ```
 
@@ -95,6 +94,7 @@ npm run build:all-win
 
 ## 📖 Documentation Directory
 
+- 📜 [Changelog](CHANGELOG.md) — Release history and `v1.1.0` highlights.
 - 📘 [Non-Technical User & Tester Guide](docs/USER_GUIDE.md) — Step-by-step instructions for QA teams.
 - 🏗️ [System Architecture Specification](docs/ARCHITECTURE.md) — Technical and IPC deep dive.
 - 🗺️ [Cross-Platform Roadmap](docs/CROSS_PLATFORM_ROADMAP.md) — macOS and Linux porting strategy.

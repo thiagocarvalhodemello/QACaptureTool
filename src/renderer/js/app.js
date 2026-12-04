@@ -26,6 +26,13 @@ document.addEventListener('DOMContentLoaded', async () => {
   const inputOutputDir = document.getElementById('inputOutputDir');
   const recordingsList = document.getElementById('recordingsList');
   const selLanguage = document.getElementById('selLanguage');
+  const selTheme = document.getElementById('selTheme');
+  const themeCardsGrid = document.getElementById('themeCardsGrid');
+  const selFontFamily = document.getElementById('selFontFamily');
+  const btnThemeToggle = document.getElementById('btnThemeToggle');
+  const themeToggleIcon = document.getElementById('themeToggleIcon');
+  const chkAutoDefectReport = document.getElementById('chkAutoDefectReport');
+  const chkIncludeTelemetry = document.getElementById('chkIncludeTelemetry');
   const chkGenerateCaptions = document.getElementById('chkGenerateCaptions');
   const chkHideDuringRecording = document.getElementById('chkHideDuringRecording');
   const fpsBadge = document.getElementById('fpsBadge');
@@ -48,6 +55,13 @@ document.addEventListener('DOMContentLoaded', async () => {
   const chkMicAudio = document.getElementById('chkMicAudio');
   const selMicDevice = document.getElementById('selMicDevice');
 
+  // Hotkey Elements
+  const hkRecordStop = document.getElementById('hkRecordStop');
+  const hkPauseResume = document.getElementById('hkPauseResume');
+  const hkScreenshot = document.getElementById('hkScreenshot');
+  const hkDrawing = document.getElementById('hkDrawing');
+  const hkPointerLocator = document.getElementById('hkPointerLocator');
+
   function hexToRgba(hex, alpha) {
     let c = (hex || '#FFE600').replace('#', '');
     if (c.length === 3) c = c.split('').map(x => x + x).join('');
@@ -68,6 +82,82 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   }
 
+  // In-memory recordings cache for Library
+  let currentRecordings = [];
+
+  // Load config
+  let appConfig = (window.qaAPI && window.qaAPI.getConfig)
+    ? await window.qaAPI.getConfig()
+    : { recording: {}, qa: {}, hotkeys: {} };
+
+  // Centralized full settings harvester and persistent auto-save
+  function gatherAllCurrentSettings() {
+    const chosenFps = parseInt(selFps?.value || String(appConfig.recording?.fps || 60), 10);
+    const captionsChecked = chkGenerateCaptions ? chkGenerateCaptions.checked : true;
+    const hideChecked = chkHideDuringRecording ? chkHideDuringRecording.checked : false;
+    const autoReportChecked = chkAutoDefectReport ? chkAutoDefectReport.checked : true;
+    const telemetryChecked = chkIncludeTelemetry ? chkIncludeTelemetry.checked : true;
+    const chosenLang = selLanguage ? selLanguage.value : (appConfig.language || 'en');
+    const chosenTheme = selTheme ? selTheme.value : (appConfig.theme || 'light');
+    const chosenFont = selFontFamily ? selFontFamily.value : (appConfig.fontFamily || 'modern-sans');
+    const chosenOutputDir = inputOutputDir ? inputOutputDir.value : (appConfig.outputDirectory || '');
+
+    return {
+      language: chosenLang,
+      theme: chosenTheme,
+      fontFamily: chosenFont,
+      outputDirectory: chosenOutputDir,
+      recording: {
+        ...appConfig.recording,
+        format: selFormat?.value || appConfig.recording?.format || 'mp4',
+        fps: chosenFps,
+        videoBitrate: parseInt(selBitrate?.value || String(appConfig.recording?.videoBitrate || 8000000), 10),
+        showCursor: chkShowCursor?.checked ?? true,
+        clickEffect: chkClickEffect?.checked ?? true,
+        pointerLocator: chkPointerLocator?.checked ?? true,
+        cursorHighlight: chkCursorHighlight?.checked ?? true,
+        cursorHighlightColor: cursorHighlightColor?.value || '#FFE600',
+        cursorHighlightSize: parseInt(cursorHighlightSize?.value || '40', 10),
+        includeSystemAudio: chkSysAudio?.checked ?? true,
+        includeMicrophone: chkMicAudio?.checked ?? true,
+        selectedAudioInput: selMicDevice?.value || 'default',
+        generateCaptions: captionsChecked,
+        hideDuringRecording: hideChecked
+      },
+      qa: {
+        ...appConfig.qa,
+        autoGenerateBugReport: autoReportChecked,
+        includeSystemSpecs: telemetryChecked,
+        includeTelemetry: telemetryChecked,
+        generateCaptions: captionsChecked
+      },
+      hotkeys: {
+        ...appConfig.hotkeys,
+        recordStop: hkRecordStop?.value || 'F12',
+        pauseResume: hkPauseResume?.value || 'Shift+F12',
+        screenshot: hkScreenshot?.value || 'F11',
+        toggleDrawing: hkDrawing?.value || 'Ctrl+Shift+D',
+        pointerLocator: hkPointerLocator?.value || 'Ctrl+Shift+L'
+      }
+    };
+  }
+
+  let autoSaveTimer = null;
+  function scheduleAutoSave() {
+    clearTimeout(autoSaveTimer);
+    autoSaveTimer = setTimeout(async () => {
+      try {
+        const fullSettings = gatherAllCurrentSettings();
+        if (window.qaAPI && window.qaAPI.saveConfig) {
+          await window.qaAPI.saveConfig(fullSettings);
+        }
+        appConfig = fullSettings;
+      } catch (err) {
+        console.error('[Settings] Auto-save error:', err);
+      }
+    }, 150);
+  }
+
   function syncLiveCursorConfig() {
     const liveConfig = {
       clickEffect: chkClickEffect?.checked ?? true,
@@ -79,13 +169,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (window.qaAPI && window.qaAPI.updateCursorConfig) {
       window.qaAPI.updateCursorConfig(liveConfig);
     }
+    scheduleAutoSave();
   }
-
-  // In-memory recordings cache for Library
-  let currentRecordings = [];
-
-  // Load config
-  let appConfig = await window.qaAPI.getConfig();
 
   // Initialize i18n
   const i18n = new window.I18nManager(appConfig.language || 'en');
@@ -108,19 +193,38 @@ document.addEventListener('DOMContentLoaded', async () => {
   const captureEngine = new window.CaptureEngine(audioMeter);
   const captionGenerator = new window.CaptionGenerator();
 
+  function updateAudioMeterPreview() {
+    if (captureEngine.isRecording) return;
+    const includeSystem = chkSysAudio ? chkSysAudio.checked : true;
+    const includeMic = chkMicAudio ? chkMicAudio.checked : true;
+    const micId = selMicDevice?.value || 'default';
+    const screenId = selectedSource ? selectedSource.id : undefined;
+    audioMeter.startPreview({ includeSystem, includeMic, micId, screenSourceId: screenId });
+  }
+
   let currentMode = 'screen';
   let availableSources = [];
   let selectedSource = null;
 
   // Restore General Settings values from config
+  if (selLanguage) {
+    selLanguage.value = appConfig.language || 'en';
+  }
   if (inputOutputDir) {
-    inputOutputDir.value = appConfig.outputDirectory;
+    inputOutputDir.value = appConfig.outputDirectory || '';
+  }
+  if (chkAutoDefectReport) {
+    chkAutoDefectReport.checked = appConfig.qa?.autoGenerateBugReport !== false;
+  }
+  if (chkIncludeTelemetry) {
+    chkIncludeTelemetry.checked = appConfig.qa?.includeSystemSpecs !== false;
   }
   if (chkGenerateCaptions) {
-    chkGenerateCaptions.checked = appConfig.recording?.generateCaptions ?? true;
+    const isCaptions = (appConfig.recording?.generateCaptions !== false && appConfig.qa?.generateCaptions !== false);
+    chkGenerateCaptions.checked = isCaptions;
   }
   if (chkHideDuringRecording) {
-    chkHideDuringRecording.checked = appConfig.recording?.hideDuringRecording ?? true;
+    chkHideDuringRecording.checked = Boolean(appConfig.recording?.hideDuringRecording);
   }
 
   // Restore Video & Audio Settings values from config
@@ -149,7 +253,157 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     if (chkSysAudio) chkSysAudio.checked = appConfig.recording.includeSystemAudio ?? true;
     if (chkMicAudio) chkMicAudio.checked = appConfig.recording.includeMicrophone ?? true;
+    syncLiveCursorConfig();
   }
+
+  // Restore Hotkeys values from config
+  if (appConfig.hotkeys) {
+    if (hkRecordStop && appConfig.hotkeys.recordStop) hkRecordStop.value = appConfig.hotkeys.recordStop;
+    if (hkPauseResume && appConfig.hotkeys.pauseResume) hkPauseResume.value = appConfig.hotkeys.pauseResume;
+    if (hkScreenshot && appConfig.hotkeys.screenshot) hkScreenshot.value = appConfig.hotkeys.screenshot;
+    if (hkDrawing && appConfig.hotkeys.toggleDrawing) hkDrawing.value = appConfig.hotkeys.toggleDrawing;
+    if (hkPointerLocator && appConfig.hotkeys.pointerLocator) hkPointerLocator.value = appConfig.hotkeys.pointerLocator;
+  }
+
+  const THEME_CATALOG = [
+    { id: 'light', mode: 'light', i18nKey: 'themeOptionLight', swatches: ['#f8fafc', '#ffffff', '#059669', '#0284c7'] },
+    { id: 'warm-paper', mode: 'light', i18nKey: 'themeOptionWarmPaper', swatches: ['#faf8f5', '#ffffff', '#0d9488', '#c2410c'] },
+    { id: 'arctic-mint', mode: 'light', i18nKey: 'themeOptionArcticMint', swatches: ['#f2fbf9', '#ffffff', '#0f766e', '#4f46e5'] },
+    { id: 'dark', mode: 'dark', i18nKey: 'themeOptionDark', swatches: ['#0f1523', '#182238', '#10b981', '#06b6d4'] },
+    { id: 'midnight-indigo', mode: 'dark', i18nKey: 'themeOptionMidnightIndigo', swatches: ['#101018', '#181826', '#8b5cf6', '#38bdf8'] },
+    { id: 'nord-frost', mode: 'dark', i18nKey: 'themeOptionNordFrost', swatches: ['#2e3440', '#3b4252', '#a3be8c', '#88c0d0'] },
+    { id: 'dracula-neon', mode: 'dark', i18nKey: 'themeOptionDraculaNeon', swatches: ['#21222c', '#2c2e3b', '#50fa7b', '#bd93f9'] },
+    { id: 'emerald-matrix', mode: 'dark', i18nKey: 'themeOptionEmeraldMatrix', swatches: ['#0d1512', '#15241f', '#10b981', '#2dd4bf'] }
+  ];
+  const VALID_FONTS = new Set(['modern-sans', 'geometric', 'tech-studio', 'developer-mono', 'editorial']);
+  let lastLightTheme = 'light';
+  let lastDarkTheme = 'dark';
+
+  const renderThemeCards = (activeId) => {
+    if (!themeCardsGrid) return;
+    themeCardsGrid.innerHTML = '';
+    THEME_CATALOG.forEach((entry) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'theme-card' + (entry.id === activeId ? ' active' : '');
+      btn.dataset.themeId = entry.id;
+
+      const preview = document.createElement('div');
+      preview.className = 'theme-card-preview';
+      preview.style.background = entry.swatches[0];
+      entry.swatches.forEach((color) => {
+        const dot = document.createElement('span');
+        dot.className = 'theme-swatch-dot';
+        dot.style.background = color;
+        preview.appendChild(dot);
+      });
+
+      const meta = document.createElement('div');
+      meta.className = 'theme-card-meta';
+
+      const nameEl = document.createElement('span');
+      nameEl.className = 'theme-card-name';
+      nameEl.textContent = i18n.t(entry.i18nKey);
+
+      const badgeEl = document.createElement('span');
+      badgeEl.className = 'theme-badge-mode';
+      badgeEl.textContent = i18n.t(entry.mode === 'dark' ? 'themeModeDark' : 'themeModeLight');
+
+      meta.appendChild(nameEl);
+      meta.appendChild(badgeEl);
+      btn.appendChild(preview);
+      btn.appendChild(meta);
+
+      btn.addEventListener('click', () => {
+        applyTheme(entry.id);
+        scheduleAutoSave();
+      });
+      themeCardsGrid.appendChild(btn);
+    });
+  };
+
+  const applyTheme = (themeId) => {
+    const entry = THEME_CATALOG.find((t) => t.id === themeId) || THEME_CATALOG[0];
+    document.documentElement.setAttribute('data-theme', entry.id);
+    document.documentElement.setAttribute('data-color-scheme', entry.mode);
+    if (entry.mode === 'dark') {
+      lastDarkTheme = entry.id;
+    } else {
+      lastLightTheme = entry.id;
+    }
+    if (selTheme) selTheme.value = entry.id;
+    if (themeToggleIcon) themeToggleIcon.textContent = entry.mode === 'dark' ? '☀️' : '🌙';
+    if (themeCardsGrid) {
+      themeCardsGrid.querySelectorAll('.theme-card').forEach((card) => {
+        card.classList.toggle('active', card.dataset.themeId === entry.id);
+      });
+    }
+  };
+
+  const applyFontFamily = (fontId) => {
+    const normalized = VALID_FONTS.has(fontId) ? fontId : 'modern-sans';
+    document.documentElement.setAttribute('data-font', normalized);
+    if (selFontFamily) selFontFamily.value = normalized;
+  };
+
+  renderThemeCards(appConfig.theme || 'light');
+  applyTheme(appConfig.theme || 'light');
+  applyFontFamily(appConfig.fontFamily || 'modern-sans');
+
+  selTheme?.addEventListener('change', () => {
+    applyTheme(selTheme.value);
+    scheduleAutoSave();
+  });
+
+  selFontFamily?.addEventListener('change', () => {
+    applyFontFamily(selFontFamily.value);
+    scheduleAutoSave();
+  });
+
+  btnThemeToggle?.addEventListener('click', () => {
+    const curScheme = document.documentElement.getAttribute('data-color-scheme') === 'dark' ? 'dark' : 'light';
+    applyTheme(curScheme === 'dark' ? lastLightTheme : lastDarkTheme);
+    scheduleAutoSave();
+  });
+
+  // Auto-Save listeners across all settings and preferences
+  inputOutputDir?.addEventListener('change', scheduleAutoSave);
+  chkAutoDefectReport?.addEventListener('change', scheduleAutoSave);
+  chkIncludeTelemetry?.addEventListener('change', scheduleAutoSave);
+  chkGenerateCaptions?.addEventListener('change', scheduleAutoSave);
+  chkHideDuringRecording?.addEventListener('change', scheduleAutoSave);
+
+  selFormat?.addEventListener('change', scheduleAutoSave);
+  selBitrate?.addEventListener('change', scheduleAutoSave);
+  chkShowCursor?.addEventListener('change', scheduleAutoSave);
+  chkSysAudio?.addEventListener('change', () => {
+    scheduleAutoSave();
+    updateAudioMeterPreview();
+  });
+  chkMicAudio?.addEventListener('change', () => {
+    scheduleAutoSave();
+    updateAudioMeterPreview();
+  });
+  selMicDevice?.addEventListener('change', () => {
+    scheduleAutoSave();
+    updateAudioMeterPreview();
+  });
+
+  // User interaction gesture to resume Web Audio context
+  window.addEventListener('click', () => {
+    audioMeter.initContext();
+  });
+
+  window.addEventListener('beforeunload', () => {
+    try {
+      const full = gatherAllCurrentSettings();
+      if (window.qaAPI.saveConfigSync) {
+        window.qaAPI.saveConfigSync(full);
+      } else {
+        window.qaAPI.saveConfig(full);
+      }
+    } catch (_) {}
+  });
 
   // Mouse Effects Interaction Listeners
   chkCursorHighlight?.addEventListener('change', () => {
@@ -196,6 +450,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (fpsBadge) {
       fpsBadge.textContent = `${selFps.value} FPS`;
     }
+    scheduleAutoSave();
   });
 
   // Populate Microphone devices
@@ -214,6 +469,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       if (appConfig.recording?.selectedAudioInput) {
         selMicDevice.value = appConfig.recording.selectedAudioInput;
       }
+      updateAudioMeterPreview();
     } catch (e) {
       console.warn('Could not enumerate audio devices:', e);
     }
@@ -228,13 +484,16 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (recBtnLabel) {
       recBtnLabel.textContent = i18n.t(captureEngine.isRecording ? 'stopLabel' : 'recLabel');
     }
-    if (window.qaAPI.broadcastLanguage) {
+    if (window.qaAPI && window.qaAPI.broadcastLanguage) {
       window.qaAPI.broadcastLanguage(selectedLang);
     }
+    renderThemeCards(selTheme ? selTheme.value : (appConfig.theme || 'light'));
+    scheduleAutoSave();
     loadRecordingsLibrary();
+    updateGDriveStatusUI();
   });
 
-  if (window.qaAPI.onLanguageChanged) {
+  if (window.qaAPI && window.qaAPI.onLanguageChanged) {
     window.qaAPI.onLanguageChanged((lang) => {
       if (lang && lang !== i18n.getLanguage()) {
         i18n.setLanguage(lang);
@@ -243,28 +502,14 @@ document.addEventListener('DOMContentLoaded', async () => {
           recBtnLabel.textContent = i18n.t(captureEngine.isRecording ? 'stopLabel' : 'recLabel');
         }
         loadRecordingsLibrary();
+        updateGDriveStatusUI();
       }
     });
   }
 
   // Save General Settings Handler
   btnSaveSettings?.addEventListener('click', async () => {
-    const updatedConfig = {
-      language: selLanguage ? selLanguage.value : 'en',
-      outputDirectory: inputOutputDir ? inputOutputDir.value : appConfig.outputDirectory,
-      recording: {
-        ...appConfig.recording,
-        generateCaptions: chkGenerateCaptions ? chkGenerateCaptions.checked : true,
-        hideDuringRecording: chkHideDuringRecording ? chkHideDuringRecording.checked : true
-      },
-      qa: {
-        ...appConfig.qa,
-        autoGenerateBugReport: document.getElementById('chkAutoDefectReport')?.checked ?? true,
-        includeSystemSpecs: document.getElementById('chkIncludeTelemetry')?.checked ?? true,
-        generateCaptions: chkGenerateCaptions ? chkGenerateCaptions.checked : true
-      }
-    };
-
+    const updatedConfig = gatherAllCurrentSettings();
     const res = await window.qaAPI.saveConfig(updatedConfig);
     if (res.success) {
       appConfig = updatedConfig;
@@ -279,28 +524,12 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   // Save Video & Audio Settings Handler (Persists on application restart)
   btnSaveVideoAudio?.addEventListener('click', async () => {
-    const chosenFps = parseInt(selFps?.value || '60', 10);
-    const updatedRecordingConfig = {
-      ...appConfig.recording,
-      format: selFormat?.value || 'webm',
-      fps: chosenFps,
-      videoBitrate: parseInt(selBitrate?.value || '8000000', 10),
-      showCursor: chkShowCursor?.checked ?? true,
-      clickEffect: chkClickEffect?.checked ?? true,
-      pointerLocator: chkPointerLocator?.checked ?? true,
-      cursorHighlight: chkCursorHighlight?.checked ?? true,
-      cursorHighlightColor: cursorHighlightColor?.value || '#FFE600',
-      cursorHighlightSize: parseInt(cursorHighlightSize?.value || '40', 10),
-      includeSystemAudio: chkSysAudio?.checked ?? true,
-      includeMicrophone: chkMicAudio?.checked ?? true,
-      selectedAudioInput: selMicDevice?.value || 'default'
-    };
-
-    const res = await window.qaAPI.saveConfig({ recording: updatedRecordingConfig });
+    const updatedConfig = gatherAllCurrentSettings();
+    const res = await window.qaAPI.saveConfig(updatedConfig);
     if (res.success) {
-      appConfig.recording = updatedRecordingConfig;
+      appConfig = updatedConfig;
       
-      // Update top FPS indicator badge to reflect saved selection
+      const chosenFps = updatedConfig.recording.fps;
       if (fpsBadge) {
         fpsBadge.textContent = `${chosenFps} FPS`;
       }
@@ -324,15 +553,43 @@ document.addEventListener('DOMContentLoaded', async () => {
     const selectedPath = await window.qaAPI.selectDirectory();
     if (selectedPath) {
       inputOutputDir.value = selectedPath;
+      scheduleAutoSave();
     }
   });
 
   // Initialize Telemetry
   try {
-    const telemetry = await window.qaAPI.getSystemTelemetry();
-    window.BugReportGenerator.renderTelemetryGrid('telemetryDataGrid', telemetry);
+    if (window.qaAPI && window.qaAPI.getSystemTelemetry) {
+      const telemetry = await window.qaAPI.getSystemTelemetry();
+      window.BugReportGenerator.renderTelemetryGrid('telemetryDataGrid', telemetry);
+    }
   } catch (err) {
     console.error('Failed to load telemetry:', err);
+  }
+
+  // Retractable Sidebar Navigation (Icons-only Toggle)
+  const appSidebar = document.getElementById('appSidebar') || document.querySelector('.app-sidebar');
+  const btnToggleSidebar = document.getElementById('btnToggleSidebar');
+
+  function setSidebarRetracted(retracted) {
+    if (!appSidebar) return;
+    if (retracted) {
+      appSidebar.classList.add('retracted', 'collapsed');
+      localStorage.setItem('sidebarRetracted', 'true');
+    } else {
+      appSidebar.classList.remove('retracted', 'collapsed');
+      localStorage.setItem('sidebarRetracted', 'false');
+    }
+  }
+
+  btnToggleSidebar?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const isRetracted = appSidebar.classList.contains('retracted') || appSidebar.classList.contains('collapsed');
+    setSidebarRetracted(!isRetracted);
+  });
+
+  if (localStorage.getItem('sidebarRetracted') === 'true') {
+    setSidebarRetracted(true);
   }
 
   // Tab Navigation
@@ -365,6 +622,14 @@ document.addEventListener('DOMContentLoaded', async () => {
 
       if (currentMode === 'rectangle') {
         await window.qaAPI.toggleSelectionOverlay(true);
+        if (window.qaAPI?.getSelectionBounds) {
+          try {
+            const liveBounds = await window.qaAPI.getSelectionBounds();
+            if (liveBounds) {
+              captureEngine.setTargetBounds(liveBounds);
+            }
+          } catch (_) {}
+        }
       } else {
         await window.qaAPI.toggleSelectionOverlay(false);
       }
@@ -392,7 +657,19 @@ document.addEventListener('DOMContentLoaded', async () => {
         selectSource.appendChild(opt);
       });
 
-      selectedSource = availableSources[0];
+      let targetSource = null;
+      if (currentMode === 'rectangle' && captureEngine.targetBounds?.sourceId) {
+        targetSource = availableSources.find(s => s.id === captureEngine.targetBounds.sourceId || (captureEngine.targetBounds.displayId && s.display_id === String(captureEngine.targetBounds.displayId)));
+      }
+      if (!targetSource && selectedSource) {
+        targetSource = availableSources.find(s => s.id === selectedSource.id);
+      }
+      if (!targetSource) {
+        targetSource = availableSources[0];
+      }
+
+      selectedSource = targetSource;
+      selectSource.value = selectedSource.id;
       await attachPreviewStream(selectedSource.id);
     } catch (e) {
       console.error('Error refreshing sources:', e);
@@ -402,6 +679,13 @@ document.addEventListener('DOMContentLoaded', async () => {
   async function attachPreviewStream(sourceId) {
     try {
       const fps = parseInt(selFps?.value || appConfig.recording?.fps || '30', 10);
+      const isWindowSource = currentMode !== 'rectangle' && typeof sourceId === 'string' && sourceId.startsWith('window:');
+      if (window.qaAPI && window.qaAPI.trackWindowSource) {
+        window.qaAPI.trackWindowSource(isWindowSource ? sourceId : null);
+      }
+      if (!isWindowSource && captureEngine.cursorRenderer) {
+        captureEngine.cursorRenderer.setWindowBounds(null);
+      }
       const stream = await captureEngine.initializeSourceStream(sourceId, currentMode, { fps });
       livePreview.srcObject = stream;
       previewPlaceholder.style.display = 'none';
@@ -409,6 +693,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       livePreview.onloadedmetadata = () => {
         previewResolution.textContent = `${livePreview.videoWidth} × ${livePreview.videoHeight}`;
       };
+      updateAudioMeterPreview();
     } catch (err) {
       console.warn('Could not attach preview stream:', err);
       previewPlaceholder.style.display = 'flex';
@@ -425,10 +710,83 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   btnRefreshSources.addEventListener('click', refreshSources);
 
+  if (window.qaAPI) {
+    if (window.qaAPI.onCursorEvent) {
+      window.qaAPI.onCursorEvent((evt) => {
+        if (captureEngine.cursorRenderer) {
+          captureEngine.cursorRenderer.pushEvent(evt);
+        }
+      });
+    }
+    if (window.qaAPI.onCursorConfig) {
+      window.qaAPI.onCursorConfig((cfg) => {
+        if (captureEngine.cursorRenderer) {
+          captureEngine.cursorRenderer.setConfig(cfg);
+        }
+      });
+    }
+    if (window.qaAPI.onWindowBounds) {
+      window.qaAPI.onWindowBounds((bounds) => {
+        if (captureEngine.cursorRenderer) {
+          captureEngine.cursorRenderer.setWindowBounds(bounds);
+        }
+      });
+    }
+  }
+
+  // Render live cursor/click effects over the Application Window preview
+  const previewCursorCanvas = document.getElementById('previewCursorCanvas');
+  if (previewCursorCanvas) {
+    const pCtx = previewCursorCanvas.getContext('2d');
+    const renderPreviewCursor = (now) => {
+      const cw = previewCursorCanvas.clientWidth;
+      const ch = previewCursorCanvas.clientHeight;
+      if (cw > 0 && ch > 0) {
+        if (previewCursorCanvas.width !== cw || previewCursorCanvas.height !== ch) {
+          previewCursorCanvas.width = cw;
+          previewCursorCanvas.height = ch;
+        }
+        pCtx.clearRect(0, 0, cw, ch);
+
+        const isWindowSource = currentMode !== 'rectangle' && selectedSource && typeof selectedSource.id === 'string' && selectedSource.id.startsWith('window:');
+        if (
+          isWindowSource &&
+          captureEngine.cursorRenderer &&
+          livePreview &&
+          livePreview.videoWidth > 0 &&
+          livePreview.videoHeight > 0
+        ) {
+          const vw = livePreview.videoWidth;
+          const vh = livePreview.videoHeight;
+          const scale = Math.min(cw / vw, ch / vh);
+          const rw = vw * scale;
+          const rh = vh * scale;
+          const rx = (cw - rw) / 2;
+          const ry = (ch - rh) / 2;
+          captureEngine.cursorRenderer.render(pCtx, { x: rx, y: ry, width: rw, height: rh }, now);
+        }
+      }
+      requestAnimationFrame(renderPreviewCursor);
+    };
+    requestAnimationFrame(renderPreviewCursor);
+  }
+
   // Listen for Selection Overlay bounds changes
-  if (window.qaAPI.onBoundsChange) {
-    window.qaAPI.onBoundsChange((bounds) => {
+  if (window.qaAPI && window.qaAPI.onBoundsChange) {
+    window.qaAPI.onBoundsChange(async (bounds) => {
       captureEngine.setTargetBounds(bounds);
+      if (currentMode === 'rectangle' && !captureEngine.isRecording && bounds && bounds.sourceId) {
+        if (!selectedSource || selectedSource.id !== bounds.sourceId) {
+          const match = availableSources.find(s => s.id === bounds.sourceId || (bounds.displayId && s.display_id === String(bounds.displayId)));
+          if (match) {
+            selectedSource = match;
+            if (selectSource) {
+              selectSource.value = match.id;
+            }
+            await attachPreviewStream(match.id);
+          }
+        }
+      }
     });
   }
 
@@ -460,26 +818,51 @@ document.addEventListener('DOMContentLoaded', async () => {
         const includeSystem = chkSysAudio ? chkSysAudio.checked : (currentSavedConfig.recording?.includeSystemAudio ?? true);
         const selectedMicId = selMicDevice?.value || currentSavedConfig.recording?.selectedAudioInput || 'default';
         const shouldGenCaptions = chkGenerateCaptions ? chkGenerateCaptions.checked : (currentSavedConfig.recording?.generateCaptions ?? true);
-        const shouldHide = chkHideDuringRecording ? chkHideDuringRecording.checked : (currentSavedConfig.recording?.hideDuringRecording ?? true);
+        const shouldHide = chkHideDuringRecording ? chkHideDuringRecording.checked : (currentSavedConfig.recording?.hideDuringRecording ?? false);
+
+        // Ensure rectangle mode bounds and monitor source are fresh and synchronous before recording begins
+        if (currentMode === 'rectangle' && window.qaAPI?.getSelectionBounds) {
+          try {
+            const liveBounds = await window.qaAPI.getSelectionBounds();
+            if (liveBounds) {
+              captureEngine.setTargetBounds(liveBounds);
+              if (liveBounds.sourceId && (!selectedSource || selectedSource.id !== liveBounds.sourceId)) {
+                const match = availableSources.find(s => s.id === liveBounds.sourceId || (liveBounds.displayId && s.display_id === String(liveBounds.displayId)));
+                if (match) {
+                  selectedSource = match;
+                  if (selectSource) {
+                    selectSource.value = match.id;
+                  }
+                }
+              }
+            }
+          } catch (e) {
+            console.warn('Failed to query live selection bounds:', e);
+          }
+        }
 
         if (!selectedSource && currentMode !== 'audio') {
           await refreshSources();
         }
 
+        // Stop idle preview before starting recording
+        audioMeter.stopPreview();
+
         // Re-initialize source stream to guarantee exact target FPS and constraints
         if (selectedSource && currentMode !== 'audio') {
-          await captureEngine.initializeSourceStream(selectedSource.id, currentMode, { fps });
+          await captureEngine.initializeSourceStream(selectedSource.id, currentMode, { fps, includeSystem });
           if (livePreview) {
             livePreview.srcObject = captureEngine.activeStream;
           }
         }
 
-        // Start speech captions if enabled
-        if (shouldGenCaptions && includeMic) {
-          captionGenerator.start(i18n.getLanguage());
-        }
-
         syncLiveCursorConfig();
+
+        // Hide program before recording begins if enabled so frontend window is never captured in initial frames
+        if (shouldHide) {
+          await window.qaAPI.setProgramHiddenState(true, { mode: currentMode });
+          await new Promise(r => setTimeout(r, 40));
+        }
 
         await captureEngine.startRecording({
           format,
@@ -489,6 +872,7 @@ document.addEventListener('DOMContentLoaded', async () => {
           includeSystem,
           selectedMicId,
           mode: currentMode,
+          targetBounds: captureEngine.targetBounds,
           clickEffect: chkClickEffect?.checked ?? true,
           pointerLocator: chkPointerLocator?.checked ?? true,
           cursorHighlight: chkCursorHighlight?.checked ?? true,
@@ -500,6 +884,13 @@ document.addEventListener('DOMContentLoaded', async () => {
           window.qaAPI.broadcastTick({ timecode, isRecording: true });
         });
 
+        // Start speech captions with active mic stream and defect context
+        if (shouldGenCaptions && includeMic) {
+          const micAudioStream = captureEngine.micStream || (currentMode === 'audio' ? captureEngine.activeStream : null);
+          const defectCtx = window.BugReportGenerator ? window.BugReportGenerator.getFormData() : {};
+          captionGenerator.start(i18n.getLanguage(), micAudioStream, defectCtx);
+        }
+
         // Broadcast recording state to overlays
         window.qaAPI.broadcastState({ isRecording: true, isPaused: false });
 
@@ -509,13 +900,11 @@ document.addEventListener('DOMContentLoaded', async () => {
         btnPause.disabled = false;
         statusBadge.className = 'status-badge status-recording';
         statusText.textContent = i18n.t('statusRecording');
-
-        // Hide program during recording if enabled
-        if (shouldHide) {
-          await window.qaAPI.setProgramHiddenState(true);
-        }
       } catch (err) {
         console.error('Failed to start recording:', err);
+        if (shouldHide) {
+          try { await window.qaAPI.setProgramHiddenState(false, { mode: currentMode }); } catch (_) {}
+        }
         alert('Could not start recording: ' + err.message);
       }
     } else {
@@ -523,20 +912,42 @@ document.addEventListener('DOMContentLoaded', async () => {
       try {
         statusText.textContent = i18n.t('statusFinalizing');
 
-        // Stop captions & generate VTT/SRT
-        const captions = captionGenerator.stop();
-        const vttContent = captionGenerator.toVtt();
-        const srtContent = captionGenerator.toSrt();
-        const captionsText = captions.map(c => c.text).join(' ');
+        // Check current state for each of the 3 independent options
+        const currentConfig = await window.qaAPI.getConfig();
+        const captionsEnabled = chkGenerateCaptions ? chkGenerateCaptions.checked : (currentConfig.recording?.generateCaptions !== false && currentConfig.qa?.generateCaptions !== false);
+        const autoReportEnabled = chkAutoDefectReport ? chkAutoDefectReport.checked : (currentConfig.qa?.autoGenerateBugReport !== false);
+        const telemetryEnabled = chkIncludeTelemetry ? chkIncludeTelemetry.checked : (currentConfig.qa?.includeSystemSpecs !== false && currentConfig.qa?.includeTelemetry !== false);
 
-        // Complete video capture first to avoid dropping tail frames
+        if (captionGenerator.isListening) {
+          captionGenerator.stop();
+        }
+
+        // 1. Complete video capture and generation first
         const result = await captureEngine.stopRecording();
 
+        // 2. Post-video generation transcription:
+        // Captures audio from the generated video and transcribes it according to the language set in the interface.
+        let vttContent = '';
+        let srtContent = '';
+        let captionsText = '';
+
+        if (captionsEnabled && result) {
+          const selectedLang = selLanguage ? selLanguage.value : (i18n.getLanguage() || 'en');
+          const defectCtx = window.BugReportGenerator ? window.BugReportGenerator.getFormData() : {};
+          await captionGenerator.transcribeVideoAudio(result, selectedLang, defectCtx);
+          vttContent = captionGenerator.toVtt();
+          srtContent = captionGenerator.toSrt();
+          captionsText = captionGenerator.getText();
+        }
+
         // Restore main program if it was hidden
-        await window.qaAPI.setProgramHiddenState(false);
+        await window.qaAPI.setProgramHiddenState(false, { mode: currentMode });
 
         if (result && result.arrayBuffer) {
-          const defectData = window.BugReportGenerator.getFormData();
+          const defectData = window.BugReportGenerator ? window.BugReportGenerator.getFormData() : {};
+          defectData.generateCaptions = captionsEnabled;
+          defectData.autoGenerateBugReport = autoReportEnabled;
+          defectData.includeTelemetry = telemetryEnabled;
           defectData.captionsText = captionsText;
           defectData.vttContent = vttContent;
           defectData.srtContent = srtContent;
@@ -568,8 +979,15 @@ document.addEventListener('DOMContentLoaded', async () => {
         btnRec.classList.remove('recording');
         recBtnLabel.textContent = i18n.t('recLabel');
         btnPause.disabled = true;
+        if (btnToggleDrawing) {
+          btnToggleDrawing.disabled = false;
+          btnToggleDrawing.classList.remove('disabled-during-rec');
+          btnToggleDrawing.title = i18n.t('ttToggleDrawing');
+        }
+        updateAudioMeterPreview();
       } catch (err) {
         console.error('Error stopping recording:', err);
+        try { await window.qaAPI.setProgramHiddenState(false, { mode: currentMode }); } catch (_) {}
       }
     }
   }
@@ -598,8 +1016,30 @@ document.addEventListener('DOMContentLoaded', async () => {
   // Screenshot Action
   btnScreenshot.addEventListener('click', async () => {
     try {
-      const dataUrl = await captureEngine.captureScreenshot(livePreview);
-      const defectData = window.BugReportGenerator.getFormData();
+      if (currentMode === 'rectangle' && window.qaAPI?.getSelectionBounds) {
+        try {
+          const liveBounds = await window.qaAPI.getSelectionBounds();
+          if (liveBounds) {
+            captureEngine.setTargetBounds(liveBounds);
+            if (liveBounds.sourceId && (!selectedSource || selectedSource.id !== liveBounds.sourceId)) {
+              const match = availableSources.find(s => s.id === liveBounds.sourceId || (liveBounds.displayId && s.display_id === String(liveBounds.displayId)));
+              if (match) {
+                selectedSource = match;
+                if (selectSource) {
+                  selectSource.value = match.id;
+                }
+                await attachPreviewStream(match.id);
+              }
+            }
+          }
+        } catch (_) {}
+      }
+      const dataUrl = await captureEngine.captureScreenshot(livePreview, currentMode);
+      const currentConfig = await window.qaAPI.getConfig();
+      const defectData = window.BugReportGenerator ? window.BugReportGenerator.getFormData() : {};
+      defectData.autoGenerateBugReport = chkAutoDefectReport ? chkAutoDefectReport.checked : (currentConfig.qa?.autoGenerateBugReport !== false);
+      defectData.includeTelemetry = chkIncludeTelemetry ? chkIncludeTelemetry.checked : (currentConfig.qa?.includeSystemSpecs !== false && currentConfig.qa?.includeTelemetry !== false);
+      defectData.generateCaptions = false;
       const res = await window.qaAPI.saveScreenshotBuffer({ dataUrl, defectData });
       if (res.success) {
         statusText.textContent = i18n.t('statusScreenshot');
@@ -618,19 +1058,19 @@ document.addEventListener('DOMContentLoaded', async () => {
   btnOpenFolder.addEventListener('click', () => window.qaAPI.openOutputFolder());
   btnOpenLibraryFolder?.addEventListener('click', () => window.qaAPI.openOutputFolder());
 
-  // Drawing Overlay Trigger
+  // Drawing Overlay Trigger (allowed before and during recording)
   btnToggleDrawing.addEventListener('click', () => {
     window.qaAPI.toggleDrawingOverlay();
   });
 
   // Hotkey & Overlay Handlers
-  window.qaAPI.onHotkeyTrigger((action) => {
+  window.qaAPI?.onHotkeyTrigger?.((action) => {
     if (action === 'recordStop') toggleRecord();
     else if (action === 'pauseResume') btnPause.click();
     else if (action === 'screenshot') btnScreenshot.click();
   });
 
-  window.qaAPI.onOverlayAction((action) => {
+  window.qaAPI?.onOverlayAction?.((action) => {
     if (action === 'recordStop' || action === 'stop') toggleRecord();
     else if (action === 'pauseResume') btnPause.click();
     else if (action === 'screenshot') btnScreenshot.click();
@@ -640,7 +1080,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   async function loadRecordingsLibrary() {
     if (!recordingsList) return;
     try {
-      const items = await window.qaAPI.getRecordings();
+      const items = (window.qaAPI && window.qaAPI.getRecordings) ? await window.qaAPI.getRecordings() : [];
       currentRecordings = items || [];
 
       if (currentRecordings.length === 0) {
@@ -674,6 +1114,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             <div class="item-actions">
               <button class="small-btn btn-open-file" data-index="${idx}" title="${i18n.t('ttOpenDefault')}">${i18n.t('btnOpen')}</button>
               <button class="small-btn btn-reveal-file" data-index="${idx}" title="${i18n.t('ttShowFolder')}">${i18n.t('btnShow')}</button>
+              <button class="small-btn btn-share-file share-action-btn" data-index="${idx}" title="${i18n.t('ttShareFile')}">${i18n.t('btnShare')}</button>
               <button class="small-btn btn-delete-file delete-action-btn" data-index="${idx}" title="${i18n.t('ttDeleteFile')}">${i18n.t('btnDelete')}</button>
             </div>
           </div>
@@ -707,6 +1148,18 @@ document.addEventListener('DOMContentLoaded', async () => {
         });
       });
 
+      // Share button: Uploads to Google Drive, generates shareable link, shows modal with Copy URL button
+      document.querySelectorAll('.btn-share-file').forEach(btn => {
+        btn.addEventListener('click', async (e) => {
+          e.stopPropagation();
+          const idx = parseInt(btn.dataset.index, 10);
+          const item = currentRecordings[idx];
+          if (item && item.path) {
+            handleShareRecording(item);
+          }
+        });
+      });
+
       // Delete button
       document.querySelectorAll('.btn-delete-file').forEach(btn => {
         btn.addEventListener('click', async (e) => {
@@ -731,6 +1184,495 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 
   btnRefreshLibrary?.addEventListener('click', loadRecordingsLibrary);
+
+  // ==========================================
+  // GOOGLE DRIVE INTEGRATION & SHARE MODAL
+  // ==========================================
+  const gdriveStatusBadge = document.getElementById('gdriveStatusBadge');
+  const btnOpenConnectDrive = document.getElementById('btnOpenConnectDrive');
+  const btnDisconnectDrive = document.getElementById('btnDisconnectDrive');
+  const gdriveAccountInfo = document.getElementById('gdriveAccountInfo');
+  const gdriveAccountEmail = document.getElementById('gdriveAccountEmail');
+
+  const modalShareDrive = document.getElementById('modalShareDrive');
+  const btnCloseShareModalX = document.getElementById('btnCloseShareModalX');
+  const btnCloseShareModal = document.getElementById('btnCloseShareModal');
+  const shareTargetFileName = document.getElementById('shareTargetFileName');
+  const shareTargetFileSize = document.getElementById('shareTargetFileSize');
+  const shareStateUploading = document.getElementById('shareStateUploading');
+  const shareStateSuccess = document.getElementById('shareStateSuccess');
+  const shareStateError = document.getElementById('shareStateError');
+  const shareUrlInput = document.getElementById('shareUrlInput');
+  const btnCopyShareUrl = document.getElementById('btnCopyShareUrl');
+  const copyBtnText = document.getElementById('copyBtnText');
+  const btnOpenShareBrowser = document.getElementById('btnOpenShareBrowser');
+  const shareErrorMessage = document.getElementById('shareErrorMessage');
+
+  const modalConnectDrive = document.getElementById('modalConnectDrive');
+  const btnCloseConnectModalX = document.getElementById('btnCloseConnectModalX');
+  const btnCloseConnectModal = document.getElementById('btnCloseConnectModal');
+  const btnContinueWithGoogle = document.getElementById('btnContinueWithGoogle');
+  const btnOpenPlayground = document.getElementById('btnOpenPlayground');
+  const inputDriveToken = document.getElementById('inputDriveToken');
+  const btnSubmitDriveToken = document.getElementById('btnSubmitDriveToken');
+  const btnDemoQuickConnect = document.getElementById('btnDemoQuickConnect');
+  const connectErrorMessage = document.getElementById('connectErrorMessage');
+
+  let pendingShareItem = null;
+
+  async function updateGDriveStatusUI() {
+    try {
+      const status = (window.qaAPI && window.qaAPI.gdriveGetStatus) ? await window.qaAPI.gdriveGetStatus() : null;
+      if (status && status.connected) {
+        if (gdriveStatusBadge) {
+          gdriveStatusBadge.className = 'status-badge status-connected';
+          gdriveStatusBadge.textContent = i18n.t('gdriveStatusConnected');
+        }
+        if (gdriveAccountEmail) gdriveAccountEmail.textContent = status.email || 'Connected';
+        if (gdriveAccountInfo) gdriveAccountInfo.classList.remove('hidden');
+        if (btnDisconnectDrive) btnDisconnectDrive.classList.remove('hidden');
+        if (btnOpenConnectDrive) btnOpenConnectDrive.classList.add('hidden');
+      } else {
+        if (gdriveStatusBadge) {
+          gdriveStatusBadge.className = 'status-badge status-disconnected';
+          gdriveStatusBadge.textContent = i18n.t('gdriveStatusDisconnected');
+        }
+        if (gdriveAccountInfo) gdriveAccountInfo.classList.add('hidden');
+        if (btnDisconnectDrive) btnDisconnectDrive.classList.add('hidden');
+        if (btnOpenConnectDrive) btnOpenConnectDrive.classList.remove('hidden');
+      }
+    } catch (e) {
+      console.warn('Error updating Google Drive status UI:', e);
+    }
+  }
+
+  function openConnectModal(pendingItem = null) {
+    pendingShareItem = pendingItem;
+    if (inputDriveToken) inputDriveToken.value = '';
+    if (connectErrorMessage) {
+      connectErrorMessage.classList.add('hidden');
+      connectErrorMessage.textContent = '';
+    }
+    modalConnectDrive?.classList.add('active');
+  }
+
+  function closeConnectModal() {
+    modalConnectDrive?.classList.remove('active');
+  }
+
+  function openShareModal(item) {
+    if (shareTargetFileName) shareTargetFileName.textContent = item.filename;
+    const sizeMB = (item.size / (1024 * 1024)).toFixed(2);
+    if (shareTargetFileSize) shareTargetFileSize.textContent = `${sizeMB} MB`;
+
+    shareStateUploading?.classList.remove('hidden');
+    shareStateSuccess?.classList.add('hidden');
+    shareStateError?.classList.add('hidden');
+    btnOpenShareBrowser?.classList.add('hidden');
+    if (shareUrlInput) shareUrlInput.value = '';
+
+    btnCopyShareUrl?.classList.remove('copied');
+    if (copyBtnText) copyBtnText.textContent = i18n.t('btnCopyUrl');
+
+    modalShareDrive?.classList.add('active');
+  }
+
+  function closeShareModal() {
+    modalShareDrive?.classList.remove('active');
+  }
+
+  async function handleShareRecording(item) {
+    const status = await window.qaAPI.gdriveGetStatus();
+    if (!status || !status.connected) {
+      openConnectModal(item);
+    } else {
+      await executeShareUpload(item);
+    }
+  }
+
+  async function executeShareUpload(item) {
+    openShareModal(item);
+    try {
+      const res = await window.qaAPI.gdriveUploadAndShare(item.path);
+      if (res && res.success && res.shareUrl) {
+        shareStateUploading?.classList.add('hidden');
+        shareStateSuccess?.classList.remove('hidden');
+        if (shareUrlInput) shareUrlInput.value = res.shareUrl;
+
+        if (btnOpenShareBrowser) {
+          btnOpenShareBrowser.classList.remove('hidden');
+          btnOpenShareBrowser.onclick = () => {
+            window.qaAPI.openExternalUrl(res.shareUrl);
+          };
+        }
+
+        if (btnCopyShareUrl) {
+          btnCopyShareUrl.onclick = async () => {
+            try {
+              await navigator.clipboard.writeText(res.shareUrl);
+              btnCopyShareUrl.classList.add('copied');
+              if (copyBtnText) copyBtnText.textContent = i18n.t('urlCopied');
+              setTimeout(() => {
+                btnCopyShareUrl.classList.remove('copied');
+                if (copyBtnText) copyBtnText.textContent = i18n.t('btnCopyUrl');
+              }, 2500);
+            } catch (clipErr) {
+              shareUrlInput.select();
+              document.execCommand('copy');
+              btnCopyShareUrl.classList.add('copied');
+              if (copyBtnText) copyBtnText.textContent = i18n.t('urlCopied');
+              setTimeout(() => {
+                btnCopyShareUrl.classList.remove('copied');
+                if (copyBtnText) copyBtnText.textContent = i18n.t('btnCopyUrl');
+              }, 2500);
+            }
+          };
+        }
+      } else {
+        shareStateUploading?.classList.add('hidden');
+        shareStateError?.classList.remove('hidden');
+        if (shareErrorMessage) {
+          shareErrorMessage.textContent = (res && res.error) || 'Failed to upload to Google Drive.';
+        }
+      }
+    } catch (err) {
+      shareStateUploading?.classList.add('hidden');
+      shareStateError?.classList.remove('hidden');
+      if (shareErrorMessage) {
+        shareErrorMessage.textContent = err.message || 'Network error during upload.';
+      }
+    }
+  }
+
+  // Connect modal buttons
+  btnOpenConnectDrive?.addEventListener('click', () => openConnectModal());
+  btnCloseConnectModal?.addEventListener('click', closeConnectModal);
+  btnCloseConnectModalX?.addEventListener('click', closeConnectModal);
+
+  // Continue with Google (Direct Browser OAuth Loopback + Persistent Token)
+  const oauthConfigDetails = document.getElementById('oauthConfigDetails');
+  const inputGoogleClientId = document.getElementById('inputGoogleClientId');
+  const inputGoogleClientSecret = document.getElementById('inputGoogleClientSecret');
+
+  btnContinueWithGoogle?.addEventListener('click', async () => {
+    if (connectErrorMessage) connectErrorMessage.classList.add('hidden');
+    btnContinueWithGoogle.disabled = true;
+    const origText = btnContinueWithGoogle.querySelector('span')?.textContent;
+    if (btnContinueWithGoogle.querySelector('span')) {
+      btnContinueWithGoogle.querySelector('span').textContent = 'Aguardando login no navegador...';
+    }
+
+    try {
+      const clientId = inputGoogleClientId ? inputGoogleClientId.value.trim() : '';
+      const clientSecret = inputGoogleClientSecret ? inputGoogleClientSecret.value.trim() : '';
+      const res = await window.qaAPI.gdriveStartOAuth({ clientId, clientSecret });
+
+      if (res && res.success) {
+        closeConnectModal();
+        await updateGDriveStatusUI();
+        if (pendingShareItem) {
+          const item = pendingShareItem;
+          pendingShareItem = null;
+          await executeShareUpload(item);
+        }
+      } else {
+        if (res && res.needsClientId && oauthConfigDetails) {
+          oauthConfigDetails.open = true;
+          inputGoogleClientId?.focus();
+        }
+        if (connectErrorMessage) {
+          connectErrorMessage.textContent = (res && res.error) || 'Falha na autenticação com o Google.';
+          connectErrorMessage.classList.remove('hidden');
+        }
+      }
+    } catch (err) {
+      if (connectErrorMessage) {
+        connectErrorMessage.textContent = err.message || 'Erro ao iniciar login com o Google.';
+        connectErrorMessage.classList.remove('hidden');
+      }
+    } finally {
+      btnContinueWithGoogle.disabled = false;
+      if (origText && btnContinueWithGoogle.querySelector('span')) {
+        btnContinueWithGoogle.querySelector('span').textContent = origText;
+      }
+    }
+  });
+
+  btnOpenPlayground?.addEventListener('click', async () => {
+    const playgroundUrl = 'https://developers.google.com/oauthplayground/#step1&scopes=https%3A%2F%2Fwww.googleapis.com%2Fauth%2Fdrive.file';
+    try {
+      const res = await window.qaAPI.openExternalUrl(playgroundUrl);
+      if (res && res.success === false && connectErrorMessage) {
+        connectErrorMessage.textContent = res.error || 'Não foi possível abrir o navegador padrão.';
+        connectErrorMessage.classList.remove('hidden');
+      } else if (inputDriveToken) {
+        inputDriveToken.focus();
+      }
+    } catch (err) {
+      if (connectErrorMessage) {
+        connectErrorMessage.textContent = err.message || 'Erro ao abrir o navegador padrão.';
+        connectErrorMessage.classList.remove('hidden');
+      }
+    }
+  });
+
+  btnSubmitDriveToken?.addEventListener('click', async () => {
+    const token = inputDriveToken ? inputDriveToken.value.trim() : '';
+    if (!token) {
+      if (connectErrorMessage) {
+        connectErrorMessage.textContent = 'Please enter an access token or type "demo".';
+        connectErrorMessage.classList.remove('hidden');
+      }
+      return;
+    }
+
+    btnSubmitDriveToken.disabled = true;
+    try {
+      const res = await window.qaAPI.gdriveConnectWithToken({ accessToken: token });
+      if (res && res.success) {
+        closeConnectModal();
+        await updateGDriveStatusUI();
+        if (pendingShareItem) {
+          const item = pendingShareItem;
+          pendingShareItem = null;
+          await executeShareUpload(item);
+        }
+      } else {
+        if (connectErrorMessage) {
+          connectErrorMessage.textContent = res.error || 'Connection failed.';
+          connectErrorMessage.classList.remove('hidden');
+        }
+      }
+    } catch (err) {
+      if (connectErrorMessage) {
+        connectErrorMessage.textContent = err.message || 'Error connecting to Google.';
+        connectErrorMessage.classList.remove('hidden');
+      }
+    } finally {
+      btnSubmitDriveToken.disabled = false;
+    }
+  });
+
+  btnDemoQuickConnect?.addEventListener('click', async () => {
+    btnDemoQuickConnect.disabled = true;
+    try {
+      const res = await window.qaAPI.gdriveConnectWithToken({ accessToken: 'demo' });
+      if (res && res.success) {
+        closeConnectModal();
+        await updateGDriveStatusUI();
+        if (pendingShareItem) {
+          const item = pendingShareItem;
+          pendingShareItem = null;
+          await executeShareUpload(item);
+        }
+      }
+    } catch (e) {
+      console.warn('Demo connect error:', e);
+    } finally {
+      btnDemoQuickConnect.disabled = false;
+    }
+  });
+
+  btnDisconnectDrive?.addEventListener('click', async () => {
+    if (confirm('Disconnect Google Drive account?')) {
+      await window.qaAPI.gdriveDisconnect();
+      await updateGDriveStatusUI();
+    }
+  });
+
+  // Share modal buttons
+  btnCloseShareModal?.addEventListener('click', closeShareModal);
+  btnCloseShareModalX?.addEventListener('click', closeShareModal);
+
+  // Close modals when clicking backdrop
+  modalShareDrive?.addEventListener('click', (e) => {
+    if (e.target === modalShareDrive) closeShareModal();
+  });
+  modalConnectDrive?.addEventListener('click', (e) => {
+    if (e.target === modalConnectDrive) closeConnectModal();
+  });
+
+  // Test Data Generator (Person & Company - 4Devs style)
+  if (window.TestDataGenerator) {
+    const tdGen = window.TestDataGenerator;
+    const btnSubtabPerson = document.getElementById('btnSubtabPerson');
+    const btnSubtabCompany = document.getElementById('btnSubtabCompany');
+    const tdPersonControls = document.getElementById('tdPersonControls');
+    const tdCompanyControls = document.getElementById('tdCompanyControls');
+    const tdPersonGrid = document.getElementById('tdPersonGrid');
+    const tdCompanyGrid = document.getElementById('tdCompanyGrid');
+    const tdPersonState = document.getElementById('tdPersonState');
+    const tdCompanyState = document.getElementById('tdCompanyState');
+    const tdPersonGender = document.getElementById('tdPersonGender');
+    const tdPersonAge = document.getElementById('tdPersonAge');
+    const tdPersonFormatted = document.getElementById('tdPersonFormatted');
+    const tdCompanyAge = document.getElementById('tdCompanyAge');
+    const tdCompanyFormatted = document.getElementById('tdCompanyFormatted');
+
+    const PERSON_FIELDS = [
+      ['nome', 'Nome Completo'],
+      ['cpf', 'CPF'],
+      ['rg', 'RG'],
+      ['data_nasc', 'Data de Nascimento'],
+      ['idade', 'Idade'],
+      ['sexo', 'Sexo'],
+      ['signo', 'Signo'],
+      ['mae', 'Nome da Mãe'],
+      ['pai', 'Nome do Pai'],
+      ['email', 'E-mail'],
+      ['senha', 'Senha'],
+      ['cep', 'CEP'],
+      ['endereco', 'Endereço'],
+      ['numero', 'Número'],
+      ['bairro', 'Bairro'],
+      ['cidade', 'Cidade'],
+      ['estado', 'Estado (UF)'],
+      ['telefone_fixo', 'Telefone Fixo'],
+      ['celular', 'Celular'],
+      ['altura', 'Altura'],
+      ['peso', 'Peso'],
+      ['tipo_sanguineo', 'Tipo Sanguíneo'],
+      ['cor', 'Cor Favorita']
+    ];
+
+    const COMPANY_FIELDS = [
+      ['nome', 'Razão Social'],
+      ['nome_fantasia', 'Nome Fantasia'],
+      ['cnpj', 'CNPJ'],
+      ['inscricao_estadual', 'Inscrição Estadual'],
+      ['data_abertura', 'Data de Abertura'],
+      ['site', 'Site'],
+      ['email', 'E-mail'],
+      ['cep', 'CEP'],
+      ['endereco', 'Endereço'],
+      ['numero', 'Número'],
+      ['bairro', 'Bairro'],
+      ['cidade', 'Cidade'],
+      ['estado', 'Estado (UF)'],
+      ['telefone_fixo', 'Telefone Fixo'],
+      ['celular', 'Celular']
+    ];
+
+    const populateStateSelect = (sel) => {
+      if (!sel) return;
+      sel.innerHTML = `<option value="random">${i18n.t('tdRandom')}</option>`;
+      tdGen.STATES.forEach((st) => {
+        const opt = document.createElement('option');
+        opt.value = st.uf;
+        opt.textContent = `${st.uf} - ${st.name}`;
+        sel.appendChild(opt);
+      });
+    };
+
+    populateStateSelect(tdPersonState);
+    populateStateSelect(tdCompanyState);
+
+    const copyToClipboardWithFeedback = async (text, btn) => {
+      try {
+        await navigator.clipboard.writeText(String(text ?? ''));
+        if (btn) {
+          const orig = btn.dataset.origLabel || btn.textContent;
+          btn.dataset.origLabel = orig;
+          btn.textContent = `✓ ${i18n.t('tdCopied')}`;
+          btn.classList.add('copied');
+          setTimeout(() => {
+            btn.textContent = orig;
+            btn.classList.remove('copied');
+          }, 1400);
+        }
+      } catch (err) {
+        console.warn('Clipboard copy failed:', err);
+      }
+    };
+
+    const renderFieldGrid = (gridEl, fields, data) => {
+      if (!gridEl) return;
+      gridEl.innerHTML = '';
+      fields.forEach(([key, label]) => {
+        const val = data[key] ?? '';
+        const card = document.createElement('div');
+        card.className = 'testdata-field';
+
+        const lbl = document.createElement('label');
+        lbl.className = 'testdata-field-label';
+        lbl.textContent = label;
+
+        const row = document.createElement('div');
+        row.className = 'testdata-field-input-row';
+
+        const input = document.createElement('input');
+        input.type = 'text';
+        input.readOnly = true;
+        input.className = 'testdata-field-input';
+        input.value = val;
+        input.addEventListener('click', () => input.select());
+
+        const btnCopy = document.createElement('button');
+        btnCopy.type = 'button';
+        btnCopy.className = 'testdata-copy-btn';
+        btnCopy.textContent = i18n.t('tdCopy');
+        btnCopy.addEventListener('click', () => copyToClipboardWithFeedback(input.value, btnCopy));
+
+        row.appendChild(input);
+        row.appendChild(btnCopy);
+        card.appendChild(lbl);
+        card.appendChild(row);
+        gridEl.appendChild(card);
+      });
+    };
+
+    let currentPersonData = {};
+    let currentCompanyData = {};
+
+    const generateAndRenderPerson = () => {
+      currentPersonData = tdGen.generatePerson({
+        gender: tdPersonGender?.value || 'random',
+        age: tdPersonAge?.value || 'random',
+        state: tdPersonState?.value || 'random',
+        formatted: tdPersonFormatted?.checked ?? true
+      });
+      renderFieldGrid(tdPersonGrid, PERSON_FIELDS, currentPersonData);
+    };
+
+    const generateAndRenderCompany = () => {
+      currentCompanyData = tdGen.generateCompany({
+        state: tdCompanyState?.value || 'random',
+        age: tdCompanyAge?.value || 'random',
+        formatted: tdCompanyFormatted?.checked ?? true
+      });
+      renderFieldGrid(tdCompanyGrid, COMPANY_FIELDS, currentCompanyData);
+    };
+
+    tdPersonState?.addEventListener('change', generateAndRenderPerson);
+    tdPersonGender?.addEventListener('change', generateAndRenderPerson);
+    tdPersonFormatted?.addEventListener('change', generateAndRenderPerson);
+    tdCompanyState?.addEventListener('change', generateAndRenderCompany);
+    tdCompanyFormatted?.addEventListener('change', generateAndRenderCompany);
+
+    document.getElementById('btnGeneratePerson')?.addEventListener('click', generateAndRenderPerson);
+    document.getElementById('btnGenerateCompany')?.addEventListener('click', generateAndRenderCompany);
+
+    document.getElementById('btnCopyAllPersonJson')?.addEventListener('click', (e) => {
+      copyToClipboardWithFeedback(JSON.stringify(currentPersonData, null, 2), e.currentTarget);
+    });
+    document.getElementById('btnCopyAllPersonText')?.addEventListener('click', (e) => {
+      const txt = PERSON_FIELDS.map(([k, lbl]) => `${lbl}: ${currentPersonData[k] ?? ''}`).join('\n');
+      copyToClipboardWithFeedback(txt, e.currentTarget);
+    });
+    document.getElementById('btnCopyAllCompanyJson')?.addEventListener('click', (e) => {
+      copyToClipboardWithFeedback(JSON.stringify(currentCompanyData, null, 2), e.currentTarget);
+    });
+    document.getElementById('btnCopyAllCompanyText')?.addEventListener('click', (e) => {
+      const txt = COMPANY_FIELDS.map(([k, lbl]) => `${lbl}: ${currentCompanyData[k] ?? ''}`).join('\n');
+      copyToClipboardWithFeedback(txt, e.currentTarget);
+    });
+
+    generateAndRenderPerson();
+    generateAndRenderCompany();
+  }
+
+  // Initial Google Drive UI status
+  await updateGDriveStatusUI();
 
   // Initial load
   await refreshSources();

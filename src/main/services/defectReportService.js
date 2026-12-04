@@ -3,11 +3,48 @@ const path = require('path');
 const systemInfoService = require('./systemInfoService');
 
 class DefectReportService {
-  generateReport(mediaFilePath, defectData = {}) {
+  saveCaptions(mediaFilePath, defectData = {}) {
     try {
-      const telemetry = systemInfoService.getSystemTelemetry();
       const baseName = path.basename(mediaFilePath, path.extname(mediaFilePath));
       const dirName = path.dirname(mediaFilePath);
+      const vttContent = defectData.vttContent || '';
+      const srtContent = defectData.srtContent || '';
+
+      let vttPath = null;
+      let srtPath = null;
+
+      if (vttContent && vttContent.trim().length > 0) {
+        vttPath = path.join(dirName, `${baseName}-Captions.vtt`);
+        fs.writeFileSync(vttPath, vttContent, 'utf8');
+      }
+      if (srtContent && srtContent.trim().length > 0) {
+        srtPath = path.join(dirName, `${baseName}-Captions.srt`);
+        fs.writeFileSync(srtPath, srtContent, 'utf8');
+      }
+
+      return {
+        success: true,
+        vttPath,
+        srtPath
+      };
+    } catch (err) {
+      console.error('Failed to save captions files:', err);
+      return { success: false, error: err.message };
+    }
+  }
+
+  generateReport(mediaFilePath, defectData = {}, options = {}) {
+    try {
+      const baseName = path.basename(mediaFilePath, path.extname(mediaFilePath));
+      const dirName = path.dirname(mediaFilePath);
+
+      const shouldIncludeCaptions = options.includeCaptions !== undefined
+        ? !!options.includeCaptions
+        : (defectData.generateCaptions !== undefined ? !!defectData.generateCaptions : true);
+
+      const shouldIncludeTelemetry = options.includeTelemetry !== undefined
+        ? !!options.includeTelemetry
+        : (defectData.includeTelemetry !== undefined ? !!defectData.includeTelemetry : true);
 
       const reportId = defectData.ticketId || `BUG-${Date.now().toString().slice(-6)}`;
       const title = defectData.title || `Issue observed during testing (${baseName})`;
@@ -21,19 +58,51 @@ class DefectReportService {
       const expected = defectData.expected || 'Operation completes successfully without errors or unexpected UI state.';
       const actual = defectData.actual || 'Defect occurred as captured in the attached recording/screenshot.';
       const captionsText = defectData.captionsText || '';
-      const vttContent = defectData.vttContent || '';
-      const srtContent = defectData.srtContent || '';
 
-      // Save Captions files if provided
-      let vttPath = null;
-      let srtPath = null;
-      if (vttContent && vttContent.trim().length > 0) {
-        vttPath = path.join(dirName, `${baseName}-Captions.vtt`);
-        fs.writeFileSync(vttPath, vttContent, 'utf8');
+      // Check for / ensure Captions files if enabled
+      let vttPath = path.join(dirName, `${baseName}-Captions.vtt`);
+      let srtPath = path.join(dirName, `${baseName}-Captions.srt`);
+
+      if (shouldIncludeCaptions) {
+        if ((!fs.existsSync(vttPath) || !fs.existsSync(srtPath)) && (defectData.vttContent || defectData.srtContent)) {
+          this.saveCaptions(mediaFilePath, defectData);
+        }
       }
-      if (srtContent && srtContent.trim().length > 0) {
-        srtPath = path.join(dirName, `${baseName}-Captions.srt`);
-        fs.writeFileSync(srtPath, srtContent, 'utf8');
+
+      const hasVtt = shouldIncludeCaptions && fs.existsSync(vttPath);
+      const hasSrt = shouldIncludeCaptions && fs.existsSync(srtPath);
+
+      // Collect telemetry if enabled
+      const telemetry = shouldIncludeTelemetry ? systemInfoService.getSystemTelemetry() : null;
+      const recordedAt = (telemetry && telemetry.environment && telemetry.environment.recordedAt) || new Date().toISOString();
+
+      // Markdown Telemetry Section
+      let telemetryMd = '';
+      if (shouldIncludeTelemetry && telemetry) {
+        telemetryMd = `
+---
+
+## 🖥️ System & Test Environment Telemetry
+| Property | Value |
+| :--- | :--- |
+| **Operating System** | ${telemetry.os.name} (${telemetry.os.release}) ${telemetry.os.arch} |
+| **Primary Display** | ${telemetry.display.primaryResolution} (Scale: ${Math.round(telemetry.display.scaleFactor * 100)}%) |
+| **Monitors Connected** | ${telemetry.display.monitorsCount} |
+| **Processor (CPU)** | ${telemetry.hardware.cpuModel} (${telemetry.hardware.cpuCores} cores) |
+| **System Memory (RAM)** | ${telemetry.hardware.totalRamGB} (Free: ${telemetry.hardware.freeRamGB}) |
+| **Host Machine** | \`${telemetry.os.hostname}\` (User: \`${telemetry.os.username}\`) |
+`;
+      }
+
+      // Markdown Voiceover Transcript Section
+      let transcriptMd = '';
+      if (shouldIncludeCaptions && captionsText && captionsText.trim().length > 0) {
+        transcriptMd = `
+---
+
+## 🎙️ Voiceover Narration Transcript
+> ${captionsText}
+`;
       }
 
       // Generate Markdown Report
@@ -42,7 +111,7 @@ class DefectReportService {
 **Severity:** \`${severity}\`  
 **Captured By:** QACaptureTool — Defect & Screen Studio  
 **Lead Developer:** Thiago Carvalho de Mello  
-**Date / Timestamp:** \`${telemetry.environment.recordedAt}\`  
+**Date / Timestamp:** \`${recordedAt}\`  
 
 ---
 
@@ -54,31 +123,13 @@ ${expected}
 
 ## ❌ Actual Result
 ${actual}
-
-${captionsText ? `---
-
-## 🎙️ Voiceover Narration Transcript
-> ${captionsText}
-` : ''}
-
----
-
-## 🖥️ System & Test Environment Telemetry
-| Property | Value |
-| :--- | :--- |
-| **Operating System** | ${telemetry.os.name} (${telemetry.os.release}) ${telemetry.os.arch} |
-| **Primary Display** | ${telemetry.display.primaryResolution} (Scale: ${telemetry.display.scaleFactor * 100}%) |
-| **Monitors Connected** | ${telemetry.display.monitorsCount} |
-| **Processor (CPU)** | ${telemetry.hardware.cpuModel} (${telemetry.hardware.cpuCores} cores) |
-| **System Memory (RAM)** | ${telemetry.hardware.totalRamGB} (Free: ${telemetry.hardware.freeRamGB}) |
-| **Host Machine** | \`${telemetry.os.hostname}\` (User: \`${telemetry.os.username}\`) |
-
+${transcriptMd}${telemetryMd}
 ---
 
 ## 🎥 Evidence & Artifacts
 - **Media File:** \`${path.basename(mediaFilePath)}\`
 - **Full Path:** \`${mediaFilePath}\`
-${vttPath ? `- **Captions (WebVTT):** \`${path.basename(vttPath)}\`\n` : ''}${srtPath ? `- **Captions (SubRip):** \`${path.basename(srtPath)}\`\n` : ''}
+${hasVtt ? `- **Captions (WebVTT):** \`${path.basename(vttPath)}\`\n` : ''}${hasSrt ? `- **Captions (SubRip):** \`${path.basename(srtPath)}\`\n` : ''}
 *Report generated by QACaptureTool — Created by Thiago Carvalho de Mello*
 `;
 
@@ -97,12 +148,12 @@ ${vttPath ? `- **Captions (WebVTT):** \`${path.basename(vttPath)}\`\n` : ''}${sr
           file: path.basename(mediaFilePath),
           path: mediaFilePath,
           sizeBytes: fs.existsSync(mediaFilePath) ? fs.statSync(mediaFilePath).size : 0,
-          vttFile: vttPath ? path.basename(vttPath) : null,
-          srtFile: srtPath ? path.basename(srtPath) : null
+          vttFile: hasVtt ? path.basename(vttPath) : null,
+          srtFile: hasSrt ? path.basename(srtPath) : null
         },
-        narrationTranscript: captionsText || null,
-        telemetry,
-        generatedAt: telemetry.environment.recordedAt,
+        narrationTranscript: (shouldIncludeCaptions && captionsText) ? captionsText : null,
+        telemetry: shouldIncludeTelemetry ? telemetry : null,
+        generatedAt: recordedAt,
         tool: {
           name: 'QACaptureTool',
           version: '1.0.0',
@@ -118,8 +169,8 @@ ${vttPath ? `- **Captions (WebVTT):** \`${path.basename(vttPath)}\`\n` : ''}${sr
         reportId,
         mdFilePath,
         jsonFilePath,
-        vttFilePath: vttPath,
-        srtFilePath: srtPath
+        vttFilePath: hasVtt ? vttPath : null,
+        srtFilePath: hasSrt ? srtPath : null
       };
     } catch (err) {
       console.error('Failed to generate defect report:', err);

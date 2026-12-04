@@ -3,8 +3,14 @@ const { screen } = require('electron');
 
 class SystemInfoService {
   getSystemTelemetry() {
-    const primaryDisplay = screen ? screen.getPrimaryDisplay() : { size: { width: 1920, height: 1080 }, scaleFactor: 1 };
-    const allDisplays = screen ? screen.getAllDisplays() : [primaryDisplay];
+    let primaryDisplay = { size: { width: 1920, height: 1080 }, scaleFactor: 1 };
+    let allDisplays = [primaryDisplay];
+    try {
+      if (screen && typeof screen.getPrimaryDisplay === 'function') {
+        primaryDisplay = screen.getPrimaryDisplay();
+        allDisplays = screen.getAllDisplays() || [primaryDisplay];
+      }
+    } catch (_) {}
 
     const cpus = os.cpus();
     const cpuModel = cpus && cpus.length > 0 ? cpus[0].model : 'Unknown Processor';

@@ -79,27 +79,38 @@ QACaptureTool enforces strict Chromium/Electron security boundaries:
   - Spanish (`es`)
 - Dynamically updates text content, input placeholders, and tooltip titles across the application without requiring a restart.
 
-### 3.4 Recording & Audio Pipeline (`src/renderer/js/recorder.js`)
+### 3.4 Recording, Audio & Window Compositing Pipeline (`src/renderer/js/recorder.js`, `src/renderer/js/cursorEffectsRenderer.js`)
 - **Video Source Ingestion**: Queries `desktopCapturer.getSources()` to obtain display and window stream IDs.
+- **Direct & WebCodecs Pipelines**:
+  - Uses direct native GPU tracks for Full Desktop and 60 FPS Game modes, and WebCodecs `TransformStream` (`MediaStreamTrackProcessor` / `MediaStreamTrackGenerator`) for Target Rectangle cropping.
+  - When capturing an Application Window (`window:<HWND>:0`) with mouse effects active, `CursorEffectsRenderer` composites cursor highlights, click ripples, button indicators, and pointer locators directly onto both the live preview canvas and recorded `VideoFrame`s using live `HWND` DIP bounds.
 - **Audio Mixing Subsystem**: Utilizes the Web Audio API (`AudioContext.createMediaStreamDestination()`) to merge system sound and microphone voiceover into a unified stream.
-- **MediaRecorder Packaging**: Compresses frames into VP9/Opus WebM or H.264 streams with configurable bitrates (4 Mbps – 12 Mbps) and framerates (15 – 60 FPS).
+- **MediaRecorder Packaging**: Compresses frames into VP9/Opus WebM or H.264 MP4 streams (with Bandicam-rule `mvhd`/`mdhd` timescale patching) at configurable bitrates (4 Mbps – 12 Mbps) and framerates (15 – 60 FPS).
 
-### 3.5 Telemetry & Defect Generation (`src/main/services/defectReportService.js`)
-- Gathers hardware and OS specifications:
-  - OS distribution, build number, and kernel architecture.
-  - Multi-monitor topology and primary display scale factor.
-  - CPU model, core count, and physical/available RAM.
-- Combines user-entered test case details, voiceover transcript, and telemetry into formatted **Markdown** and **JSON** files.
+### 3.5 Per-Display Cursor & Drawing Overlays (`src/main/windows/cursorOverlay.js`, `src/main/windows/drawingOverlay.js`, `src/main/native/MouseHook.cs`)
+- **Mixed-DPI Multi-Monitor Architecture**: Instead of a single oversized `BrowserWindow` across the virtual desktop (which Windows clamps or mis-scales across differing DPIs), both `cursorOverlay.js` and `drawingOverlay.js` spawn one frameless, transparent, `screen-saver`-level `BrowserWindow` per connected display (`screen.getAllDisplays()`).
+- **Native Win32 Mouse & Window Hook (`MouseHook.cs`)**: Compiled to `assets/bin/MouseHook.exe`; uses `SetProcessDpiAwarenessContext` (Per-Monitor DPI Aware v2), `WH_MOUSE_LL` + `GetAsyncKeyState` polling, double-CTRL locator detection, and `DwmGetWindowAttribute`/`GetWindowRect` tracking (`W:<hwnd>` -> `WB:...` converted via `screen.screenToDipRect`).
+- **Live Recording Annotations**: `drawingOverlay.js` supports freehand pen, shapes (rectangle, circle, triangle, arrow), custom colors, and bug step badges synchronized across all monitors via `drawing:syncState` and `drawing:clearAll`, remaining enabled during active recordings.
+
+### 3.6 Offline QA Test Data Generators (`src/renderer/js/testDataGenerator.js`)
+- Generates structurally valid Brazilian Person and Company records (CPF, CNPJ, RG, IE, phones, and ViaCEP-verified real CEPs with matching address metadata per UF) with zero network dependency.
+
+### 3.7 Google Drive OAuth & Cloud Sharing (`src/main/services/googleDriveService.js`)
+- Implements loopback HTTP OAuth 2.0 with PKCE (`S256`), OAuth Playground token validation via `/drive/v3/about` (supporting `drive.file`-only scopes), automatic `refresh_token` renewal, multipart file upload, public link permissioning, and Windows `rundll32.exe` external browser fallback.
+
+### 3.8 Telemetry, Defect Generation & Modern Theming (`src/main/services/defectReportService.js`, `src/renderer/css/main.css`)
+- Gathers hardware and OS specifications (OS distribution, build number, multi-monitor topology, CPU model, physical/available RAM) into formatted **Markdown** and **JSON** files.
+- CSS custom-property theming engine supporting 8 color themes (`data-theme` + `data-color-scheme`) and 5 font presets (`data-font`) persisted in user config.
 
 ---
 
 ## 4. Packaging & Target Specifications
 
-The application uses `electron-builder` to produce self-contained Windows distributions:
+The application uses `electron-builder` to produce self-contained Windows distributions (explicitly excluding `src/temp/**` runtime config from `app.asar`):
 
 - **Windows 64-bit (x64)**:
-  - Portable Executable: `dist/QACaptureTool-Portable-1.0.0-x64.exe`
-  - NSIS Setup Installer: `dist/QACaptureTool-Setup-1.0.0-x64.exe`
+  - Portable Executable: `dist/QACaptureTool-Portable-1.1.0-x64.exe`
+  - NSIS Setup Installer: `dist/QACaptureTool-Setup-1.1.0-x64.exe`
 - **Windows 32-bit (x86 / ia32)**:
-  - Portable Executable: `dist/QACaptureTool-Portable-1.0.0-ia32.exe`
-  - NSIS Setup Installer: `dist/QACaptureTool-Setup-1.0.0-ia32.exe`
+  - Portable Executable: `dist/QACaptureTool-Portable-1.1.0-ia32.exe`
+  - NSIS Setup Installer: `dist/QACaptureTool-Setup-1.1.0-ia32.exe`

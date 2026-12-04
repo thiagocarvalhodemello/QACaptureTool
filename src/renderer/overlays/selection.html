@@ -33,7 +33,7 @@
       align-items: center;
       justify-content: space-between;
       padding: 0 10px;
-      -webkit-app-region: drag;
+      cursor: move;
       color: #f1f5f9;
       box-shadow: 0 4px 12px rgba(0,0,0,0.6);
       pointer-events: auto;
@@ -44,6 +44,7 @@
       display: flex;
       align-items: center;
       gap: 8px;
+      pointer-events: auto;
     }
 
     .bug-badge {
@@ -54,11 +55,13 @@
       font-weight: 800;
       color: #10b981;
       letter-spacing: 0.5px;
+      pointer-events: none;
     }
 
     .bug-icon {
       width: 16px;
       height: 16px;
+      pointer-events: none;
     }
 
     .dim-label {
@@ -68,6 +71,7 @@
       background: #1e293b;
       padding: 2px 6px;
       border-radius: 4px;
+      pointer-events: none;
     }
 
     .preset-select {
@@ -78,14 +82,16 @@
       font-size: 11px;
       padding: 3px 6px;
       outline: none;
-      -webkit-app-region: no-drag;
+      cursor: pointer;
+      pointer-events: auto;
     }
 
     .header-actions {
       display: flex;
       align-items: center;
       gap: 6px;
-      -webkit-app-region: no-drag;
+      cursor: default;
+      pointer-events: auto;
     }
 
     /* Timer next to REC and SNAP */
@@ -197,6 +203,19 @@
       background: transparent;
       position: relative;
       margin: 0;
+      transition: border-color 0.2s ease;
+    }
+
+    /* Recording State: Hide crosshairs and turn frame red */
+    body.is-recording .crosshair-tl,
+    body.is-recording .crosshair-tr,
+    body.is-recording .crosshair-bl,
+    body.is-recording .crosshair-br {
+      display: none !important;
+    }
+
+    body.is-recording .selection-viewport {
+      border: 2.5px solid #ef4444;
     }
 
     /* Corner Crosshairs */
@@ -232,13 +251,16 @@
         <img src="../../../assets/icons/bug-icon.svg" class="bug-icon" alt="Bug">
         <span data-i18n="qaTargetLabel">QA TARGET</span>
       </div>
-      <span id="labelDim" class="dim-label">1280 × 720</span>
+      <span id="labelDim" class="dim-label">854 × 480</span>
       <select id="selPreset" class="preset-select">
         <option value="custom" data-i18n="presetSize">Preset Size</option>
+        <option value="854x480">854 × 480 (16:9 SD)</option>
+        <option value="1280x720">1280 × 720 (16:9 HD)</option>
+        <option value="800x600">800 × 600 (4:3)</option>
+        <option value="640x480">640 × 480 (4:3)</option>
+        <option value="640x360">640 × 360 (16:9)</option>
+        <option value="square">600 × 600 (1:1)</option>
         <option value="1080p">1920 × 1080 (FHD)</option>
-        <option value="720p">1280 × 720 (HD)</option>
-        <option value="480p">854 × 480 (SD)</option>
-        <option value="square">800 × 800 (1:1)</option>
       </select>
     </div>
 
@@ -291,8 +313,35 @@
     const btnOverlayClose = document.getElementById('btnOverlayClose');
     const overlayTimer = document.getElementById('overlayTimer');
 
+    // Smooth Bounds Scheduling via requestAnimationFrame
+    let pendingBounds = null;
+    let boundsRafId = null;
+
+    function flushBounds() {
+      if (pendingBounds) {
+        window.overlayAPI.setBounds(pendingBounds);
+        pendingBounds = null;
+      }
+      boundsRafId = null;
+    }
+
+    function scheduleBoundsUpdate(bounds) {
+      pendingBounds = bounds;
+      if (!boundsRafId) {
+        boundsRafId = requestAnimationFrame(flushBounds);
+      }
+    }
+
     // Click-through hollow interaction:
-    // When hovering over header or any resize handle, accept mouse events!
+    let isCurrentlyIgnoring = false;
+
+    function setIgnore(ignore) {
+      if (isCurrentlyIgnoring !== ignore) {
+        isCurrentlyIgnoring = ignore;
+        window.overlayAPI.setIgnoreMouseEvents(ignore, { forward: true });
+      }
+    }
+
     const interactiveElements = [
       header,
       document.getElementById('handleB'),
@@ -304,14 +353,14 @@
 
     interactiveElements.forEach(el => {
       if (!el) return;
-      el.addEventListener('mouseenter', () => {
-        window.overlayAPI.setIgnoreMouseEvents(false);
-      });
+      el.addEventListener('mouseenter', () => setIgnore(false));
+      el.addEventListener('mousemove', () => setIgnore(false));
     });
 
-    // When hovering over the hollow viewport, ignore mouse events so clicks pass straight to underlying apps!
     viewport.addEventListener('mouseenter', () => {
-      window.overlayAPI.setIgnoreMouseEvents(true, { forward: true });
+      if (!isDraggingWindow && !isResizing) {
+        setIgnore(true);
+      }
     });
 
     // Size display
@@ -349,6 +398,27 @@
       window.overlayAPI.close();
     });
 
+    // Drag-to-Move Implementation for Header Bar
+    let isDraggingWindow = false;
+    let dragStartMouseX = 0;
+    let dragStartMouseY = 0;
+    let dragStartWinX = 0;
+    let dragStartWinY = 0;
+
+    header.addEventListener('mousedown', (e) => {
+      // Don't drag if clicking buttons, select dropdown, or interactive controls
+      if (e.target.closest('button') || e.target.closest('select') || e.target.closest('input')) {
+        return;
+      }
+      isDraggingWindow = true;
+      dragStartMouseX = e.screenX;
+      dragStartMouseY = e.screenY;
+      dragStartWinX = window.screenX;
+      dragStartWinY = window.screenY;
+      setIgnore(false);
+      e.preventDefault();
+    });
+
     // Drag-to-Resize Implementation for Frameless Window
     let isResizing = false;
     let resizeType = '';
@@ -356,6 +426,8 @@
     let startMouseY = 0;
     let startWinW = 0;
     let startWinH = 0;
+    let startWinX = 0;
+    let startWinY = 0;
 
     function initResize(e, type) {
       isResizing = true;
@@ -364,7 +436,9 @@
       startMouseY = e.screenY;
       startWinW = window.innerWidth;
       startWinH = window.innerHeight;
-      window.overlayAPI.setIgnoreMouseEvents(false);
+      startWinX = window.screenX;
+      startWinY = window.screenY;
+      setIgnore(false);
       e.preventDefault();
     }
 
@@ -375,23 +449,54 @@
     document.getElementById('handleBL').addEventListener('mousedown', (e) => initResize(e, 'bl'));
 
     window.addEventListener('mousemove', (e) => {
-      if (!isResizing) return;
-      const dx = e.screenX - startMouseX;
-      const dy = e.screenY - startMouseY;
+      if (isDraggingWindow) {
+        setIgnore(false);
+        const dx = e.screenX - dragStartMouseX;
+        const dy = e.screenY - dragStartMouseY;
+        scheduleBoundsUpdate({
+          x: dragStartWinX + dx,
+          y: dragStartWinY + dy
+        });
+        return;
+      }
 
-      let newW = startWinW;
-      let newH = startWinH;
+      if (isResizing) {
+        setIgnore(false);
+        const dx = e.screenX - startMouseX;
+        const dy = e.screenY - startMouseY;
 
-      if (resizeType.includes('r')) newW = Math.max(320, startWinW + dx);
-      if (resizeType.includes('b')) newH = Math.max(200, startWinH + dy);
-      if (resizeType.includes('l')) newW = Math.max(320, startWinW - dx);
+        let newW = startWinW;
+        let newH = startWinH;
+        let newX = startWinX;
 
-      window.overlayAPI.setBounds({ width: newW, height: newH });
+        if (resizeType.includes('r')) newW = Math.max(320, startWinW + dx);
+        if (resizeType.includes('b')) newH = Math.max(200, startWinH + dy);
+        if (resizeType.includes('l')) {
+          newW = Math.max(320, startWinW - dx);
+          newX = startWinX + (startWinW - newW);
+        }
+
+        scheduleBoundsUpdate({ x: newX, width: newW, height: newH });
+        return;
+      }
+
+      // Proximity check to guarantee header & resize handles are active and non-ignoring
+      const inHeader = e.clientY <= 38;
+      const inBorder = e.clientX <= 14 || e.clientX >= (window.innerWidth - 14) || e.clientY >= (window.innerHeight - 14);
+
+      if (inHeader || inBorder) {
+        setIgnore(false);
+      }
     });
 
     window.addEventListener('mouseup', () => {
+      if (isDraggingWindow) {
+        isDraggingWindow = false;
+        flushBounds();
+      }
       if (isResizing) {
         isResizing = false;
+        flushBounds();
         updateSizeDisplay();
       }
     });
@@ -417,34 +522,34 @@
     // Live Recording State & Timer
     let isCurrentlyRecording = false;
 
-    window.overlayAPI.onRecordingTick((data) => {
-      if (data && data.timecode) {
-        overlayTimer.textContent = data.timecode;
-        if (data.isRecording && !isCurrentlyRecording) {
-          isCurrentlyRecording = true;
-          overlayTimer.classList.add('recording');
-          btnOverlayRec.classList.add('recording');
-          btnOverlayRec.textContent = i18n.t('stopLabel');
-          if (selPreset) selPreset.style.display = 'none';
-        }
-      }
-    });
-
-    window.overlayAPI.onRecordingState((state) => {
-      if (!state.isRecording) {
-        isCurrentlyRecording = false;
+    function applyRecordingVisualState(recording) {
+      isCurrentlyRecording = recording;
+      document.body.classList.toggle('is-recording', recording);
+      if (recording) {
+        overlayTimer.classList.add('recording');
+        btnOverlayRec.classList.add('recording');
+        btnOverlayRec.textContent = i18n.t('stopLabel');
+        if (selPreset) selPreset.style.display = 'none';
+      } else {
         overlayTimer.classList.remove('recording');
         overlayTimer.textContent = '00:00:00';
         btnOverlayRec.classList.remove('recording');
         btnOverlayRec.textContent = i18n.t('recLabel');
         if (selPreset) selPreset.style.display = 'block';
-      } else {
-        isCurrentlyRecording = true;
-        overlayTimer.classList.add('recording');
-        btnOverlayRec.classList.add('recording');
-        btnOverlayRec.textContent = i18n.t('stopLabel');
-        if (selPreset) selPreset.style.display = 'none';
       }
+    }
+
+    window.overlayAPI.onRecordingTick((data) => {
+      if (data && data.timecode) {
+        overlayTimer.textContent = data.timecode;
+        if (data.isRecording && !isCurrentlyRecording) {
+          applyRecordingVisualState(true);
+        }
+      }
+    });
+
+    window.overlayAPI.onRecordingState((state) => {
+      applyRecordingVisualState(!!(state && state.isRecording));
     });
   </script>
 </body>

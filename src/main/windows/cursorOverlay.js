@@ -1,8 +1,10 @@
-const { BrowserWindow, screen, ipcMain } = require('electron');
+const { BrowserWindow, screen } = require('electron');
 const path = require('path');
 const mouseHookService = require('../services/mouseHookService');
 
-let cursorWindow = null;
+// One transparent overlay window per display so mixed-DPI and multi-monitor
+// bounds never get clamped or mis-scaled by Windows/Chromium.
+const cursorWindows = new Map(); // displayId -> BrowserWindow
 let currentConfig = {
   clickEffect: true,
   pointerLocator: true,
@@ -12,52 +14,110 @@ let currentConfig = {
   cursorHighlightOpacity: 0.35
 };
 
-function getVirtualScreenBounds() {
-  const displays = screen.getAllDisplays();
-  let minX = 0, minY = 0, maxX = 0, maxY = 0;
-  for (const d of displays) {
-    minX = Math.min(minX, d.bounds.x);
-    minY = Math.min(minY, d.bounds.y);
-    maxX = Math.max(maxX, d.bounds.x + d.bounds.width);
-    maxY = Math.max(maxY, d.bounds.y + d.bounds.height);
+let cursorTrackingTimer = null;
+let lastX = -1;
+let lastY = -1;
+let lastActiveDisplayId = null;
+let hookAttached = false;
+let displayListenersAttached = false;
+let mainWindowRef = null;
+
+function setMainWindowRef(win) {
+  mainWindowRef = win;
+  if (mainWindowRef && !mainWindowRef.isDestroyed()) {
+    mainWindowRef.webContents.once('did-finish-load', () => {
+      if (mainWindowRef && !mainWindowRef.isDestroyed()) {
+        mainWindowRef.webContents.send('cursor:config', currentConfig);
+      }
+    });
   }
-  return { x: minX, y: minY, width: maxX - minX, height: maxY - minY };
+}
+
+function setTrackedWindowSource(sourceId) {
+  let hwnd = '0';
+  if (typeof sourceId === 'string' && sourceId.startsWith('window:')) {
+    const parts = sourceId.split(':');
+    if (parts[1] && /^\d+$/.test(parts[1])) {
+      hwnd = parts[1];
+    }
+  }
+  mouseHookService.trackWindow(hwnd);
+}
+
+function forwardToMainWindow(channel, payload) {
+  if (mainWindowRef && !mainWindowRef.isDestroyed()) {
+    try {
+      mainWindowRef.webContents.send(channel, payload);
+    } catch (_) {}
+  }
+}
+
+function getTargetWindowForPoint(pt) {
+  if (cursorWindows.size === 0) return null;
+  const targetDisplay = screen.getDisplayNearestPoint(pt);
+  let win = cursorWindows.get(targetDisplay.id);
+  if (win && !win.isDestroyed()) {
+    return { win, displayId: targetDisplay.id };
+  }
+  for (const [displayId, candidate] of cursorWindows.entries()) {
+    if (candidate && !candidate.isDestroyed()) {
+      return { win: candidate, displayId };
+    }
+  }
+  return null;
+}
+
+function sendEventAtPoint(event, pt) {
+  const target = getTargetWindowForPoint(pt);
+  if (!target) return;
+
+  const { win, displayId } = target;
+  if (lastActiveDisplayId !== null && lastActiveDisplayId !== displayId) {
+    const prevWin = cursorWindows.get(lastActiveDisplayId);
+    if (prevWin && !prevWin.isDestroyed() && prevWin.isVisible()) {
+      prevWin.webContents.send('cursor:event', { type: 'leave' });
+    }
+  }
+  lastActiveDisplayId = displayId;
+
+  if (!win.isVisible()) return;
+  const bounds = win.getBounds();
+  const payload = {
+    ...event,
+    x: pt.x,
+    y: pt.y,
+    canvasX: pt.x - bounds.x,
+    canvasY: pt.y - bounds.y
+  };
+  win.webContents.send('cursor:event', payload);
+  forwardToMainWindow('cursor:event', payload);
 }
 
 function handleHookEvent(event) {
-  if (cursorWindow && !cursorWindow.isDestroyed() && cursorWindow.isVisible()) {
-    const bounds = cursorWindow.getBounds();
-    const pt = (event.x !== undefined && event.y !== undefined) ? event : screen.getCursorScreenPoint();
-    const relEvent = {
-      ...event,
-      x: pt.x,
-      y: pt.y,
-      canvasX: pt.x - bounds.x,
-      canvasY: pt.y - bounds.y
-    };
-    cursorWindow.webContents.send('cursor:event', relEvent);
+  if (event && event.type === 'windowBounds' && event.rect) {
+    try {
+      const dipRect = screen.screenToDipRect(null, event.rect);
+      forwardToMainWindow('cursor:windowBounds', {
+        hwnd: event.hwnd,
+        ...dipRect
+      });
+    } catch (_) {}
+    return;
   }
+  if (cursorWindows.size === 0) return;
+  const pt = screen.getCursorScreenPoint();
+  sendEventAtPoint(event, pt);
 }
-
-let cursorTrackingTimer = null;
-let lastX = -1, lastY = -1;
 
 function startCursorTracking() {
   if (cursorTrackingTimer) return;
   cursorTrackingTimer = setInterval(() => {
-    if (!cursorWindow || cursorWindow.isDestroyed() || !cursorWindow.isVisible()) return;
+    if (cursorWindows.size === 0) return;
     const pt = screen.getCursorScreenPoint();
     if (pt.x !== lastX || pt.y !== lastY) {
       lastX = pt.x;
       lastY = pt.y;
-      const bounds = cursorWindow.getBounds();
-      cursorWindow.webContents.send('cursor:event', {
-        type: 'move',
-        x: pt.x,
-        y: pt.y,
-        canvasX: pt.x - bounds.x,
-        canvasY: pt.y - bounds.y
-      });
+      sendEventAtPoint({ type: 'move' }, pt);
     }
   }, 16);
 }
@@ -69,21 +129,14 @@ function stopCursorTracking() {
   }
 }
 
-function createCursorOverlay() {
-  if (cursorWindow && !cursorWindow.isDestroyed()) {
-    if (!cursorWindow.isVisible()) {
-      cursorWindow.showInactive();
-    }
-    return cursorWindow;
-  }
+function createWindowForDisplay(display) {
+  const { x, y, width, height } = display.bounds;
 
-  const vBounds = getVirtualScreenBounds();
-
-  cursorWindow = new BrowserWindow({
-    x: vBounds.x,
-    y: vBounds.y,
-    width: vBounds.width,
-    height: vBounds.height,
+  const win = new BrowserWindow({
+    x,
+    y,
+    width,
+    height,
     frame: false,
     transparent: true,
     alwaysOnTop: true,
@@ -99,57 +152,165 @@ function createCursorOverlay() {
     }
   });
 
-  cursorWindow.setIgnoreMouseEvents(true);
-  cursorWindow.loadFile(path.join(__dirname, '../../renderer/overlays/cursor.html'));
+  // Enforce exact display bounds so Windows does not clamp to primary display
+  try {
+    win.setBounds({ x, y, width, height });
+  } catch (_) {}
 
-  cursorWindow.webContents.once('did-finish-load', () => {
-    if (cursorWindow && !cursorWindow.isDestroyed()) {
-      cursorWindow.webContents.send('cursor:config', currentConfig);
-      // Send initial cursor point
+  win.setAlwaysOnTop(true, 'screen-saver');
+  try {
+    win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+  } catch (_) {}
+  win.setIgnoreMouseEvents(true);
+  win.loadFile(path.join(__dirname, '../../renderer/overlays/cursor.html'));
+  win.showInactive();
+
+  win.webContents.once('did-finish-load', () => {
+    if (!win.isDestroyed()) {
+      win.webContents.send('cursor:config', currentConfig);
       const pt = screen.getCursorScreenPoint();
-      const bounds = cursorWindow.getBounds();
-      cursorWindow.webContents.send('cursor:event', {
-        type: 'move',
-        x: pt.x,
-        y: pt.y,
-        canvasX: pt.x - bounds.x,
-        canvasY: pt.y - bounds.y
-      });
+      const nearest = screen.getDisplayNearestPoint(pt);
+      if (nearest.id === display.id) {
+        const bounds = win.getBounds();
+        lastActiveDisplayId = display.id;
+        win.webContents.send('cursor:event', {
+          type: 'move',
+          x: pt.x,
+          y: pt.y,
+          canvasX: pt.x - bounds.x,
+          canvasY: pt.y - bounds.y
+        });
+      }
     }
   });
 
-  // Start native mouse hook listener
-  mouseHookService.addListener(handleHookEvent);
-  mouseHookService.start();
-
-  cursorWindow.on('closed', () => {
-    stopCursorTracking();
-    cursorWindow = null;
+  win.on('closed', () => {
+    cursorWindows.delete(display.id);
+    if (lastActiveDisplayId === display.id) {
+      lastActiveDisplayId = null;
+    }
+    if (cursorWindows.size === 0) {
+      stopCursorTracking();
+    }
   });
 
-  startCursorTracking();
-  return cursorWindow;
+  cursorWindows.set(display.id, win);
+  return win;
 }
 
-function getCursorOverlay() {
-  return cursorWindow;
+function syncDisplays() {
+  const displays = screen.getAllDisplays();
+  const activeIds = new Set(displays.map(d => d.id));
+
+  for (const [displayId, win] of cursorWindows.entries()) {
+    if (!activeIds.has(displayId) || !win || win.isDestroyed()) {
+      if (win && !win.isDestroyed()) {
+        try { win.close(); } catch (_) {}
+      }
+      cursorWindows.delete(displayId);
+    }
+  }
+
+  for (const display of displays) {
+    const existing = cursorWindows.get(display.id);
+    if (existing && !existing.isDestroyed()) {
+      const b = existing.getBounds();
+      const db = display.bounds;
+      if (b.x !== db.x || b.y !== db.y || b.width !== db.width || b.height !== db.height) {
+        try { existing.setBounds(db); } catch (_) {}
+      }
+      if (!existing.isVisible()) {
+        existing.showInactive();
+      }
+    } else {
+      createWindowForDisplay(display);
+    }
+  }
+}
+
+function onDisplaysChanged() {
+  if (cursorWindows.size > 0) {
+    syncDisplays();
+  }
+}
+
+function attachDisplayListeners() {
+  if (displayListenersAttached) return;
+  displayListenersAttached = true;
+  screen.on('display-added', onDisplaysChanged);
+  screen.on('display-removed', onDisplaysChanged);
+  screen.on('display-metrics-changed', onDisplaysChanged);
+}
+
+function detachDisplayListeners() {
+  if (!displayListenersAttached) return;
+  displayListenersAttached = false;
+  screen.removeListener('display-added', onDisplaysChanged);
+  screen.removeListener('display-removed', onDisplaysChanged);
+  screen.removeListener('display-metrics-changed', onDisplaysChanged);
+}
+
+function createCursorOverlay() {
+  syncDisplays();
+  attachDisplayListeners();
+
+  if (!hookAttached) {
+    mouseHookService.addListener(handleHookEvent);
+    mouseHookService.start();
+    hookAttached = true;
+  }
+
+  startCursorTracking();
+  return getCursorOverlay();
+}
+
+function getCursorOverlay(point) {
+  if (cursorWindows.size === 0) return null;
+
+  if (point && typeof point.x === 'number' && typeof point.y === 'number') {
+    const target = getTargetWindowForPoint(point);
+    return target ? target.win : null;
+  }
+
+  const primary = screen.getPrimaryDisplay();
+  const primaryWin = cursorWindows.get(primary.id);
+  if (primaryWin && !primaryWin.isDestroyed()) {
+    return primaryWin;
+  }
+
+  for (const win of cursorWindows.values()) {
+    if (win && !win.isDestroyed()) return win;
+  }
+  return null;
 }
 
 function closeCursorOverlay() {
   stopCursorTracking();
-  if (cursorWindow && !cursorWindow.isDestroyed()) {
-    cursorWindow.close();
-    cursorWindow = null;
+  detachDisplayListeners();
+  lastActiveDisplayId = null;
+
+  for (const win of Array.from(cursorWindows.values())) {
+    if (win && !win.isDestroyed()) {
+      try { win.close(); } catch (_) {}
+    }
   }
-  mouseHookService.removeListener(handleHookEvent);
+  cursorWindows.clear();
+
+  if (hookAttached) {
+    mouseHookService.removeListener(handleHookEvent);
+    hookAttached = false;
+  }
   mouseHookService.stop();
 }
 
 function updateCursorConfig(newConfig) {
   currentConfig = { ...currentConfig, ...newConfig };
-  if (cursorWindow && !cursorWindow.isDestroyed()) {
-    cursorWindow.webContents.send('cursor:config', currentConfig);
+  for (const win of cursorWindows.values()) {
+    if (win && !win.isDestroyed()) {
+      win.webContents.send('cursor:config', currentConfig);
+    }
   }
+  forwardToMainWindow('cursor:config', currentConfig);
 
   const needsOverlay = !!(
     currentConfig.cursorHighlight ||
@@ -158,43 +319,28 @@ function updateCursorConfig(newConfig) {
   );
 
   if (needsOverlay) {
-    if (!cursorWindow || cursorWindow.isDestroyed()) {
-      createCursorOverlay();
-    } else if (!cursorWindow.isVisible()) {
-      cursorWindow.showInactive();
-      startCursorTracking();
-    }
-  } else if (cursorWindow && !cursorWindow.isDestroyed()) {
-    cursorWindow.hide();
+    createCursorOverlay();
+  } else {
     stopCursorTracking();
+    for (const win of cursorWindows.values()) {
+      if (win && !win.isDestroyed() && win.isVisible()) {
+        win.hide();
+      }
+    }
   }
 }
 
-function syncCursorOverlayState(recordingConfig) {
-  const needsOverlay = !!(
-    recordingConfig.cursorHighlight ||
-    recordingConfig.clickEffect ||
-    recordingConfig.pointerLocator
-  );
-
-  updateCursorConfig({
+function syncCursorOverlayState(recordingConfig = {}) {
+  const effectiveConfig = {
     clickEffect: recordingConfig.clickEffect !== false,
     pointerLocator: recordingConfig.pointerLocator !== false,
     cursorHighlight: recordingConfig.cursorHighlight !== false,
     cursorHighlightColor: recordingConfig.cursorHighlightColor || '#FFE600',
     cursorHighlightSize: recordingConfig.cursorHighlightSize || 40,
     cursorHighlightOpacity: recordingConfig.cursorHighlightOpacity || 0.35
-  });
+  };
 
-  if (needsOverlay) {
-    if (!cursorWindow || cursorWindow.isDestroyed()) {
-      createCursorOverlay();
-    } else if (!cursorWindow.isVisible()) {
-      cursorWindow.showInactive();
-    }
-  } else if (cursorWindow && !cursorWindow.isDestroyed()) {
-    cursorWindow.hide();
-  }
+  updateCursorConfig(effectiveConfig);
 }
 
 module.exports = {
@@ -202,5 +348,7 @@ module.exports = {
   getCursorOverlay,
   closeCursorOverlay,
   updateCursorConfig,
-  syncCursorOverlayState
+  syncCursorOverlayState,
+  setMainWindowRef,
+  setTrackedWindowSource
 };

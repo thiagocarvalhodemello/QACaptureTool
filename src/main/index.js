@@ -1,28 +1,55 @@
-const { app, BrowserWindow, ipcMain, desktopCapturer, dialog, screen, session } = require('electron');
+const { app, BrowserWindow, ipcMain, desktopCapturer, dialog, screen, session, Tray, Menu } = require('electron');
 const path = require('path');
 const fs = require('fs');
+
+// Enforce consistent application identity and userData directory path across dev and packaged modes
+if (app) {
+  try {
+    app.setName('QACaptureTool');
+    const appData = app.getPath('appData');
+    app.setPath('userData', path.join(appData, 'QACaptureTool'));
+  } catch (_) {}
+}
 
 const { createMainWindow, getMainWindow } = require('./windows/mainWindow');
 const {
   createSelectionOverlay,
   getSelectionOverlay,
+  getSelectionTargetArea,
+  emitBounds,
   closeSelectionOverlay,
   minimizeSelectionOverlay,
   toggleMaximizeSelectionOverlay
 } = require('./windows/selectionOverlay');
-const { createDrawingOverlay, getDrawingOverlay, closeDrawingOverlay } = require('./windows/drawingOverlay');
-const { createMiniController, getMiniController, closeMiniController } = require('./windows/miniControllerWindow');
+const {
+  createDrawingOverlay,
+  getDrawingOverlay,
+  closeDrawingOverlay,
+  setDrawingOverlayRecordingActive,
+  broadcastToDrawingOverlays,
+  syncDrawingState,
+  clearAllDrawingOverlays
+} = require('./windows/drawingOverlay');
+const {
+  createMiniController,
+  getMiniController,
+  closeMiniController,
+  setMiniControllerRecordingActive
+} = require('./windows/miniControllerWindow');
 const {
   createCursorOverlay,
   getCursorOverlay,
   closeCursorOverlay,
   updateCursorConfig,
-  syncCursorOverlayState
+  syncCursorOverlayState,
+  setMainWindowRef,
+  setTrackedWindowSource
 } = require('./windows/cursorOverlay');
 const storageService = require('./services/storageService');
 const systemInfoService = require('./services/systemInfoService');
 const defectReportService = require('./services/defectReportService');
 const hotkeyManager = require('./services/hotkeyManager');
+const googleDriveService = require('./services/googleDriveService');
 
 // Optimize performance and ensure buttery fluidity during background recording
 app.commandLine.appendSwitch('disable-background-timer-throttling');
@@ -61,6 +88,7 @@ app.whenReady().then(() => {
   }
 
   const mainWindow = createMainWindow();
+  setMainWindowRef(mainWindow);
   const config = storageService.getConfig();
 
   // Register Global Hotkeys
@@ -82,11 +110,14 @@ app.whenReady().then(() => {
     },
     onToggleDrawing: () => {
       createDrawingOverlay();
-    }
+    },
+    onPointerLocator: triggerPointerLocator
   });
 
   // Initialize cursor overlay based on saved preferences
   syncCursorOverlayState(config.recording || {});
+
+  createSystemTray(mainWindow);
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) {
@@ -95,7 +126,79 @@ app.whenReady().then(() => {
   });
 });
 
+let appTray = null;
+
+function createSystemTray(mainWindow) {
+  if (appTray) return;
+  const iconPath = process.platform === 'win32'
+    ? path.join(__dirname, '../../assets/icons/icon.ico')
+    : path.join(__dirname, '../../assets/icons/icon.png');
+
+  if (!fs.existsSync(iconPath)) return;
+
+  try {
+    appTray = new Tray(iconPath);
+    appTray.setToolTip('QACaptureTool - Defect & Screen Studio');
+
+    const updateTrayMenu = () => {
+      const contextMenu = Menu.buildFromTemplate([
+        {
+          label: 'Open QACaptureTool',
+          click: () => {
+            const mainWin = getMainWindow();
+            if (mainWin && !mainWin.isDestroyed()) {
+              if (mainWin.isMinimized()) mainWin.restore();
+              mainWin.show();
+              mainWin.focus();
+            }
+          }
+        },
+        {
+          label: 'Toggle Record (F12)',
+          click: () => {
+            const mainWin = getMainWindow();
+            if (mainWin && !mainWin.isDestroyed()) {
+              mainWin.webContents.send('hotkey:trigger', 'recordStop');
+            }
+          }
+        },
+        { type: 'separator' },
+        {
+          label: 'Exit',
+          click: () => {
+            app.quit();
+          }
+        }
+      ]);
+      appTray.setContextMenu(contextMenu);
+    };
+
+    updateTrayMenu();
+
+    appTray.on('click', () => {
+      const mainWin = getMainWindow();
+      if (mainWin && !mainWin.isDestroyed()) {
+        if (mainWin.isMinimized()) mainWin.restore();
+        mainWin.show();
+        mainWin.focus();
+      }
+    });
+
+    appTray.on('double-click', () => {
+      const mainWin = getMainWindow();
+      if (mainWin && !mainWin.isDestroyed()) {
+        if (mainWin.isMinimized()) mainWin.restore();
+        mainWin.show();
+        mainWin.focus();
+      }
+    });
+  } catch (err) {
+    console.warn('Failed to initialize system tray:', err);
+  }
+}
+
 function terminateAllProcesses() {
+  try { if (appTray) { appTray.destroy(); appTray = null; } } catch (_) {}
   try { mouseHookService.stop(); } catch (_) {}
   try { closeCursorOverlay(); } catch (_) {}
   try { closeSelectionOverlay(); } catch (_) {}
@@ -117,9 +220,39 @@ app.on('window-all-closed', () => {
   app.quit();
 });
 
+function triggerPointerLocator() {
+  const pt = screen.getCursorScreenPoint();
+  let cursorWin = getCursorOverlay(pt);
+  if (!cursorWin || cursorWin.isDestroyed()) {
+    createCursorOverlay();
+    cursorWin = getCursorOverlay(pt);
+  } else if (!cursorWin.isVisible()) {
+    cursorWin.showInactive();
+  }
+  if (cursorWin && !cursorWin.isDestroyed()) {
+    const bounds = cursorWin.getBounds();
+    cursorWin.webContents.send('cursor:event', {
+      type: 'locator',
+      x: pt.x,
+      y: pt.y,
+      canvasX: pt.x - bounds.x,
+      canvasY: pt.y - bounds.y
+    });
+  }
+}
+
 // IPC: Cursor Effects & Overlay
 ipcMain.on('cursor:updateConfig', (_event, cfg) => {
   updateCursorConfig(cfg);
+});
+
+ipcMain.on('cursor:trackWindow', (_event, sourceId) => {
+  setTrackedWindowSource(sourceId);
+});
+
+ipcMain.handle('cursor:triggerLocator', () => {
+  triggerPointerLocator();
+  return { success: true };
 });
 
 ipcMain.handle('cursor:getScreenPoint', () => {
@@ -134,13 +267,28 @@ ipcMain.handle('capture:getSources', async (_event, options) => {
       thumbnailSize: options?.thumbnailSize || { width: 320, height: 180 },
       fetchWindowIcons: true
     });
-    return sources.map(s => ({
-      id: s.id,
-      name: s.name,
-      thumbnail: s.thumbnail.toDataURL(),
-      appIcon: s.appIcon ? s.appIcon.toDataURL() : null,
-      display_id: s.display_id
-    }));
+    const allDisplays = screen.getAllDisplays();
+    let screenCounter = 0;
+    return sources.map(s => {
+      let displayId = s.display_id;
+      if (s.id && s.id.startsWith('screen:') && !displayId) {
+        const parts = s.id.split(':');
+        const sIdx = parts.length > 1 ? parseInt(parts[1], 10) : screenCounter;
+        if (!isNaN(sIdx) && allDisplays[sIdx]) {
+          displayId = String(allDisplays[sIdx].id);
+        } else if (allDisplays[screenCounter]) {
+          displayId = String(allDisplays[screenCounter].id);
+        }
+        screenCounter++;
+      }
+      return {
+        id: s.id,
+        name: s.name,
+        thumbnail: s.thumbnail.toDataURL(),
+        appIcon: s.appIcon ? s.appIcon.toDataURL() : null,
+        display_id: displayId || ''
+      };
+    });
   } catch (err) {
     console.error('desktopCapturer error:', err);
     return [];
@@ -154,16 +302,43 @@ ipcMain.handle('config:save', (_event, newConfig) => {
   if (newConfig.recording) {
     syncCursorOverlayState(newConfig.recording);
   }
+  if (newConfig.language) {
+    const windows = [getSelectionOverlay(), getMiniController()];
+    windows.forEach(win => {
+      if (win && !win.isDestroyed()) {
+        win.webContents.send('app:languageChanged', newConfig.language);
+      }
+    });
+    broadcastToDrawingOverlays('app:languageChanged', newConfig.language);
+  }
   if (newConfig.hotkeys) {
     const mainWin = getMainWindow();
     hotkeyManager.registerHotkeys(mainWin, newConfig.hotkeys, {
       onRecordStop: () => mainWin?.webContents.send('hotkey:trigger', 'recordStop'),
       onPauseResume: () => mainWin?.webContents.send('hotkey:trigger', 'pauseResume'),
       onScreenshot: () => mainWin?.webContents.send('hotkey:trigger', 'screenshot'),
-      onToggleDrawing: () => createDrawingOverlay()
+      onToggleDrawing: () => createDrawingOverlay(),
+      onPointerLocator: triggerPointerLocator
     });
   }
   return res;
+});
+
+ipcMain.on('config:saveSync', (event, newConfig) => {
+  const res = storageService.saveConfig(newConfig);
+  if (newConfig && newConfig.recording) {
+    syncCursorOverlayState(newConfig.recording);
+  }
+  if (newConfig && newConfig.language) {
+    const windows = [getSelectionOverlay(), getMiniController()];
+    windows.forEach(win => {
+      if (win && !win.isDestroyed()) {
+        win.webContents.send('app:languageChanged', newConfig.language);
+      }
+    });
+    broadcastToDrawingOverlays('app:languageChanged', newConfig.language);
+  }
+  event.returnValue = res;
 });
 
 // IPC: Directory Picker
@@ -187,6 +362,45 @@ ipcMain.handle('storage:openFolder', () => storageService.openOutputFolder());
 ipcMain.handle('storage:openFile', async (_event, filePath) => await storageService.openFile(filePath));
 ipcMain.handle('storage:showInFolder', (_event, filePath) => storageService.showInFolder(filePath));
 
+// IPC: Google Drive Cloud Integration
+ipcMain.handle('gdrive:getStatus', () => googleDriveService.getStatus());
+ipcMain.handle('gdrive:connectWithToken', (_event, params) => googleDriveService.connectWithToken(params));
+ipcMain.handle('gdrive:startOAuth', (_event, params) => googleDriveService.startOAuthFlow(params));
+ipcMain.handle('gdrive:disconnect', () => googleDriveService.disconnect());
+ipcMain.handle('gdrive:uploadAndShare', async (_event, { filePath }) => {
+  return await googleDriveService.uploadAndShare(filePath);
+});
+async function openExternalUrlSafe(targetUrl) {
+  if (!targetUrl || (!targetUrl.startsWith('https://') && !targetUrl.startsWith('http://'))) {
+    return { success: false, error: 'Invalid URL' };
+  }
+  try {
+    await shell.openExternal(targetUrl);
+    return { success: true };
+  } catch (err) {
+    console.warn('[shell:openExternal] Failed, trying Windows fallback:', err && err.message);
+    if (process.platform === 'win32') {
+      try {
+        const { spawn } = require('child_process');
+        const child = spawn('rundll32.exe', ['url.dll,FileProtocolHandler', targetUrl], {
+          detached: true,
+          stdio: 'ignore',
+          windowsHide: true
+        });
+        child.unref();
+        return { success: true, fallback: 'rundll32' };
+      } catch (fallbackErr) {
+        return { success: false, error: fallbackErr.message };
+      }
+    }
+    return { success: false, error: err && err.message };
+  }
+}
+
+ipcMain.handle('shell:openExternal', async (_event, targetUrl) => {
+  return await openExternalUrlSafe(targetUrl);
+});
+
 ipcMain.handle('storage:saveBuffer', async (_event, { arrayBuffer, extension = 'webm', defectData = {} }) => {
   try {
     const config = storageService.getConfig();
@@ -200,9 +414,35 @@ ipcMain.handle('storage:saveBuffer', async (_event, { arrayBuffer, extension = '
     fs.writeFileSync(fullPath, buffer);
     console.log(`Saved recording: ${fullPath} (${buffer.length} bytes, format: ${extension})`);
 
+    // 1. Independent Captions (.vtt / .srt) Generation:
+    // Captions are saved whenever generateCaptions is enabled and captions content is provided,
+    // completely INDEPENDENT of whether autoGenerateBugReport or includeTelemetry is enabled!
+    const shouldSaveCaptions = defectData.generateCaptions !== undefined
+      ? !!defectData.generateCaptions
+      : (config.recording?.generateCaptions !== false && config.qa?.generateCaptions !== false);
+
+    let captionsResult = null;
+    if (shouldSaveCaptions && (defectData.vttContent || defectData.srtContent)) {
+      captionsResult = defectReportService.saveCaptions(fullPath, defectData);
+    }
+
+    // 2. Independent Defect Report (.md / .json) Generation:
+    // Markdown/JSON Defect Report is generated whenever autoGenerateBugReport is enabled,
+    // completely INDEPENDENT of whether captions or telemetry are enabled!
+    const shouldAutoReport = defectData.autoGenerateBugReport !== undefined
+      ? !!defectData.autoGenerateBugReport
+      : !!config.qa.autoGenerateBugReport;
+
+    const shouldIncludeTelemetry = defectData.includeTelemetry !== undefined
+      ? !!defectData.includeTelemetry
+      : (config.qa.includeSystemSpecs !== false && config.qa.includeTelemetry !== false);
+
     let reportResult = null;
-    if (config.qa.autoGenerateBugReport) {
-      reportResult = defectReportService.generateReport(fullPath, defectData);
+    if (shouldAutoReport) {
+      reportResult = defectReportService.generateReport(fullPath, defectData, {
+        includeTelemetry: shouldIncludeTelemetry,
+        includeCaptions: shouldSaveCaptions
+      });
     }
 
     return {
@@ -211,6 +451,7 @@ ipcMain.handle('storage:saveBuffer', async (_event, { arrayBuffer, extension = '
       folderPath: session.folderPath,
       folderName: session.folderName,
       filename,
+      captions: captionsResult,
       report: reportResult
     };
   } catch (err) {
@@ -232,9 +473,20 @@ ipcMain.handle('storage:saveScreenshot', async (_event, { dataUrl, defectData = 
     fs.writeFileSync(fullPath, Buffer.from(base64Data, 'base64'));
     console.log(`Saved screenshot: ${fullPath} (${base64Data.length} chars)`);
 
+    const shouldAutoReport = defectData.autoGenerateBugReport !== undefined
+      ? !!defectData.autoGenerateBugReport
+      : !!config.qa.autoGenerateBugReport;
+
+    const shouldIncludeTelemetry = defectData.includeTelemetry !== undefined
+      ? !!defectData.includeTelemetry
+      : (config.qa.includeSystemSpecs !== false && config.qa.includeTelemetry !== false);
+
     let reportResult = null;
-    if (config.qa.autoGenerateBugReport) {
-      reportResult = defectReportService.generateReport(fullPath, defectData);
+    if (shouldAutoReport) {
+      reportResult = defectReportService.generateReport(fullPath, defectData, {
+        includeTelemetry: shouldIncludeTelemetry,
+        includeCaptions: false
+      });
     }
 
     return {
@@ -278,6 +530,7 @@ ipcMain.on('app:setLanguage', (_event, lang) => {
 ipcMain.handle('overlay:toggleSelection', (_event, show) => {
   const mainWin = getMainWindow();
   if (show) {
+    closeMiniController();
     const selWin = createSelectionOverlay(null, (bounds) => {
       if (mainWin && !mainWin.isDestroyed()) {
         mainWin.webContents.send('overlay:boundsChange', bounds);
@@ -310,12 +563,18 @@ ipcMain.on('overlay:setBounds', (_event, bounds) => {
   const selWin = getSelectionOverlay();
   if (!selWin || selWin.isDestroyed()) return;
   const cur = selWin.getBounds();
-  selWin.setBounds({
+  const nextBounds = {
     x: bounds.x !== undefined ? bounds.x : cur.x,
     y: bounds.y !== undefined ? bounds.y : cur.y,
     width: bounds.width !== undefined ? bounds.width : cur.width,
     height: bounds.height !== undefined ? bounds.height : cur.height
-  });
+  };
+  selWin.setBounds(nextBounds);
+  emitBounds();
+});
+
+ipcMain.handle('overlay:getBounds', () => {
+  return getSelectionTargetArea();
 });
 
 ipcMain.handle('overlay:toggleDrawing', () => {
@@ -354,13 +613,24 @@ ipcMain.on('recorder:broadcastTick', (_event, data) => {
 });
 
 ipcMain.on('recorder:broadcastState', (_event, state) => {
+  const isRecording = !!(state && state.isRecording);
+  setDrawingOverlayRecordingActive(isRecording);
+
   const selWin = getSelectionOverlay();
   if (selWin && !selWin.isDestroyed()) {
+    if (isRecording && selWin.isMinimized()) {
+      selWin.restore();
+      selWin.showInactive();
+    }
     selWin.webContents.send('recorder:state', state);
   }
   const miniWin = getMiniController();
   if (miniWin && !miniWin.isDestroyed()) {
     miniWin.webContents.send('recorder:state', state);
+  }
+  const drawWin = getDrawingOverlay();
+  if (drawWin && !drawWin.isDestroyed()) {
+    drawWin.webContents.send('recorder:state', state);
   }
 });
 
@@ -382,28 +652,84 @@ ipcMain.on('overlay:close', () => {
 
 ipcMain.on('overlay:setPreset', (_event, preset) => {
   const selWin = getSelectionOverlay();
-  if (!selWin) return;
+  if (!selWin || selWin.isDestroyed()) return;
 
-  const currentBounds = selWin.getBounds();
-  let targetW = 1280;
-  let targetH = 720;
+  const curBounds = selWin.getBounds();
+  const currentDisplay = screen.getDisplayMatching(curBounds);
+  const workArea = currentDisplay.workArea || currentDisplay.bounds;
+  const scale = currentDisplay.scaleFactor || 1;
 
-  if (preset === '1080p') { targetW = 1920; targetH = 1080; }
-  else if (preset === '720p') { targetW = 1280; targetH = 720; }
-  else if (preset === '480p') { targetW = 854; targetH = 480; }
-  else if (preset === 'square') { targetW = 800; targetH = 800; }
+  let targetW = 854;
+  let targetH = 480;
+
+  switch (preset) {
+    case '1080p':
+      targetW = scale > 1 ? Math.round(1920 / scale) : 1920;
+      targetH = scale > 1 ? Math.round(1080 / scale) : 1080;
+      break;
+    case '720p':
+    case '1280x720':
+      targetW = scale > 1 ? Math.round(1280 / scale) : 1280;
+      targetH = scale > 1 ? Math.round(720 / scale) : 720;
+      break;
+    case '480p':
+    case '854x480':
+      targetW = 854;
+      targetH = 480;
+      break;
+    case '800x600':
+      targetW = 800;
+      targetH = 600;
+      break;
+    case '640x480':
+      targetW = 640;
+      targetH = 480;
+      break;
+    case '640x360':
+      targetW = 640;
+      targetH = 360;
+      break;
+    case 'square':
+    case '600x600':
+      targetW = 600;
+      targetH = 600;
+      break;
+    default:
+      targetW = Math.min(800, Math.round(workArea.width * 0.65));
+      targetH = Math.min(500, Math.round((workArea.height - 38) * 0.65));
+  }
+
+  // Ensure preset bounds comfortably fit within monitor workArea with margins,
+  // preventing it from covering the entire screen.
+  const maxW = Math.max(320, workArea.width - 40);
+  const maxH = Math.max(200, workArea.height - 78);
+  targetW = Math.min(targetW, maxW);
+  targetH = Math.min(targetH, maxH);
+
+  const newX = Math.round(workArea.x + (workArea.width - targetW) / 2);
+  const newY = Math.round(workArea.y + (workArea.height - (targetH + 38)) / 2);
 
   selWin.setBounds({
-    x: currentBounds.x,
-    y: currentBounds.y,
+    x: newX,
+    y: newY,
     width: targetW,
     height: targetH + 38
   });
+
+  emitBounds();
 });
 
 // Drawing Overlay controls
 ipcMain.on('drawing:close', () => {
   closeDrawingOverlay();
+});
+
+ipcMain.on('drawing:syncState', (event, state) => {
+  syncDrawingState(state, event.sender.id);
+});
+
+ipcMain.on('drawing:clearAll', () => {
+  clearAllDrawingOverlays();
 });
 
 ipcMain.on('drawing:action', (_event, action, payload) => {
@@ -414,22 +740,37 @@ ipcMain.on('drawing:action', (_event, action, payload) => {
 });
 
 // Mini Controller Window Actions ('Hide program during recording')
-ipcMain.handle('program:setHiddenState', (_event, shouldHide) => {
+ipcMain.handle('program:setHiddenState', (_event, shouldHide, options) => {
   const mainWin = getMainWindow();
+  const selWin = getSelectionOverlay();
+  const isRectangle = options?.mode === 'rectangle' || (selWin && !selWin.isDestroyed() && selWin.isVisible());
+
   if (shouldHide) {
-    const miniWin = createMiniController();
-    if (miniWin) {
-      const currentLang = storageService.getConfig().language || 'en';
-      if (miniWin.webContents.isLoading()) {
-        miniWin.webContents.once('did-finish-load', () => {
-          if (!miniWin.isDestroyed()) miniWin.webContents.send('app:languageChanged', currentLang);
-        });
-      } else {
-        miniWin.webContents.send('app:languageChanged', currentLang);
+    // Only launch floating mini controller if NOT using Target Rectangle mode,
+    // as the Target Rectangle overlay already includes its own integrated control frame and live timer.
+    if (!isRectangle) {
+      const miniWin = createMiniController();
+      if (miniWin) {
+        const currentLang = storageService.getConfig().language || 'en';
+        const sendInitialState = () => {
+          if (!miniWin.isDestroyed()) {
+            miniWin.webContents.send('app:languageChanged', currentLang);
+            miniWin.webContents.send('recorder:state', { isRecording: true, isPaused: false });
+          }
+        };
+        if (miniWin.webContents.isLoading()) {
+          miniWin.webContents.once('did-finish-load', sendInitialState);
+        } else {
+          sendInitialState();
+        }
       }
+    } else {
+      // In Target Rectangle mode, guarantee floating mini controller is closed
+      closeMiniController();
     }
+
     if (mainWin && !mainWin.isDestroyed()) {
-      mainWin.hide();
+      mainWin.minimize();
     }
   } else {
     closeMiniController();

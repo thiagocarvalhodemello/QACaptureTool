@@ -56,23 +56,23 @@ assert.strictEqual(mgr.t('recLabel'), 'GRABAR');
 assert.strictEqual(mgr.t('langOptionEn'), 'Inglés (Inglés Internacional)');
 console.log('✓ I18nManager language switching verified.');
 
-// 3. Verify Window Content Protection (WDA_EXCLUDEFROMCAPTURE)
-console.log('\n[Check 3] Verifying Screen Capture Exclusion (setContentProtection) in main windows...');
+// 3. Verify Window Content Protection (WDA_EXCLUDEFROMCAPTURE disabled for showcase/recordability)
+console.log('\n[Check 3] Verifying Screen Capture Inclusion (setContentProtection false) in main windows...');
 const selWinSrc = fs.readFileSync(path.join(__dirname, '../src/main/windows/selectionOverlay.js'), 'utf8');
-assert.ok(selWinSrc.includes('selectionWindow.setContentProtection(true)'), 'selectionOverlay must call setContentProtection(true)');
+assert.ok(selWinSrc.includes('selectionWindow.setContentProtection(false)'), 'selectionOverlay must call setContentProtection(false)');
 
 const mainWinSrc = fs.readFileSync(path.join(__dirname, '../src/main/windows/mainWindow.js'), 'utf8');
-assert.ok(mainWinSrc.includes('mainWindowInstance.setContentProtection(true)'), 'mainWindow must call setContentProtection(true)');
+assert.ok(mainWinSrc.includes('mainWindowInstance.setContentProtection(false)'), 'mainWindow must call setContentProtection(false)');
 
 const miniWinSrc = fs.readFileSync(path.join(__dirname, '../src/main/windows/miniControllerWindow.js'), 'utf8');
-assert.ok(miniWinSrc.includes('miniControllerWin.setContentProtection(true)'), 'miniControllerWindow must call setContentProtection(true)');
-console.log('✓ setContentProtection(true) is implemented across selectionWindow, mainWindowInstance, and miniControllerWin.');
+assert.ok(miniWinSrc.includes('miniControllerWin.setContentProtection(false)'), 'miniControllerWindow must call setContentProtection(false)');
+console.log('✓ setContentProtection(false) is implemented across selectionWindow, mainWindowInstance, and miniControllerWin.');
 
 // 4. Verify Rectangle Screenshot Cropping Logic in recorder.js
 console.log('\n[Check 4] Verifying Rectangle Screenshot Cropping in recorder.js...');
 const recSrc = fs.readFileSync(path.join(__dirname, '../src/renderer/js/recorder.js'), 'utf8');
 assert.ok(recSrc.includes("if (this.captureMode === 'rectangle' && this.targetBounds)"), 'captureScreenshot must check rectangle mode and targetBounds');
-assert.ok(recSrc.includes('ctx.drawImage(videoElement, cropX, cropY, cropW, cropH, 0, 0, canvas.width, canvas.height)'), 'captureScreenshot must crop to rectangle target bounds');
+assert.ok(recSrc.includes('ctx.drawImage(sourceElement, cropX, cropY, cropW, cropH, 0, 0, canvas.width, canvas.height)'), 'captureScreenshot must crop to rectangle target bounds');
 console.log('✓ Rectangle screenshot cropping verified in recorder.js.');
 
 // 5. Verify HTML files have proper data-i18n attributes
