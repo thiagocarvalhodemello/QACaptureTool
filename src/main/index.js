@@ -77,6 +77,10 @@ if (!gotTheLock) {
 }
 
 app.whenReady().then(() => {
+  try {
+    Menu.setApplicationMenu(null);
+  } catch (_) {}
+
   if (session && session.defaultSession) {
     session.defaultSession.setPermissionRequestHandler((webContents, permission, callback) => {
       callback(true);

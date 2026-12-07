@@ -20,6 +20,7 @@ function createMainWindow() {
     backgroundColor: '#0c1017',
     icon: iconPath,
     title: 'QACaptureTool - Defect & Screen Studio',
+    autoHideMenuBar: true,
     webPreferences: {
       preload: path.join(__dirname, '../../preload/index.js'),
       nodeIntegration: false,
@@ -28,6 +29,11 @@ function createMainWindow() {
       backgroundThrottling: false
     }
   });
+
+  try {
+    mainWindowInstance.setMenuBarVisibility(false);
+    mainWindowInstance.removeMenu();
+  } catch (_) {}
 
   // Windows DWM Screen Capture Inclusion:
   // Explicitly ensure the main window is capturable (setContentProtection: false)

@@ -2,6 +2,12 @@
 
 All notable changes to **QACaptureTool** are documented in this file.
 
+## [1.3.1] - 2026-12-07
+
+### Changed
+- **Cleaner Main Window UI (`src/main/index.js`, `src/main/windows/mainWindow.js`)**:
+  - Removed the native Electron application menu bar (`File`, `Edit`, `View`, `Window`) via `Menu.setApplicationMenu(null)`, `autoHideMenuBar: true`, `setMenuBarVisibility(false)`, and `removeMenu()` so the workspace opens cleanly without an unneeded top menu bar (even when pressing `Alt`).
+
 ## [1.3.0] - 2026-12-07
 
 ### Added
