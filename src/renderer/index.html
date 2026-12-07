@@ -308,29 +308,34 @@
             </div>
 
             <div class="settings-group">
-              <h4 data-i18n="hotkeysTitle">Global Hotkeys</h4>
+              <div class="hotkey-header-row">
+                <h4 data-i18n="hotkeysTitle">Global Hotkeys</h4>
+                <button type="button" id="btnResetHotkeys" class="small-btn" data-i18n="hkResetDefaults">Reset Defaults</button>
+              </div>
+              <p class="setting-desc" data-i18n="hotkeysHint">Click a shortcut field and press the desired key combination (Esc to cancel).</p>
               <div class="hotkey-grid">
                 <div class="hotkey-item">
                   <span data-i18n="hkRecStop">Record / Stop:</span>
-                  <input type="text" class="custom-input hotkey-input" id="hkRecordStop" value="F12" readonly>
+                  <input type="text" class="custom-input hotkey-input" id="hkRecordStop" data-hotkey-key="recordStop" value="F12" readonly>
                 </div>
                 <div class="hotkey-item">
                   <span data-i18n="hkPauseResume">Pause / Resume:</span>
-                  <input type="text" class="custom-input hotkey-input" id="hkPauseResume" value="Shift+F12" readonly>
+                  <input type="text" class="custom-input hotkey-input" id="hkPauseResume" data-hotkey-key="pauseResume" value="Shift+F12" readonly>
                 </div>
                 <div class="hotkey-item">
                   <span data-i18n="hkSnap">Capture Screenshot:</span>
-                  <input type="text" class="custom-input hotkey-input" id="hkScreenshot" value="F11" readonly>
+                  <input type="text" class="custom-input hotkey-input" id="hkScreenshot" data-hotkey-key="screenshot" value="F11" readonly>
                 </div>
                 <div class="hotkey-item">
-                  <span data-i18n="hkDraw">Toggle Screen Drawing:</span>
-                  <input type="text" class="custom-input hotkey-input" id="hkDrawing" value="Ctrl+Shift+D" readonly>
+                  <span data-i18n="hkDraw">Draw / Steps Tool:</span>
+                  <input type="text" class="custom-input hotkey-input" id="hkDrawing" data-hotkey-key="toggleDrawing" value="Ctrl+Shift+D" readonly>
                 </div>
                 <div class="hotkey-item">
                   <span data-i18n="hkPointerLocator">Pointer Locator:</span>
-                  <input type="text" class="custom-input hotkey-input" id="hkPointerLocator" value="Ctrl+Shift+L" readonly>
+                  <input type="text" class="custom-input hotkey-input" id="hkPointerLocator" data-hotkey-key="pointerLocator" value="Ctrl+Shift+L" readonly>
                 </div>
               </div>
+              <div id="hotkeyStatusMsg" class="hotkey-status-msg hidden"></div>
             </div>
 
             <!-- Google Drive Cloud Integration -->
@@ -534,7 +539,43 @@
 
               <div class="form-row">
                 <label data-i18n="stepsLabel">Steps to Reproduce (one per line):</label>
-                <textarea id="defectSteps" class="custom-textarea" rows="4" placeholder="1. Log in with standard user credentials&#10;2. Add item to cart&#10;3. Click proceed to checkout&#10;4. Observe error modal" data-i18n-placeholder="stepsPlaceholder"></textarea>
+                <div class="rich-editor-container">
+                  <div id="defectStepsToolbar" class="rich-editor-toolbar">
+                    <div class="rich-tb-group">
+                      <button type="button" class="rich-tb-btn" data-md-action="bold" title="Bold (Ctrl+B)" data-i18n-title="ttMdBold"><strong>B</strong></button>
+                      <button type="button" class="rich-tb-btn" data-md-action="italic" title="Italic (Ctrl+I)" data-i18n-title="ttMdItalic"><em>I</em></button>
+                      <button type="button" class="rich-tb-btn" data-md-action="strike" title="Strikethrough" data-i18n-title="ttMdStrike"><del>S</del></button>
+                      <button type="button" class="rich-tb-btn" data-md-action="heading" title="Section Heading" data-i18n-title="ttMdHeading">H</button>
+                    </div>
+                    <span class="rich-tb-sep"></span>
+                    <div class="rich-tb-group">
+                      <button type="button" class="rich-tb-btn" data-md-action="bulletList" title="Bullet List" data-i18n-title="ttMdBullet">•</button>
+                      <button type="button" class="rich-tb-btn" data-md-action="numberedList" title="Numbered List" data-i18n-title="ttMdNumbered">1.</button>
+                      <button type="button" class="rich-tb-btn" data-md-action="checklist" title="Checklist" data-i18n-title="ttMdChecklist">☑</button>
+                      <button type="button" class="rich-tb-btn" data-md-action="indent" title="Indent (Tab)" data-i18n-title="ttMdIndent">⇥</button>
+                      <button type="button" class="rich-tb-btn" data-md-action="outdent" title="Outdent (Shift+Tab)" data-i18n-title="ttMdOutdent">⇤</button>
+                    </div>
+                    <span class="rich-tb-sep"></span>
+                    <div class="rich-tb-group">
+                      <button type="button" class="rich-tb-btn" data-md-action="inlineCode" title="Inline Code (Ctrl+E)" data-i18n-title="ttMdInlineCode">&lt;/&gt;</button>
+                      <button type="button" class="rich-tb-btn" data-md-action="codeBlock" title="Code Block" data-i18n-title="ttMdCodeBlock">{ }</button>
+                      <button type="button" class="rich-tb-btn" data-md-action="quote" title="Quote" data-i18n-title="ttMdQuote">❝</button>
+                      <button type="button" class="rich-tb-btn" data-md-action="divider" title="Divider Line" data-i18n-title="ttMdDivider">—</button>
+                    </div>
+                    <div class="rich-tb-actions">
+                      <button type="button" id="btnToggleStepsPreview" class="rich-tb-action-btn" title="Preview">
+                        <span>👁️</span>
+                        <span data-i18n="mdPreviewBtn">Preview</span>
+                      </button>
+                      <button type="button" id="btnCopySteps" class="rich-tb-action-btn" title="Copy">
+                        <span>📋</span>
+                        <span data-i18n="mdCopyBtn">Copy</span>
+                      </button>
+                    </div>
+                  </div>
+                  <textarea id="defectSteps" class="custom-textarea rich-editor-textarea" rows="6" placeholder="1. Log in with standard user credentials&#10;2. Add item to cart&#10;3. Click proceed to checkout&#10;4. Observe error modal" data-i18n-placeholder="stepsPlaceholder"></textarea>
+                  <div id="defectStepsPreview" class="rich-editor-preview hidden"></div>
+                </div>
               </div>
 
               <div class="form-row-multi">
@@ -656,7 +697,7 @@
             <div class="about-hero">
               <img src="../../Logo.png" alt="QACaptureTool Logo" class="about-logo">
               <h2>QACaptureTool</h2>
-              <span class="version-tag" data-i18n="aboutTagline">Version 1.1.0 (Windows Release)</span>
+              <span class="version-tag" data-i18n="aboutTagline">Version 1.2.0 (Windows Release)</span>
               <p class="about-desc" data-i18n="aboutDesc">
                 An open-source, high-precision screen recording and defect documentation suite engineered specifically for Software Quality Assurance and Test Engineering professionals.
               </p>
@@ -838,6 +879,7 @@
   <script src="js/audioMeter.js"></script>
   <script src="js/cursorEffectsRenderer.js"></script>
   <script src="js/recorder.js"></script>
+  <script src="js/stepsEditor.js"></script>
   <script src="js/bugReportGenerator.js"></script>
   <script src="js/testDataGenerator.js"></script>
   <script src="js/app.js"></script>

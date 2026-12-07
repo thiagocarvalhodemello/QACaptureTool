@@ -109,8 +109,8 @@ QACaptureTool enforces strict Chromium/Electron security boundaries:
 The application uses `electron-builder` to produce self-contained Windows distributions (explicitly excluding `src/temp/**` runtime config from `app.asar`):
 
 - **Windows 64-bit (x64)**:
-  - Portable Executable: `dist/QACaptureTool-Portable-1.1.0-x64.exe`
-  - NSIS Setup Installer: `dist/QACaptureTool-Setup-1.1.0-x64.exe`
+  - Portable Executable: `dist/QACaptureTool-Portable-1.2.0-x64.exe`
+  - NSIS Setup Installer: `dist/QACaptureTool-Setup-1.2.0-x64.exe`
 - **Windows 32-bit (x86 / ia32)**:
-  - Portable Executable: `dist/QACaptureTool-Portable-1.1.0-ia32.exe`
-  - NSIS Setup Installer: `dist/QACaptureTool-Setup-1.1.0-ia32.exe`
+  - Portable Executable: `dist/QACaptureTool-Portable-1.2.0-ia32.exe`
+  - NSIS Setup Installer: `dist/QACaptureTool-Setup-1.2.0-ia32.exe`

@@ -7,9 +7,10 @@ class BugReportGenerator {
     const ticketId = document.getElementById('defectTicketId')?.value.trim() || `BUG-${Date.now().toString().slice(-6)}`;
     const severity = document.getElementById('defectSeverity')?.value || 'Major';
     
-    const rawSteps = document.getElementById('defectSteps')?.value.trim() || '';
-    const steps = rawSteps.length > 0
-      ? rawSteps.split('\n').map(s => s.trim()).filter(s => s.length > 0)
+    const rawSteps = document.getElementById('defectSteps')?.value || '';
+    const trimmedMarkdown = rawSteps.trim();
+    const steps = trimmedMarkdown.length > 0
+      ? rawSteps.split(/\r?\n/).map(s => s.replace(/\s+$/, '')).filter(s => s.length > 0)
       : [
           '1. Launch target test application.',
           '2. Reproduce defect sequence shown in recorded video.',
@@ -24,6 +25,7 @@ class BugReportGenerator {
       title: rawTitle,
       severity,
       steps,
+      stepsMarkdown: trimmedMarkdown,
       expected,
       actual
     };

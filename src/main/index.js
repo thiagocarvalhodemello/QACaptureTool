@@ -95,27 +95,7 @@ app.whenReady().then(() => {
   const config = storageService.getConfig();
 
   // Register Global Hotkeys
-  hotkeyManager.registerHotkeys(mainWindow, config.hotkeys, {
-    onRecordStop: () => {
-      if (mainWindow && !mainWindow.isDestroyed()) {
-        mainWindow.webContents.send('hotkey:trigger', 'recordStop');
-      }
-    },
-    onPauseResume: () => {
-      if (mainWindow && !mainWindow.isDestroyed()) {
-        mainWindow.webContents.send('hotkey:trigger', 'pauseResume');
-      }
-    },
-    onScreenshot: () => {
-      if (mainWindow && !mainWindow.isDestroyed()) {
-        mainWindow.webContents.send('hotkey:trigger', 'screenshot');
-      }
-    },
-    onToggleDrawing: () => {
-      createDrawingOverlay();
-    },
-    onPointerLocator: triggerPointerLocator
-  });
+  registerAppHotkeys(config.hotkeys);
 
   // Initialize cursor overlay based on saved preferences
   syncCursorOverlayState(config.recording || {});
@@ -314,17 +294,44 @@ ipcMain.handle('config:save', (_event, newConfig) => {
     });
     broadcastToDrawingOverlays('app:languageChanged', newConfig.language);
   }
+  let hotkeyResults = null;
   if (newConfig.hotkeys) {
-    const mainWin = getMainWindow();
-    hotkeyManager.registerHotkeys(mainWin, newConfig.hotkeys, {
-      onRecordStop: () => mainWin?.webContents.send('hotkey:trigger', 'recordStop'),
-      onPauseResume: () => mainWin?.webContents.send('hotkey:trigger', 'pauseResume'),
-      onScreenshot: () => mainWin?.webContents.send('hotkey:trigger', 'screenshot'),
-      onToggleDrawing: () => createDrawingOverlay(),
-      onPointerLocator: triggerPointerLocator
-    });
+    hotkeyResults = registerAppHotkeys(newConfig.hotkeys);
   }
-  return res;
+  return { ...res, hotkeyResults };
+});
+
+function registerAppHotkeys(hotkeys) {
+  const mainWin = getMainWindow();
+  return hotkeyManager.registerHotkeys(mainWin, hotkeys, {
+    onRecordStop: () => {
+      if (mainWin && !mainWin.isDestroyed()) {
+        mainWin.webContents.send('hotkey:trigger', 'recordStop');
+      }
+    },
+    onPauseResume: () => {
+      if (mainWin && !mainWin.isDestroyed()) {
+        mainWin.webContents.send('hotkey:trigger', 'pauseResume');
+      }
+    },
+    onScreenshot: () => {
+      if (mainWin && !mainWin.isDestroyed()) {
+        mainWin.webContents.send('hotkey:trigger', 'screenshot');
+      }
+    },
+    onToggleDrawing: () => createDrawingOverlay(),
+    onPointerLocator: triggerPointerLocator
+  });
+}
+
+ipcMain.handle('hotkey:pause', () => {
+  hotkeyManager.unregisterAll();
+  return { paused: true };
+});
+
+ipcMain.handle('hotkey:resume', () => {
+  const cfg = storageService.getConfig();
+  return registerAppHotkeys(cfg.hotkeys);
 });
 
 ipcMain.on('config:saveSync', (event, newConfig) => {
@@ -340,6 +347,9 @@ ipcMain.on('config:saveSync', (event, newConfig) => {
       }
     });
     broadcastToDrawingOverlays('app:languageChanged', newConfig.language);
+  }
+  if (newConfig && newConfig.hotkeys) {
+    registerAppHotkeys(newConfig.hotkeys);
   }
   event.returnValue = res;
 });

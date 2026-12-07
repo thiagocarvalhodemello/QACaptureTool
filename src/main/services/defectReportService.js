@@ -108,6 +108,34 @@ class DefectReportService {
 `;
       }
 
+      const hasMarkdownFormatting = (text) => {
+        return /(^\s*(?:[-*+]|\d+[.)]|#{1,3}|>|```)\s*|^\s{2,}\S|```)/m.test(text);
+      };
+
+      let formattedStepsMd = '';
+      if (defectData.stepsMarkdown && defectData.stepsMarkdown.trim().length > 0) {
+        const mdRaw = defectData.stepsMarkdown.trim();
+        if (hasMarkdownFormatting(mdRaw)) {
+          formattedStepsMd = mdRaw;
+        } else {
+          formattedStepsMd = mdRaw
+            .split(/\r?\n/)
+            .map(l => l.replace(/\s+$/, ''))
+            .filter(Boolean)
+            .map((s, i) => (s.startsWith(`${i + 1}.`) ? s : `${i + 1}. ${s}`))
+            .join('\n');
+        }
+      } else if (Array.isArray(steps)) {
+        const joined = steps.join('\n');
+        if (hasMarkdownFormatting(joined)) {
+          formattedStepsMd = joined;
+        } else {
+          formattedStepsMd = steps.map((s, i) => (s.startsWith(`${i + 1}.`) ? s : `${i + 1}. ${s}`)).join('\n');
+        }
+      } else {
+        formattedStepsMd = String(steps || '');
+      }
+
       // Generate Markdown Report
       const mdContent = `# [${reportId}] ${title}
 
@@ -119,7 +147,7 @@ class DefectReportService {
 ---
 
 ## 📋 Steps to Reproduce
-${Array.isArray(steps) ? steps.map((s, i) => s.startsWith(`${i+1}.`) ? s : `${i+1}. ${s}`).join('\n') : steps}
+${formattedStepsMd}
 
 ## 🎯 Expected Result
 ${expected}

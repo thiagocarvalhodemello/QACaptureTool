@@ -2,13 +2,21 @@
 
 All notable changes to **QACaptureTool** are documented in this file.
 
-## [Unreleased]
+## [1.2.0] - 2026-12-07
+
+### Added
+- **Rich Text & Markdown Editor for Steps to Reproduce (`src/renderer/js/stepsEditor.js`)**:
+  - Formatting toolbar inside **QA Defect Hub** with Bold (`Ctrl+B`), Italic (`Ctrl+I`), Strikethrough, Section Heading (`###`), Bullet List (`-`), Numbered List (`1.`), Checklist (`- [ ]`), Indent/Outdent (`Tab`/`Shift+Tab`), Inline Code (`Ctrl+E`), Code Block (```` ``` ````), Quote (`>`), and Divider (`---`).
+  - Smart list continuation on `Enter` (automatically increments numbered lists or continues bullets/checklists, and clears empty markers on second `Enter`).
+  - Live HTML-escaped Markdown preview toggle, 1-click Copy button, and format-preserving `-Report.md` generation (`bugReportGenerator.js`, `defectReportService.js`).
+- **Customizable Global Hotkeys (`src/main/services/hotkeyManager.js`, `src/renderer/js/app.js`)**:
+  - Interactive click-and-press shortcut capture for all 5 global actions (including **Draw / Steps** `Desenho / Passos`), widened non-truncated hotkey fields (`165px`), pause/resume OS hotkeys during capture (`hotkey:pause` / `hotkey:resume`), duplicate validation, per-shortcut resilient registration, Reset Defaults button, and dynamic header button tooltips.
 
 ### Changed
 - **License Migration to GNU GPL v3.0 (`GPL-3.0-or-later`)**:
   - Added canonical [LICENSE](LICENSE) (GNU GPL v3.0) and [NOTICE](NOTICE) preserving attribution to **Thiago Carvalho de Mello**.
   - Added `SPDX-License-Identifier: GPL-3.0-or-later` and copyright headers across all tracked `.js` and `.cs` source files under `src/`.
-  - Updated `package.json`, UI About metadata, `README.md`, and `docs/ARCHITECTURE.md` to reflect `GPL-3.0-or-later`.
+  - Updated `package.json`, UI About metadata, `README.md`, and `docs/ARCHITECTURE.md` to reflect `GPL-3.0-or-later`, and bundled `LICENSE` + `NOTICE` in release executables.
 
 ## [1.1.0] - 2026-12-04
 

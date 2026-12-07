@@ -64,6 +64,8 @@ document.addEventListener('DOMContentLoaded', async () => {
   const hkScreenshot = document.getElementById('hkScreenshot');
   const hkDrawing = document.getElementById('hkDrawing');
   const hkPointerLocator = document.getElementById('hkPointerLocator');
+  const btnResetHotkeys = document.getElementById('btnResetHotkeys');
+  const hotkeyStatusMsg = document.getElementById('hotkeyStatusMsg');
 
   function hexToRgba(hex, alpha) {
     let c = (hex || '#FFE600').replace('#', '');
@@ -259,7 +261,191 @@ document.addEventListener('DOMContentLoaded', async () => {
     syncLiveCursorConfig();
   }
 
-  // Restore Hotkeys values from config
+  // Restore Hotkeys values from config & interactive capture
+  const DEFAULT_HOTKEYS = {
+    recordStop: 'F12',
+    pauseResume: 'Shift+F12',
+    screenshot: 'F11',
+    toggleDrawing: 'Ctrl+Shift+D',
+    pointerLocator: 'Ctrl+Shift+L'
+  };
+  const hotkeyInputs = [hkRecordStop, hkPauseResume, hkScreenshot, hkDrawing, hkPointerLocator].filter(Boolean);
+
+  function updateHotkeyTooltips() {
+    const recKey = hkRecordStop?.value || DEFAULT_HOTKEYS.recordStop;
+    const pauseKey = hkPauseResume?.value || DEFAULT_HOTKEYS.pauseResume;
+    const snapKey = hkScreenshot?.value || DEFAULT_HOTKEYS.screenshot;
+    const drawKey = hkDrawing?.value || DEFAULT_HOTKEYS.toggleDrawing;
+    if (btnRec) btnRec.title = `${i18n.t('recLabel')} / ${i18n.t('stopLabel')} (${recKey})`;
+    if (btnPause) btnPause.title = `${i18n.t('hkPauseResume').replace(/:$/, '')} (${pauseKey})`;
+    if (btnScreenshot) btnScreenshot.title = `${i18n.t('hkSnap').replace(/:$/, '')} (${snapKey})`;
+    if (btnToggleDrawing) btnToggleDrawing.title = `${i18n.t('btnDrawSteps')} (${drawKey})`;
+  }
+
+  let hotkeyStatusTimer = null;
+  function showHotkeyStatus(msg, isError = false) {
+    if (!hotkeyStatusMsg) return;
+    clearTimeout(hotkeyStatusTimer);
+    hotkeyStatusMsg.textContent = msg;
+    hotkeyStatusMsg.classList.remove('hidden', 'success', 'error');
+    hotkeyStatusMsg.classList.add(isError ? 'error' : 'success');
+    hotkeyStatusTimer = setTimeout(() => {
+      hotkeyStatusMsg.classList.add('hidden');
+    }, 3200);
+  }
+
+  function eventToAccelerator(e) {
+    const modKeys = new Set(['Control', 'Shift', 'Alt', 'Meta', 'OS']);
+    if (modKeys.has(e.key)) return null;
+
+    const code = e.code || '';
+    let mainKey = '';
+    if (/^F([1-9]|1[0-9]|2[0-4])$/.test(code)) {
+      mainKey = code;
+    } else if (/^Key([A-Z])$/.test(code)) {
+      mainKey = code.slice(3);
+    } else if (/^Digit([0-9])$/.test(code)) {
+      mainKey = code.slice(5);
+    } else if (/^Numpad([0-9])$/.test(code)) {
+      mainKey = 'num' + code.slice(6);
+    } else {
+      const codeMap = {
+        Space: 'Space',
+        Insert: 'Insert',
+        Delete: 'Delete',
+        Home: 'Home',
+        End: 'End',
+        PageUp: 'PageUp',
+        PageDown: 'PageDown',
+        ArrowUp: 'Up',
+        ArrowDown: 'Down',
+        ArrowLeft: 'Left',
+        ArrowRight: 'Right',
+        Tab: 'Tab',
+        Backspace: 'Backspace',
+        Backquote: '`',
+        Minus: '-',
+        Equal: '=',
+        BracketLeft: '[',
+        BracketRight: ']',
+        Backslash: '\\',
+        Semicolon: ';',
+        Quote: "'",
+        Comma: ',',
+        Period: '.',
+        Slash: '/'
+      };
+      if (codeMap[code]) {
+        mainKey = codeMap[code];
+      } else if (e.key && e.key.length === 1) {
+        mainKey = e.key.toUpperCase();
+      }
+    }
+
+    if (!mainKey) return null;
+
+    const hasModifier = e.ctrlKey || e.altKey || e.shiftKey || e.metaKey;
+    const isFunctionKey = /^F([1-9]|1[0-9]|2[0-4])$/.test(mainKey);
+    if (!hasModifier && !isFunctionKey) {
+      return null;
+    }
+
+    const parts = [];
+    if (e.ctrlKey) parts.push('Ctrl');
+    if (e.altKey) parts.push('Alt');
+    if (e.shiftKey) parts.push('Shift');
+    if (e.metaKey) parts.push('Super');
+    parts.push(mainKey);
+    return parts.join('+');
+  }
+
+  async function persistHotkeysNow(statusKey = 'hkUpdatedOk') {
+    const updated = gatherAllCurrentSettings();
+    appConfig = updated;
+    updateHotkeyTooltips();
+    if (window.qaAPI && window.qaAPI.saveConfig) {
+      const res = await window.qaAPI.saveConfig(updated);
+      if (res && res.hotkeyResults && res.hotkeyResults.failed && res.hotkeyResults.failed.length > 0) {
+        const failedList = res.hotkeyResults.failed.map((f) => `${f.accelerator} (${f.reason})`).join(', ');
+        showHotkeyStatus(failedList, true);
+        return;
+      }
+    }
+    showHotkeyStatus(i18n.t(statusKey), false);
+  }
+
+  hotkeyInputs.forEach((input) => {
+    let isCapturing = false;
+    let previousVal = input.value;
+
+    const beginCapture = () => {
+      if (isCapturing) return;
+      isCapturing = true;
+      previousVal = input.value;
+      input.classList.add('is-recording');
+      input.value = i18n.t('hkPressKeys');
+      window.qaAPI?.pauseHotkeys?.().catch(() => {});
+    };
+
+    const endCapture = (restorePrevious = true) => {
+      if (!isCapturing) return;
+      isCapturing = false;
+      input.classList.remove('is-recording');
+      if (restorePrevious) {
+        input.value = previousVal;
+      }
+    };
+
+    input.addEventListener('click', beginCapture);
+    input.addEventListener('focus', beginCapture);
+
+    input.addEventListener('keydown', async (e) => {
+      if (!isCapturing) return;
+      e.preventDefault();
+      e.stopPropagation();
+
+      if (e.key === 'Escape') {
+        endCapture(true);
+        await window.qaAPI?.resumeHotkeys?.().catch(() => {});
+        input.blur();
+        return;
+      }
+
+      const accel = eventToAccelerator(e);
+      if (!accel) return;
+
+      const isDuplicate = hotkeyInputs.some((other) => other !== input && other.value.toLowerCase() === accel.toLowerCase());
+      if (isDuplicate) {
+        endCapture(true);
+        showHotkeyStatus(i18n.t('hkDuplicateErr'), true);
+        await window.qaAPI?.resumeHotkeys?.().catch(() => {});
+        input.blur();
+        return;
+      }
+
+      input.value = accel;
+      endCapture(false);
+      await persistHotkeysNow('hkUpdatedOk');
+      input.blur();
+    });
+
+    input.addEventListener('blur', () => {
+      if (isCapturing) {
+        endCapture(true);
+        window.qaAPI?.resumeHotkeys?.().catch(() => {});
+      }
+    });
+  });
+
+  btnResetHotkeys?.addEventListener('click', async () => {
+    if (hkRecordStop) hkRecordStop.value = DEFAULT_HOTKEYS.recordStop;
+    if (hkPauseResume) hkPauseResume.value = DEFAULT_HOTKEYS.pauseResume;
+    if (hkScreenshot) hkScreenshot.value = DEFAULT_HOTKEYS.screenshot;
+    if (hkDrawing) hkDrawing.value = DEFAULT_HOTKEYS.toggleDrawing;
+    if (hkPointerLocator) hkPointerLocator.value = DEFAULT_HOTKEYS.pointerLocator;
+    await persistHotkeysNow('hkResetOk');
+  });
+
   if (appConfig.hotkeys) {
     if (hkRecordStop && appConfig.hotkeys.recordStop) hkRecordStop.value = appConfig.hotkeys.recordStop;
     if (hkPauseResume && appConfig.hotkeys.pauseResume) hkPauseResume.value = appConfig.hotkeys.pauseResume;
@@ -267,6 +453,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (hkDrawing && appConfig.hotkeys.toggleDrawing) hkDrawing.value = appConfig.hotkeys.toggleDrawing;
     if (hkPointerLocator && appConfig.hotkeys.pointerLocator) hkPointerLocator.value = appConfig.hotkeys.pointerLocator;
   }
+  updateHotkeyTooltips();
 
   const THEME_CATALOG = [
     { id: 'light', mode: 'light', i18nKey: 'themeOptionLight', swatches: ['#f8fafc', '#ffffff', '#059669', '#0284c7'] },
@@ -491,6 +678,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       window.qaAPI.broadcastLanguage(selectedLang);
     }
     renderThemeCards(selTheme ? selTheme.value : (appConfig.theme || 'light'));
+    updateHotkeyTooltips();
     scheduleAutoSave();
     loadRecordingsLibrary();
     updateGDriveStatusUI();
@@ -568,6 +756,18 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   } catch (err) {
     console.error('Failed to load telemetry:', err);
+  }
+
+  // Initialize Rich Steps Editor (bullets, numbering, indentation, code blocks, preview)
+  if (window.StepsEditor) {
+    window.StepsEditor.attach({
+      textarea: document.getElementById('defectSteps'),
+      toolbar: document.getElementById('defectStepsToolbar'),
+      previewEl: document.getElementById('defectStepsPreview'),
+      previewBtn: document.getElementById('btnToggleStepsPreview'),
+      copyBtn: document.getElementById('btnCopySteps'),
+      t: (k) => i18n.t(k)
+    });
   }
 
   // Retractable Sidebar Navigation (Icons-only Toggle)

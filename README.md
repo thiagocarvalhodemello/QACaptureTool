@@ -1,7 +1,7 @@
 # QACaptureTool 🐛
 ### DEFECT & SCREEN STUDIO
 **Author & Lead Developer:** Thiago Carvalho de Mello  
-**Current Version:** `1.1.0`  
+**Current Version:** `1.2.0`  
 **License:** GNU GPL v3.0  
 
 ![QA Bug Emblem](assets/icons/bug-icon.svg)
@@ -37,13 +37,14 @@
   - Automatically minimizes the main window when recording begins and provides an always-on-top pill widget with live timer, Pause/Resume, Snapshot, Stop, and Restore controls.
 - 🌐 **Native Multilingual Support**:
   - **International English (`en`)**, **Português do Brasil (`pt-BR`)**, and **Español (`es`)**.
-- 🎙️ **Speech-to-Text Voiceover Captions & Automated Defect Packages**:
-  - Generates **WebVTT (`.vtt`)** and **SubRip (`.srt`)** subtitles alongside **Markdown** (`-Report.md`) and **JSON** (`-Report.json`) defect reports with OS, CPU, RAM, display topology, and timestamps.
-- ⌨️ **Global Hotkeys**:
+- 🎙️ **Speech-to-Text Voiceover Captions & Rich Markdown Defect Packages**:
+  - **Rich Steps Editor**: Built-in toolbar in QA Defect Hub with bullet lists, numbered lists, checklists, `Tab`/`Shift+Tab` indentation, bold/italic/strikethrough, inline code, code blocks, quotes, live rendered preview, and automatic list continuation on `Enter`.
+  - Generates **WebVTT (`.vtt`)** and **SubRip (`.srt`)** subtitles alongside format-preserving **Markdown** (`-Report.md`) and **JSON** (`-Report.json`) defect reports with OS, CPU, RAM, display topology, and timestamps.
+- ⌨️ **Customizable Global Hotkeys** (editable in **General Settings** with Reset Defaults):
   - `F12`: Start / Stop Recording
   - `Shift + F12`: Pause / Resume Recording
   - `F11`: Instant Defect Screenshot
-  - `Ctrl + Shift + D`: Open / Close Screen Annotation & Bug Steps Canvas
+  - `Ctrl + Shift + D`: Open / Close Draw / Steps Canvas (`Desenho / Passos`)
   - `Ctrl + Shift + L`: Trigger Mouse Pointer Locator
 
 ---
@@ -51,7 +52,7 @@
 ## 🚀 Installation & Running
 
 ### Option 1: Running the Windows Executable (.exe)
-1. Download `QACaptureTool-Portable-1.1.0-x64.exe` (portable, no installation required) or `QACaptureTool-Setup-1.1.0-x64.exe` (Windows installer) from [GitHub Releases](https://github.com/thiagocarvalhodemello/QACaptureTool/releases) or `dist/`.
+1. Download `QACaptureTool-Portable-1.2.0-x64.exe` (portable, no installation required) or `QACaptureTool-Setup-1.2.0-x64.exe` (Windows installer) from [GitHub Releases](https://github.com/thiagocarvalhodemello/QACaptureTool/releases) or `dist/`.
 2. Double-click to launch or install.
 
 ### Option 2: Running from Source Code (Developers)
@@ -80,10 +81,10 @@ npm start
 # Build 64-bit Windows Portable & NSIS Setup Installer
 npm run build:win64
 
-# Build 64-bit portable executable only (dist/QACaptureTool-Portable-1.1.0-x64.exe)
+# Build 64-bit portable executable only (dist/QACaptureTool-Portable-1.2.0-x64.exe)
 npm run build:portable64
 
-# Build 32-bit (x86) portable executable only (dist/QACaptureTool-Portable-1.1.0-ia32.exe)
+# Build 32-bit (x86) portable executable only (dist/QACaptureTool-Portable-1.2.0-ia32.exe)
 npm run build:portable32
 
 # Build all Windows installers and executables (x64 + ia32)
@@ -94,7 +95,7 @@ npm run build:all-win
 
 ## 📖 Documentation Directory
 
-- 📜 [Changelog](CHANGELOG.md) — Release history and `v1.1.0` highlights.
+- 📜 [Changelog](CHANGELOG.md) — Release history and `v1.2.0` highlights.
 - 📘 [Non-Technical User & Tester Guide](docs/USER_GUIDE.md) — Step-by-step instructions for QA teams.
 - 🏗️ [System Architecture Specification](docs/ARCHITECTURE.md) — Technical and IPC deep dive.
 - 🗺️ [Cross-Platform Roadmap](docs/CROSS_PLATFORM_ROADMAP.md) — macOS and Linux porting strategy.

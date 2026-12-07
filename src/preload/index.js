@@ -49,6 +49,8 @@ contextBridge.exposeInMainWorld('qaAPI', {
   updateCursorConfig: (config) => ipcRenderer.send('cursor:updateConfig', config),
   triggerPointerLocator: () => ipcRenderer.invoke('cursor:triggerLocator'),
   trackWindowSource: (sourceId) => ipcRenderer.send('cursor:trackWindow', sourceId),
+  pauseHotkeys: () => ipcRenderer.invoke('hotkey:pause'),
+  resumeHotkeys: () => ipcRenderer.invoke('hotkey:resume'),
 
   // Window Controls
   minimizeWindow: () => ipcRenderer.invoke('window:minimize'),

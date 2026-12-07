@@ -6,55 +6,58 @@ const { globalShortcut } = require('electron');
 class HotkeyManager {
   constructor() {
     this.callbacks = {};
+    this.lastMainWindow = null;
+    this.lastConfig = null;
   }
 
   registerHotkeys(mainWindow, hotkeyConfig, callbacks) {
     this.unregisterAll();
-    this.callbacks = callbacks || {};
+    this.lastMainWindow = mainWindow;
+    this.callbacks = callbacks || this.callbacks || {};
 
-    const {
-      recordStop = 'F12',
-      pauseResume = 'Shift+F12',
-      screenshot = 'F11',
-      toggleDrawing = 'Ctrl+Shift+D',
-      pointerLocator = 'Ctrl+Shift+L'
-    } = hotkeyConfig || {};
+    const normalized = {
+      recordStop: hotkeyConfig?.recordStop || 'F12',
+      pauseResume: hotkeyConfig?.pauseResume || 'Shift+F12',
+      screenshot: hotkeyConfig?.screenshot || 'F11',
+      toggleDrawing: hotkeyConfig?.toggleDrawing || 'Ctrl+Shift+D',
+      pointerLocator: hotkeyConfig?.pointerLocator || 'Ctrl+Shift+L'
+    };
+    this.lastConfig = normalized;
 
-    try {
-      if (recordStop) {
-        globalShortcut.register(recordStop, () => {
-          if (this.callbacks.onRecordStop) this.callbacks.onRecordStop();
-        });
+    const entries = [
+      ['recordStop', normalized.recordStop, () => this.callbacks.onRecordStop && this.callbacks.onRecordStop()],
+      ['pauseResume', normalized.pauseResume, () => this.callbacks.onPauseResume && this.callbacks.onPauseResume()],
+      ['screenshot', normalized.screenshot, () => this.callbacks.onScreenshot && this.callbacks.onScreenshot()],
+      ['toggleDrawing', normalized.toggleDrawing, () => this.callbacks.onToggleDrawing && this.callbacks.onToggleDrawing()],
+      ['pointerLocator', normalized.pointerLocator, () => this.callbacks.onPointerLocator && this.callbacks.onPointerLocator()]
+    ];
+
+    const registered = [];
+    const failed = [];
+
+    for (const [key, accelerator, handler] of entries) {
+      if (!accelerator) continue;
+      try {
+        const ok = globalShortcut.register(accelerator, handler);
+        if (ok) {
+          registered.push({ key, accelerator });
+        } else {
+          failed.push({ key, accelerator, reason: 'Already in use by another application' });
+        }
+      } catch (err) {
+        failed.push({ key, accelerator, reason: err.message });
       }
-
-      if (pauseResume) {
-        globalShortcut.register(pauseResume, () => {
-          if (this.callbacks.onPauseResume) this.callbacks.onPauseResume();
-        });
-      }
-
-      if (screenshot) {
-        globalShortcut.register(screenshot, () => {
-          if (this.callbacks.onScreenshot) this.callbacks.onScreenshot();
-        });
-      }
-
-      if (toggleDrawing) {
-        globalShortcut.register(toggleDrawing, () => {
-          if (this.callbacks.onToggleDrawing) this.callbacks.onToggleDrawing();
-        });
-      }
-
-      if (pointerLocator) {
-        globalShortcut.register(pointerLocator, () => {
-          if (this.callbacks.onPointerLocator) this.callbacks.onPointerLocator();
-        });
-      }
-
-      console.log('Registered global QA hotkeys:', { recordStop, pauseResume, screenshot, toggleDrawing, pointerLocator });
-    } catch (err) {
-      console.error('Failed to register global shortcuts:', err);
     }
+
+    console.log('Registered global QA hotkeys:', normalized, { registered: registered.length, failed });
+    return { registered, failed };
+  }
+
+  resume() {
+    if (this.lastConfig) {
+      return this.registerHotkeys(this.lastMainWindow, this.lastConfig, this.callbacks);
+    }
+    return { registered: [], failed: [] };
   }
 
   unregisterAll() {
