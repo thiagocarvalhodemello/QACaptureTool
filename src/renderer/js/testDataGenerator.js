@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Thiago Carvalho de Mello
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 /**
  * QA Test Data Generator (Brazilian Person & Company)
  * Generates structurally valid CPF, CNPJ, RG, IE, CEP, Phones, and realistic QA profiles

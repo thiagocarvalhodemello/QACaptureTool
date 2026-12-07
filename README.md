@@ -2,7 +2,7 @@
 ### DEFECT & SCREEN STUDIO
 **Author & Lead Developer:** Thiago Carvalho de Mello  
 **Current Version:** `1.1.0`  
-**License:** MIT  
+**License:** GNU GPL v3.0  
 
 ![QA Bug Emblem](assets/icons/bug-icon.svg)
 
@@ -103,6 +103,11 @@ npm run build:all-win
 
 ## 🛡️ License & Legal
 
-QACaptureTool is released under the **MIT License**. All icons, assets, and code are original and free of third-party copyright restrictions.
+QACaptureTool is released under the **GNU General Public License v3.0 (`GPL-3.0-or-later`)**. See [LICENSE](LICENSE) and [NOTICE](NOTICE) for details.
+
+- **Free to use**: Free for personal and commercial use.
+- **Attribution & Copyleft**: Any copy, fork, or derivative work must preserve attribution to **Thiago Carvalho de Mello** (`NOTICE` and SPDX headers) and remain open-source under **GPL v3.0** with full source code made available. Closed-source proprietary redistribution of copied code is not permitted.
+
+All icons, assets, and code are original and free of third-party copyright restrictions.
 
 **Created by Thiago Carvalho de Mello**

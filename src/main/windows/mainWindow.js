@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Thiago Carvalho de Mello
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 const { BrowserWindow, app } = require('electron');
 const path = require('path');
 

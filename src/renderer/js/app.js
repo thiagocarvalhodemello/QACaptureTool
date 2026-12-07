@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Thiago Carvalho de Mello
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 document.addEventListener('DOMContentLoaded', async () => {
   // Elements
   const btnRec = document.getElementById('btnRec');

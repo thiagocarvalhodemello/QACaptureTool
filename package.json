@@ -9,7 +9,7 @@
     "url": "https://github.com/thiagocarvalhodemello/QACaptureTool.git"
   },
   "author": "Thiago Carvalho de Mello",
-  "license": "MIT",
+  "license": "GPL-3.0-or-later",
   "scripts": {
     "start": "electron .",
     "pack": "electron-builder --dir",
@@ -33,6 +33,8 @@
       "!src/temp/**",
       "assets/**/*",
       "Logo.png",
+      "LICENSE",
+      "NOTICE",
       "package.json"
     ],
     "asarUnpack": [

@@ -2,6 +2,14 @@
 
 All notable changes to **QACaptureTool** are documented in this file.
 
+## [Unreleased]
+
+### Changed
+- **License Migration to GNU GPL v3.0 (`GPL-3.0-or-later`)**:
+  - Added canonical [LICENSE](LICENSE) (GNU GPL v3.0) and [NOTICE](NOTICE) preserving attribution to **Thiago Carvalho de Mello**.
+  - Added `SPDX-License-Identifier: GPL-3.0-or-later` and copyright headers across all tracked `.js` and `.cs` source files under `src/`.
+  - Updated `package.json`, UI About metadata, `README.md`, and `docs/ARCHITECTURE.md` to reflect `GPL-3.0-or-later`.
+
 ## [1.1.0] - 2026-12-04
 
 ### Added

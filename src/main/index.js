@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Thiago Carvalho de Mello
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 const { app, BrowserWindow, ipcMain, desktopCapturer, dialog, screen, session, Tray, Menu } = require('electron');
 const path = require('path');
 const fs = require('fs');

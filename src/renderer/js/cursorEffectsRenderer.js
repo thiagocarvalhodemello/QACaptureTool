@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Thiago Carvalho de Mello
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 // Shared Canvas 2D renderer for cursor highlight, click ripples, button icons, and pointer locator.
 // Used by Application Window ('window') mode in both live preview and recorded VideoFrame compositing.
 class CursorEffectsRenderer {

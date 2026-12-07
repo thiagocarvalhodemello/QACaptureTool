@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Thiago Carvalho de Mello
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 const { BrowserWindow, screen } = require('electron');
 const path = require('path');
 const mouseHookService = require('../services/mouseHookService');

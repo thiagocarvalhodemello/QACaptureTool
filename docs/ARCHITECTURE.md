@@ -3,7 +3,7 @@
 **Application Name:** QACaptureTool  
 **Subtitle:** DEFECT & SCREEN STUDIO  
 **Lead Developer & Author:** Thiago Carvalho de Mello  
-**License:** MIT  
+**License:** GNU GPL v3.0  
 
 ---
 
