@@ -5,7 +5,7 @@ const path = require('path');
 const os = require('os');
 
 const DEFAULT_CONFIG = {
-  version: '1.2.0',
+  version: '1.3.0',
   language: 'en', // 'en', 'pt-BR', 'es'
   theme: 'light', // 'light' (default), 'warm-paper', 'arctic-mint', 'dark', 'midnight-indigo', 'nord-frost', 'dracula-neon', 'emerald-matrix'
   fontFamily: 'modern-sans', // 'modern-sans', 'geometric', 'tech-studio', 'developer-mono', 'editorial'
@@ -56,6 +56,10 @@ const DEFAULT_CONFIG = {
     tokenExpiry: 0,
     clientId: '',
     clientSecret: ''
+  },
+  updates: {
+    autoCheck: true,
+    keepUserConfig: true
   },
   outputDirectory: path.join(os.homedir(), 'Videos', 'QACaptureTool')
 };

@@ -7,7 +7,7 @@ console.log('--- RUNNING QACAPTURETOOL CORE SYSTEM TESTS ---');
 // 1. Test Config & Storage
 console.log('[Test 1] Testing Default Configuration...');
 const { DEFAULT_CONFIG } = require('../src/main/config');
-assert.strictEqual(DEFAULT_CONFIG.version, '1.2.0');
+assert.strictEqual(DEFAULT_CONFIG.version, '1.3.0');
 assert.strictEqual(DEFAULT_CONFIG.language, 'en');
 assert.strictEqual(DEFAULT_CONFIG.recording.fps, 60);
 assert.strictEqual(DEFAULT_CONFIG.hotkeys.recordStop, 'F12');
@@ -163,5 +163,74 @@ assert.ok(miniHtmlContent.includes('id="btnMiniRestore"'), 'miniController must 
   assert.ok(i18nInst.t('stopLabel'), `stopLabel translation must exist for ${lang}`);
 });
 console.log('✓ Hide Program & Floating Mini Controller configuration and markup verified.');
+
+// 9. Test Application Auto-Updater Service, Asset Matching, PowerShell Script & i18n
+console.log('[Test 9] Testing Application Auto-Updater Service & Clean Install Pipeline...');
+assert.strictEqual(DEFAULT_CONFIG.updates.autoCheck, true, 'updates.autoCheck default must be true');
+assert.strictEqual(DEFAULT_CONFIG.updates.keepUserConfig, true, 'updates.keepUserConfig default must be true');
+
+const updateService = require('../src/main/services/updateService');
+assert.strictEqual(updateService.compareVersions('1.3.0', '1.2.0'), 1);
+assert.strictEqual(updateService.compareVersions('v1.2.0', '1.2.0'), 0);
+assert.strictEqual(updateService.compareVersions('1.2.0-beta.1', '1.2.0'), -1);
+assert.strictEqual(updateService.compareVersions('1.10.0', '1.2.9'), 1);
+
+const slug = updateService.parseRepoSlug('https://github.com/thiagocarvalhodemello/QACaptureTool.git');
+assert.strictEqual(slug.owner, 'thiagocarvalhodemello');
+assert.strictEqual(slug.repo, 'QACaptureTool');
+
+assert.strictEqual(updateService.isTrustedDownloadUrl('https://github.com/thiagocarvalhodemello/QACaptureTool/releases/download/v1.3.0/QACaptureTool-Setup-1.3.0-x64.exe'), true);
+assert.strictEqual(updateService.isTrustedDownloadUrl('https://objects.githubusercontent.com/github-production-release-asset-123/test.exe'), true);
+assert.strictEqual(updateService.isTrustedDownloadUrl('http://github.com/test.exe'), false);
+assert.strictEqual(updateService.isTrustedDownloadUrl('https://evil.example.com/QACaptureTool.exe'), false);
+
+const sampleAssets = [
+  { name: 'QACaptureTool-Setup-1.3.0-x64.exe.blockmap', browser_download_url: 'https://github.com/a/b/releases/download/v1.3.0/setup.blockmap', size: 123 },
+  { name: 'QACaptureTool-Portable-1.3.0-x64.exe', browser_download_url: 'https://github.com/a/b/releases/download/v1.3.0/portable.exe', size: 90000000 },
+  { name: 'QACaptureTool-Setup-1.3.0-x64.exe', browser_download_url: 'https://github.com/a/b/releases/download/v1.3.0/setup.exe', size: 88000000 }
+];
+const pickedSetup = updateService.selectReleaseAsset(sampleAssets, 'installed', 'x64');
+assert.strictEqual(pickedSetup.selected.name, 'QACaptureTool-Setup-1.3.0-x64.exe');
+const pickedPortable = updateService.selectReleaseAsset(sampleAssets, 'portable', 'x64');
+assert.strictEqual(pickedPortable.selected.name, 'QACaptureTool-Portable-1.3.0-x64.exe');
+
+const psScript = updateService.buildPowerShellUpdateScript();
+assert.ok(psScript.includes('[1/4]'), 'PowerShell updater script must have step 1');
+assert.ok(psScript.includes('[2/4]'), 'PowerShell updater script must have step 2');
+assert.ok(psScript.includes('[3/4]'), 'PowerShell updater script must have step 3');
+assert.ok(psScript.includes('[4/4]'), 'PowerShell updater script must have step 4');
+assert.ok(psScript.includes('Test-SafeAppFolder'), 'PowerShell updater script must include path safety guard');
+
+// Verify PowerShell script parses with zero syntax errors on Windows
+if (process.platform === 'win32') {
+  const { execFileSync } = require('child_process');
+  const tmpPsPath = path.join(__dirname, '../temp_test_updater.ps1');
+  fs.writeFileSync(tmpPsPath, `\uFEFF${psScript}`, 'utf8');
+  try {
+    const parseCmd = `$errors = $null; $tokens = $null; [void][System.Management.Automation.Language.Parser]::ParseFile('${tmpPsPath.replace(/'/g, "''")}', [ref]$tokens, [ref]$errors); if ($errors.Count -gt 0) { $errors | ForEach-Object { Write-Error $_.ToString() }; exit 1 }`;
+    execFileSync('powershell.exe', ['-NoProfile', '-Command', parseCmd], { stdio: 'pipe' });
+  } finally {
+    try { fs.unlinkSync(tmpPsPath); } catch (_) {}
+  }
+}
+
+const updaterI18nKeys = [
+  'updatesTitle', 'chkAutoCheckUpdates', 'btnCheckUpdates', 'updateChecking',
+  'updateUpToDate', 'updateAvailableShort', 'updateCheckError', 'headerUpdateBtn',
+  'modalUpdateTitle', 'updateCurrentLabel', 'updateNewLabel', 'updateModeInstalled',
+  'updateModePortable', 'updateModeDev', 'updateReleaseNotesLabel', 'updateNoNotes',
+  'updateProcessTitle', 'updateStep1', 'updateStep2', 'updateStep3', 'updateStep4',
+  'updateKeepConfigLabel', 'updateKeepConfigHint', 'btnViewReleaseGithub',
+  'btnUpdateLater', 'btnCancelDownload', 'btnDownloadAndInstall', 'updateDownloading',
+  'updatePreparingInstall', 'updateLaunchingInstaller', 'updateRecordingBlocked',
+  'updateNoAssetError', 'updateDownloadCancelled'
+];
+['en', 'pt-BR', 'es'].forEach(lang => {
+  const i18nInst = new I18nManager(lang);
+  updaterI18nKeys.forEach(key => {
+    assert.notStrictEqual(i18nInst.t(key), key, `Updater i18n key '${key}' must be translated in ${lang}`);
+  });
+});
+console.log('✓ Application Auto-Updater service, PowerShell syntax, and i18n verified.');
 
 console.log('--- ALL QACAPTURETOOL TESTS PASSED! ---');

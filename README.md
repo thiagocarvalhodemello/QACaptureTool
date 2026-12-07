@@ -1,7 +1,7 @@
 # QACaptureTool 🐛
 ### DEFECT & SCREEN STUDIO
 **Author & Lead Developer:** Thiago Carvalho de Mello  
-**Current Version:** `1.2.0`  
+**Current Version:** `1.3.0`  
 **License:** GNU GPL v3.0  
 
 ![QA Bug Emblem](assets/icons/bug-icon.svg)
@@ -46,13 +46,18 @@
   - `F11`: Instant Defect Screenshot
   - `Ctrl + Shift + D`: Open / Close Draw / Steps Canvas (`Desenho / Passos`)
   - `Ctrl + Shift + L`: Trigger Mouse Pointer Locator
+- 🔄 **Automatic Version Updater & Clean Reinstall**:
+  - Automatically checks GitHub Releases on startup and alerts you when a new version is available.
+  - Downloads the matching Windows release (`Setup` or `Portable`), closes the app cleanly, uninstalls the previous version, clears stale system caches/leftovers without touching your recordings, and installs + launches the new release.
+- 📂 **Library Management & Evidence Renaming**:
+  - Quick-action toolbar and row buttons with icons (**Open**, **Show**, **Rename**, **Share**, **Delete**) plus safe renaming that keeps companion `.md`/`.json` defect reports and `.vtt`/`.srt` captions synchronized.
 
 ---
 
 ## 🚀 Installation & Running
 
 ### Option 1: Running the Windows Executable (.exe)
-1. Download `QACaptureTool-Portable-1.2.0-x64.exe` (portable, no installation required) or `QACaptureTool-Setup-1.2.0-x64.exe` (Windows installer) from [GitHub Releases](https://github.com/thiagocarvalhodemello/QACaptureTool/releases) or `dist/`.
+1. Download `QACaptureTool-Portable-1.3.0-x64.exe` (portable, no installation required) or `QACaptureTool-Setup-1.3.0-x64.exe` (Windows installer) from [GitHub Releases](https://github.com/thiagocarvalhodemello/QACaptureTool/releases) or `dist/`.
 2. Double-click to launch or install.
 
 ### Option 2: Running from Source Code (Developers)
@@ -81,13 +86,13 @@ npm start
 # Build 64-bit Windows Portable & NSIS Setup Installer
 npm run build:win64
 
-# Build 64-bit portable executable only (dist/QACaptureTool-Portable-1.2.0-x64.exe)
+# Build 64-bit portable executable only (dist/QACaptureTool-Portable-1.3.0-x64.exe)
 npm run build:portable64
 
-# Build 32-bit (x86) portable executable only (dist/QACaptureTool-Portable-1.2.0-ia32.exe)
-npm run build:portable32
+# Build 64-bit NSIS setup installer only (dist/QACaptureTool-Setup-1.3.0-x64.exe)
+npm run build:setup64
 
-# Build all Windows installers and executables (x64 + ia32)
+# Alias for building all supported Windows targets (x64)
 npm run build:all-win
 ```
 
@@ -95,7 +100,7 @@ npm run build:all-win
 
 ## 📖 Documentation Directory
 
-- 📜 [Changelog](CHANGELOG.md) — Release history and `v1.2.0` highlights.
+- 📜 [Changelog](CHANGELOG.md) — Release history and `v1.3.0` highlights.
 - 📘 [Non-Technical User & Tester Guide](docs/USER_GUIDE.md) — Step-by-step instructions for QA teams.
 - 🏗️ [System Architecture Specification](docs/ARCHITECTURE.md) — Technical and IPC deep dive.
 - 🗺️ [Cross-Platform Roadmap](docs/CROSS_PLATFORM_ROADMAP.md) — macOS and Linux porting strategy.

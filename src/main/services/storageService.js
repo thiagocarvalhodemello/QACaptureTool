@@ -70,7 +70,8 @@ class StorageService {
           recording: { ...DEFAULT_CONFIG.recording, ...(parsed.recording || {}) },
           qa: { ...DEFAULT_CONFIG.qa, ...(parsed.qa || {}) },
           hotkeys: { ...DEFAULT_CONFIG.hotkeys, ...(parsed.hotkeys || {}) },
-          googleDrive: { ...DEFAULT_CONFIG.googleDrive, ...(parsed.googleDrive || {}) }
+          googleDrive: { ...DEFAULT_CONFIG.googleDrive, ...(parsed.googleDrive || {}) },
+          updates: { ...DEFAULT_CONFIG.updates, ...(parsed.updates || {}) }
         };
       }
     } catch (err) {
@@ -86,7 +87,8 @@ class StorageService {
       recording: { ...this.config.recording, ...(newConfig.recording || {}) },
       qa: { ...this.config.qa, ...(newConfig.qa || {}) },
       hotkeys: { ...this.config.hotkeys, ...(newConfig.hotkeys || {}) },
-      googleDrive: { ...this.config.googleDrive, ...(newConfig.googleDrive || {}) }
+      googleDrive: { ...this.config.googleDrive, ...(newConfig.googleDrive || {}) },
+      updates: { ...this.config.updates, ...(newConfig.updates || {}) }
     };
     try {
       this.ensureDirectory(this.userDataPath);
@@ -190,6 +192,50 @@ class StorageService {
       return { success: false, error: 'File does not exist' };
     } catch (err) {
       console.error('Failed to delete recording:', err);
+      return { success: false, error: err.message };
+    }
+  }
+
+  renameRecording(filePath, newName) {
+    try {
+      const cleanPath = path.resolve(path.normalize(filePath));
+      if (!fs.existsSync(cleanPath)) {
+        return { success: false, error: 'File does not exist.' };
+      }
+
+      if (typeof newName !== 'string') {
+        return { success: false, error: 'Invalid file name.' };
+      }
+
+      const ext = path.extname(cleanPath);
+      let base = newName
+        .replace(/[<>:"/\\|?*\x00-\x1f]/g, '')
+        .replace(/[. ]+$/g, '')
+        .trim();
+
+      if (ext && base.toLowerCase().endsWith(ext.toLowerCase())) {
+        base = base.slice(0, -ext.length).replace(/[. ]+$/g, '').trim();
+      }
+
+      if (!base) {
+        return { success: false, error: 'Please enter a valid file name.' };
+      }
+
+      const finalName = `${base}${ext}`;
+      const newPath = path.join(path.dirname(cleanPath), finalName);
+
+      if (newPath === cleanPath) {
+        return { success: true, newPath, newFilename: finalName };
+      }
+
+      if (fs.existsSync(newPath) && newPath.toLowerCase() !== cleanPath.toLowerCase()) {
+        return { success: false, error: 'A file with this name already exists.' };
+      }
+
+      fs.renameSync(cleanPath, newPath);
+      return { success: true, newPath, newFilename: finalName };
+    } catch (err) {
+      console.error('Failed to rename recording:', err);
       return { success: false, error: err.message };
     }
   }

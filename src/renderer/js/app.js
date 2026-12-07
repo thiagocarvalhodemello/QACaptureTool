@@ -38,6 +38,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   const chkIncludeTelemetry = document.getElementById('chkIncludeTelemetry');
   const chkGenerateCaptions = document.getElementById('chkGenerateCaptions');
   const chkHideDuringRecording = document.getElementById('chkHideDuringRecording');
+  const chkAutoCheckUpdates = document.getElementById('chkAutoCheckUpdates');
   const fpsBadge = document.getElementById('fpsBadge');
 
   // Video & Audio Settings Elements
@@ -143,6 +144,11 @@ document.addEventListener('DOMContentLoaded', async () => {
         screenshot: hkScreenshot?.value || 'F11',
         toggleDrawing: hkDrawing?.value || 'Ctrl+Shift+D',
         pointerLocator: hkPointerLocator?.value || 'Ctrl+Shift+L'
+      },
+      updates: {
+        ...appConfig.updates,
+        autoCheck: chkAutoCheckUpdates ? chkAutoCheckUpdates.checked : (appConfig.updates?.autoCheck !== false),
+        keepUserConfig: appConfig.updates?.keepUserConfig !== false
       }
     };
   }
@@ -230,6 +236,10 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
   if (chkHideDuringRecording) {
     chkHideDuringRecording.checked = Boolean(appConfig.recording?.hideDuringRecording);
+  }
+  if (chkAutoCheckUpdates) {
+    chkAutoCheckUpdates.checked = appConfig.updates?.autoCheck !== false;
+    chkAutoCheckUpdates.addEventListener('change', () => scheduleAutoSave());
   }
 
   // Restore Video & Audio Settings values from config
@@ -1315,10 +1325,26 @@ document.addEventListener('DOMContentLoaded', async () => {
               </div>
             </div>
             <div class="item-actions">
-              <button class="small-btn btn-open-file" data-index="${idx}" title="${i18n.t('ttOpenDefault')}">${i18n.t('btnOpen')}</button>
-              <button class="small-btn btn-reveal-file" data-index="${idx}" title="${i18n.t('ttShowFolder')}">${i18n.t('btnShow')}</button>
-              <button class="small-btn btn-share-file share-action-btn" data-index="${idx}" title="${i18n.t('ttShareFile')}">${i18n.t('btnShare')}</button>
-              <button class="small-btn btn-delete-file delete-action-btn" data-index="${idx}" title="${i18n.t('ttDeleteFile')}">${i18n.t('btnDelete')}</button>
+              <button class="small-btn btn-open-file" data-index="${idx}" title="${i18n.t('ttOpenDefault')}">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>
+                <span>${i18n.t('btnOpen')}</span>
+              </button>
+              <button class="small-btn btn-reveal-file" data-index="${idx}" title="${i18n.t('ttShowFolder')}">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg>
+                <span>${i18n.t('btnShow')}</span>
+              </button>
+              <button class="small-btn btn-rename-file rename-action-btn" data-index="${idx}" title="${i18n.t('ttRenameFile')}">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg>
+                <span>${i18n.t('btnRename')}</span>
+              </button>
+              <button class="small-btn btn-share-file share-action-btn" data-index="${idx}" title="${i18n.t('ttShareFile')}">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line></svg>
+                <span>${i18n.t('btnShare')}</span>
+              </button>
+              <button class="small-btn btn-delete-file delete-action-btn" data-index="${idx}" title="${i18n.t('ttDeleteFile')}">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
+                <span>${i18n.t('btnDelete')}</span>
+              </button>
             </div>
           </div>
         `;
@@ -1347,6 +1373,18 @@ document.addEventListener('DOMContentLoaded', async () => {
           const item = currentRecordings[idx];
           if (item && item.path) {
             window.qaAPI.showInFolder(item.path);
+          }
+        });
+      });
+
+      // Rename button: Opens Rename Modal
+      document.querySelectorAll('.btn-rename-file').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const idx = parseInt(btn.dataset.index, 10);
+          const item = currentRecordings[idx];
+          if (item && item.path) {
+            openRenameModal(item);
           }
         });
       });
@@ -1551,6 +1589,81 @@ document.addEventListener('DOMContentLoaded', async () => {
   btnOpenConnectDrive?.addEventListener('click', () => openConnectModal());
   btnCloseConnectModal?.addEventListener('click', closeConnectModal);
   btnCloseConnectModalX?.addEventListener('click', closeConnectModal);
+
+  // Rename File Modal
+  const modalRenameFile = document.getElementById('modalRenameFile');
+  const inputRenameFile = document.getElementById('inputRenameFile');
+  const renameFileExt = document.getElementById('renameFileExt');
+  const renameErrorMessage = document.getElementById('renameErrorMessage');
+  const btnConfirmRename = document.getElementById('btnConfirmRename');
+  const btnCancelRename = document.getElementById('btnCancelRename');
+  const btnCloseRenameModalX = document.getElementById('btnCloseRenameModalX');
+  let renameTargetItem = null;
+
+  function openRenameModal(item) {
+    renameTargetItem = item;
+    if (renameErrorMessage) renameErrorMessage.classList.add('hidden');
+    const dotIdx = item.filename.lastIndexOf('.');
+    const baseName = dotIdx > 0 ? item.filename.slice(0, dotIdx) : item.filename;
+    const ext = dotIdx > 0 ? item.filename.slice(dotIdx) : '';
+    if (inputRenameFile) inputRenameFile.value = baseName;
+    if (renameFileExt) renameFileExt.textContent = ext;
+    modalRenameFile?.classList.add('active');
+    setTimeout(() => {
+      inputRenameFile?.focus();
+      inputRenameFile?.select();
+    }, 30);
+  }
+
+  function closeRenameModal() {
+    modalRenameFile?.classList.remove('active');
+    renameTargetItem = null;
+  }
+
+  async function submitRename() {
+    if (!renameTargetItem) return;
+    const newName = inputRenameFile ? inputRenameFile.value.trim() : '';
+    if (!newName) {
+      if (renameErrorMessage) {
+        renameErrorMessage.textContent = i18n.t('errRenameEmpty');
+        renameErrorMessage.classList.remove('hidden');
+      }
+      return;
+    }
+    if (btnConfirmRename) btnConfirmRename.disabled = true;
+    try {
+      const res = await window.qaAPI.renameRecording(renameTargetItem.path, newName);
+      if (res && res.success) {
+        closeRenameModal();
+        await loadRecordingsLibrary();
+      } else if (renameErrorMessage) {
+        renameErrorMessage.textContent = (res && res.error) || 'Failed to rename file.';
+        renameErrorMessage.classList.remove('hidden');
+      }
+    } catch (err) {
+      if (renameErrorMessage) {
+        renameErrorMessage.textContent = err.message || 'Failed to rename file.';
+        renameErrorMessage.classList.remove('hidden');
+      }
+    } finally {
+      if (btnConfirmRename) btnConfirmRename.disabled = false;
+    }
+  }
+
+  btnConfirmRename?.addEventListener('click', submitRename);
+  btnCancelRename?.addEventListener('click', closeRenameModal);
+  btnCloseRenameModalX?.addEventListener('click', closeRenameModal);
+  modalRenameFile?.addEventListener('click', (e) => {
+    if (e.target === modalRenameFile) closeRenameModal();
+  });
+  inputRenameFile?.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      submitRename();
+    } else if (e.key === 'Escape') {
+      closeRenameModal();
+    }
+  });
 
   // Continue with Google (Direct Browser OAuth Loopback + Persistent Token)
   const oauthConfigDetails = document.getElementById('oauthConfigDetails');
@@ -1876,6 +1989,308 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   // Initial Google Drive UI status
   await updateGDriveStatusUI();
+
+  // Application Auto-Updater & Version Check
+  const btnHeaderUpdate = document.getElementById('btnHeaderUpdate');
+  const headerUpdateLabel = document.getElementById('headerUpdateLabel');
+  const btnGeneralCheckUpdates = document.getElementById('btnGeneralCheckUpdates');
+  const generalUpdateStatus = document.getElementById('generalUpdateStatus');
+  const btnAboutCheckUpdates = document.getElementById('btnAboutCheckUpdates');
+  const aboutUpdateStatus = document.getElementById('aboutUpdateStatus');
+  const aboutVersionTag = document.getElementById('aboutVersionTag');
+
+  const modalAppUpdate = document.getElementById('modalAppUpdate');
+  const btnCloseUpdateModalX = document.getElementById('btnCloseUpdateModalX');
+  const updateCurrentVer = document.getElementById('updateCurrentVer');
+  const updateLatestVer = document.getElementById('updateLatestVer');
+  const updatePackageMeta = document.getElementById('updatePackageMeta');
+  const updateReleaseNotes = document.getElementById('updateReleaseNotes');
+  const chkUpdateKeepConfig = document.getElementById('chkUpdateKeepConfig');
+  const updateProgressContainer = document.getElementById('updateProgressContainer');
+  const updateProgressStatus = document.getElementById('updateProgressStatus');
+  const updateProgressFill = document.getElementById('updateProgressFill');
+  const updateProgressDetail = document.getElementById('updateProgressDetail');
+  const updateErrorMessage = document.getElementById('updateErrorMessage');
+  const btnOpenUpdateRelease = document.getElementById('btnOpenUpdateRelease');
+  const btnCancelUpdate = document.getElementById('btnCancelUpdate');
+  const btnStartUpdate = document.getElementById('btnStartUpdate');
+
+  let latestUpdateInfo = null;
+  let isCheckingUpdates = false;
+  let isDownloadingUpdate = false;
+  let isInstallingUpdate = false;
+
+  function formatMegabytes(bytes) {
+    if (!bytes || bytes <= 0) return '';
+    return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+  }
+
+  function setInlineUpdateStatus(text, stateClass = '') {
+    [generalUpdateStatus, aboutUpdateStatus].forEach((el) => {
+      if (!el) return;
+      el.textContent = text;
+      el.classList.remove('ok', 'available', 'error');
+      if (stateClass) el.classList.add(stateClass);
+    });
+  }
+
+  function resetUpdateModalProgress() {
+    updateProgressContainer?.classList.add('hidden');
+    if (updateProgressFill) updateProgressFill.style.width = '0%';
+    if (updateProgressStatus) updateProgressStatus.textContent = '';
+    if (updateProgressDetail) updateProgressDetail.textContent = '';
+    updateErrorMessage?.classList.add('hidden');
+    if (updateErrorMessage) updateErrorMessage.textContent = '';
+    if (btnStartUpdate) btnStartUpdate.disabled = false;
+    if (btnCancelUpdate) btnCancelUpdate.textContent = i18n.t('btnUpdateLater');
+  }
+
+  function openUpdateModal(info) {
+    if (!info || !modalAppUpdate) return;
+    latestUpdateInfo = info;
+    if (!isDownloadingUpdate && !isInstallingUpdate) {
+      resetUpdateModalProgress();
+    }
+
+    if (updateCurrentVer) updateCurrentVer.textContent = `v${info.currentVersion}`;
+    if (updateLatestVer) updateLatestVer.textContent = `v${info.latestVersion}`;
+
+    const modeKey = info.installMode === 'portable'
+      ? 'updateModePortable'
+      : (info.installMode === 'dev' ? 'updateModeDev' : 'updateModeInstalled');
+    const assetName = info.selectedAsset?.name || 'Windows Release (.exe)';
+    const assetSize = info.selectedAsset?.size ? ` • ${formatMegabytes(info.selectedAsset.size)}` : '';
+    if (updatePackageMeta) {
+      updatePackageMeta.textContent = `${i18n.t(modeKey)} • ${assetName}${assetSize}`;
+    }
+
+    if (updateReleaseNotes) {
+      const notes = (info.releaseNotes || '').trim();
+      updateReleaseNotes.textContent = notes || i18n.t('updateNoNotes');
+    }
+
+    if (chkUpdateKeepConfig) {
+      chkUpdateKeepConfig.checked = appConfig.updates?.keepUserConfig !== false;
+    }
+
+    modalAppUpdate.classList.add('active');
+  }
+
+  async function closeUpdateModal() {
+    if (isInstallingUpdate) return;
+    if (isDownloadingUpdate && window.qaAPI?.cancelAppUpdateDownload) {
+      await window.qaAPI.cancelAppUpdateDownload().catch(() => {});
+      isDownloadingUpdate = false;
+    }
+    resetUpdateModalProgress();
+    modalAppUpdate?.classList.remove('active');
+  }
+
+  async function checkForAppUpdates({ manual = false } = {}) {
+    if (isCheckingUpdates || !window.qaAPI?.checkForUpdates) return null;
+    isCheckingUpdates = true;
+    if (btnGeneralCheckUpdates) btnGeneralCheckUpdates.disabled = true;
+    if (btnAboutCheckUpdates) btnAboutCheckUpdates.disabled = true;
+    if (manual) {
+      setInlineUpdateStatus(i18n.t('updateChecking'));
+    }
+
+    try {
+      const res = await window.qaAPI.checkForUpdates();
+      if (res && res.success) {
+        if (res.updateAvailable) {
+          latestUpdateInfo = res;
+          setInlineUpdateStatus(`${i18n.t('updateAvailableShort')}: v${res.latestVersion}`, 'available');
+          if (headerUpdateLabel) headerUpdateLabel.textContent = `v${res.latestVersion}`;
+          btnHeaderUpdate?.classList.remove('hidden');
+          openUpdateModal(res);
+        } else {
+          btnHeaderUpdate?.classList.add('hidden');
+          setInlineUpdateStatus(manual ? `✓ ${i18n.t('updateUpToDate')} (v${res.currentVersion})` : '', manual ? 'ok' : '');
+        }
+      } else if (manual) {
+        const msg = res?.error ? `${i18n.t('updateCheckError')}: ${res.error}` : i18n.t('updateCheckError');
+        setInlineUpdateStatus(msg, 'error');
+      }
+      return res;
+    } catch (err) {
+      if (manual) {
+        setInlineUpdateStatus(`${i18n.t('updateCheckError')}: ${err.message || ''}`, 'error');
+      }
+      return null;
+    } finally {
+      isCheckingUpdates = false;
+      if (btnGeneralCheckUpdates) btnGeneralCheckUpdates.disabled = false;
+      if (btnAboutCheckUpdates) btnAboutCheckUpdates.disabled = false;
+    }
+  }
+
+  if (window.qaAPI?.getAppUpdateInfo) {
+    try {
+      const appInfo = await window.qaAPI.getAppUpdateInfo();
+      if (appInfo && appInfo.currentVersion && aboutVersionTag) {
+        aboutVersionTag.textContent = `Version ${appInfo.currentVersion} (Windows Release)`;
+      }
+    } catch (_) {}
+  }
+
+  if (window.qaAPI?.onUpdateProgress) {
+    window.qaAPI.onUpdateProgress((progress) => {
+      if (!progress) return;
+      updateProgressContainer?.classList.remove('hidden');
+      if (progress.phase === 'downloading') {
+        const pct = Number(progress.percent) || 0;
+        if (updateProgressFill) updateProgressFill.style.width = `${pct}%`;
+        if (updateProgressStatus) {
+          updateProgressStatus.textContent = `${i18n.t('updateDownloading')} (${pct}%)`;
+        }
+        const dlMb = formatMegabytes(progress.downloadedBytes) || '0.00 MB';
+        const totMb = progress.totalBytes ? ` / ${formatMegabytes(progress.totalBytes)}` : '';
+        const speedMb = progress.speedBps ? ` • ${(progress.speedBps / (1024 * 1024)).toFixed(2)} MB/s` : '';
+        if (updateProgressDetail) {
+          updateProgressDetail.textContent = `${dlMb}${totMb}${speedMb}`;
+        }
+      } else if (progress.phase === 'downloaded') {
+        if (updateProgressFill) updateProgressFill.style.width = '100%';
+        if (updateProgressStatus) updateProgressStatus.textContent = i18n.t('updatePreparingInstall');
+      }
+    });
+  }
+
+  btnHeaderUpdate?.addEventListener('click', () => {
+    if (latestUpdateInfo) openUpdateModal(latestUpdateInfo);
+    else checkForAppUpdates({ manual: true });
+  });
+  btnGeneralCheckUpdates?.addEventListener('click', () => checkForAppUpdates({ manual: true }));
+  btnAboutCheckUpdates?.addEventListener('click', () => checkForAppUpdates({ manual: true }));
+  btnCloseUpdateModalX?.addEventListener('click', closeUpdateModal);
+  btnCancelUpdate?.addEventListener('click', closeUpdateModal);
+  modalAppUpdate?.addEventListener('click', (e) => {
+    if (e.target === modalAppUpdate) closeUpdateModal();
+  });
+
+  btnOpenUpdateRelease?.addEventListener('click', () => {
+    const targetUrl = latestUpdateInfo?.releaseUrl || latestUpdateInfo?.repoUrl;
+    if (targetUrl && window.qaAPI?.openExternalUrl) {
+      window.qaAPI.openExternalUrl(targetUrl);
+    }
+  });
+
+  btnStartUpdate?.addEventListener('click', async () => {
+    if (isDownloadingUpdate || isInstallingUpdate) return;
+    if (updateErrorMessage) updateErrorMessage.classList.add('hidden');
+
+    if (captureEngine && captureEngine.isRecording) {
+      if (updateErrorMessage) {
+        updateErrorMessage.textContent = i18n.t('updateRecordingBlocked');
+        updateErrorMessage.classList.remove('hidden');
+      }
+      return;
+    }
+
+    const asset = latestUpdateInfo?.selectedAsset;
+    if (!asset || !asset.downloadUrl) {
+      if (updateErrorMessage) {
+        updateErrorMessage.textContent = i18n.t('updateNoAssetError');
+        updateErrorMessage.classList.remove('hidden');
+      }
+      return;
+    }
+
+    isDownloadingUpdate = true;
+    btnStartUpdate.disabled = true;
+    if (btnCancelUpdate) btnCancelUpdate.textContent = i18n.t('btnCancelDownload');
+    updateProgressContainer?.classList.remove('hidden');
+    if (updateProgressStatus) updateProgressStatus.textContent = i18n.t('updateDownloading');
+    if (updateProgressFill) updateProgressFill.style.width = '0%';
+    if (updateProgressDetail) updateProgressDetail.textContent = '';
+
+    try {
+      const dlRes = await window.qaAPI.downloadAppUpdate({
+        downloadUrl: asset.downloadUrl,
+        fileName: asset.name,
+        expectedSize: asset.size || 0
+      });
+
+      isDownloadingUpdate = false;
+
+      if (!dlRes || !dlRes.success) {
+        btnStartUpdate.disabled = false;
+        if (btnCancelUpdate) btnCancelUpdate.textContent = i18n.t('btnUpdateLater');
+        if (dlRes && dlRes.cancelled) {
+          resetUpdateModalProgress();
+          if (updateErrorMessage) {
+            updateErrorMessage.textContent = i18n.t('updateDownloadCancelled');
+            updateErrorMessage.classList.remove('hidden');
+          }
+        } else if (updateErrorMessage) {
+          updateErrorMessage.textContent = (dlRes && dlRes.error) || i18n.t('updateCheckError');
+          updateErrorMessage.classList.remove('hidden');
+        }
+        return;
+      }
+
+      isInstallingUpdate = true;
+      if (btnCancelUpdate) btnCancelUpdate.disabled = true;
+      if (btnCloseUpdateModalX) btnCloseUpdateModalX.disabled = true;
+      const keepUserConfig = chkUpdateKeepConfig ? chkUpdateKeepConfig.checked : true;
+
+      if (window.qaAPI?.saveConfig) {
+        await window.qaAPI.saveConfig({
+          updates: {
+            ...(appConfig.updates || {}),
+            autoCheck: chkAutoCheckUpdates ? chkAutoCheckUpdates.checked : true,
+            keepUserConfig
+          }
+        }).catch(() => {});
+      }
+
+      if (updateProgressStatus) {
+        updateProgressStatus.textContent = i18n.t('updateLaunchingInstaller');
+      }
+
+      const instRes = await window.qaAPI.installAppUpdate({
+        filePath: dlRes.filePath,
+        targetFileName: asset.name,
+        keepUserConfig,
+        latestVersion: latestUpdateInfo.latestVersion
+      });
+
+      if (!instRes || !instRes.success) {
+        isInstallingUpdate = false;
+        btnStartUpdate.disabled = false;
+        if (btnCancelUpdate) {
+          btnCancelUpdate.disabled = false;
+          btnCancelUpdate.textContent = i18n.t('btnUpdateLater');
+        }
+        if (btnCloseUpdateModalX) btnCloseUpdateModalX.disabled = false;
+        if (updateErrorMessage) {
+          updateErrorMessage.textContent = (instRes && instRes.error) || 'Failed to launch clean installer.';
+          updateErrorMessage.classList.remove('hidden');
+        }
+      }
+    } catch (err) {
+      isDownloadingUpdate = false;
+      isInstallingUpdate = false;
+      btnStartUpdate.disabled = false;
+      if (btnCancelUpdate) {
+        btnCancelUpdate.disabled = false;
+        btnCancelUpdate.textContent = i18n.t('btnUpdateLater');
+      }
+      if (btnCloseUpdateModalX) btnCloseUpdateModalX.disabled = false;
+      if (updateErrorMessage) {
+        updateErrorMessage.textContent = err.message || 'Unexpected error during update.';
+        updateErrorMessage.classList.remove('hidden');
+      }
+    }
+  });
+
+  // Check for updates automatically at startup
+  setTimeout(() => {
+    if (appConfig.updates?.autoCheck !== false) {
+      checkForAppUpdates({ manual: false });
+    }
+  }, 1500);
 
   // Initial load
   await refreshSources();

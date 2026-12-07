@@ -2,6 +2,24 @@
 
 All notable changes to **QACaptureTool** are documented in this file.
 
+## [1.3.0] - 2026-12-07
+
+### Added
+- **Automatic GitHub Version Updater & Clean Reinstall Pipeline (`src/main/services/updateService.js`, `src/renderer/index.html`, `src/renderer/js/app.js`)**:
+  - Automatically checks GitHub Releases (`thiagocarvalhodemello/QACaptureTool`) on every startup (configurable in **General → Application Updates**) and offers manual check buttons in **General** and **About** tabs.
+  - Displays a header update badge and an interactive update modal (`#modalAppUpdate`) comparing current vs. latest versions, showing release notes, install mode (`Setup` vs. `Portable`), and real-time download progress with cancel support.
+  - Executes a detached PowerShell clean-update pipeline (`apply-update.ps1`) that closes the app, cleanly uninstalls the previous NSIS version (or replaces the Portable binary), removes Electron runtime caches, stale shortcuts, registry remnants, and temporary installer leftovers (while never deleting user recordings and optionally preserving user settings), then installs and launches the new version automatically.
+  - Full `en`, `pt-BR`, and `es` translations for all updater dialogs and statuses.
+- **Library Rename & Action Icons (`src/main/services/storageService.js`, `src/renderer/index.html`, `src/renderer/js/app.js`)**:
+  - Added interactive **Rename** modal (`#modalRenameFile`) and `renameRecording()` backend support that safely renames evidence files along with companion `-Report.md`, `-Report.json`, `-Captions.vtt`, and `-Captions.srt` files.
+  - Added vector SVG icons to all Library row action buttons (**Open**, **Show**, **Rename**, **Share**, **Delete**) and toolbar actions (**Refresh**, **Open Folder**).
+
+### Fixed
+- **Windows `x64` Build Targets (`package.json`, `README.md`, `docs/ARCHITECTURE.md`)**:
+  - Restricted `build.win.target` (`portable` and `nsis`) and build scripts to `x64`, eliminating Electron 45 `win32-ia32` HTTP 404 build errors.
+- **External Link Opening (`src/main/index.js`)**:
+  - Added missing `shell` import from `electron` so `openExternalUrlSafe()` opens release and documentation links natively via `shell.openExternal`.
+
 ## [1.2.0] - 2026-12-07
 
 ### Added

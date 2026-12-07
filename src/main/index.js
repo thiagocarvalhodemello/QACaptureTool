@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Thiago Carvalho de Mello
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-const { app, BrowserWindow, ipcMain, desktopCapturer, dialog, screen, session, Tray, Menu } = require('electron');
+const { app, BrowserWindow, ipcMain, desktopCapturer, dialog, screen, session, Tray, Menu, shell } = require('electron');
 const path = require('path');
 const fs = require('fs');
 
@@ -53,6 +53,7 @@ const systemInfoService = require('./services/systemInfoService');
 const defectReportService = require('./services/defectReportService');
 const hotkeyManager = require('./services/hotkeyManager');
 const googleDriveService = require('./services/googleDriveService');
+const updateService = require('./services/updateService');
 
 // Optimize performance and ensure buttery fluidity during background recording
 app.commandLine.appendSwitch('disable-background-timer-throttling');
@@ -371,6 +372,7 @@ ipcMain.handle('system:telemetry', () => systemInfoService.getSystemTelemetry())
 // IPC: Storage & Files
 ipcMain.handle('storage:getRecordings', () => storageService.getRecordings());
 ipcMain.handle('storage:deleteRecording', (_event, filePath) => storageService.deleteRecording(filePath));
+ipcMain.handle('storage:renameRecording', (_event, { filePath, newName }) => storageService.renameRecording(filePath, newName));
 ipcMain.handle('storage:openFolder', () => storageService.openOutputFolder());
 ipcMain.handle('storage:openFile', async (_event, filePath) => await storageService.openFile(filePath));
 ipcMain.handle('storage:showInFolder', (_event, filePath) => storageService.showInFolder(filePath));
@@ -412,6 +414,44 @@ async function openExternalUrlSafe(targetUrl) {
 
 ipcMain.handle('shell:openExternal', async (_event, targetUrl) => {
   return await openExternalUrlSafe(targetUrl);
+});
+
+// IPC: Application Auto-Updater (GitHub Releases + Clean Install Pipeline)
+ipcMain.handle('updater:getInfo', () => {
+  return {
+    currentVersion: updateService.getCurrentVersion(),
+    ...updateService.detectInstallContext(),
+    repoSlug: updateService.getRepoSlug(),
+    repoUrl: updateService.getRepoUrl()
+  };
+});
+
+ipcMain.handle('updater:check', async () => {
+  return await updateService.checkForUpdates();
+});
+
+ipcMain.handle('updater:download', async (_event, params) => {
+  return await updateService.downloadUpdate(params, (progress) => {
+    const mainWin = getMainWindow();
+    if (mainWin && !mainWin.isDestroyed()) {
+      mainWin.webContents.send('updater:progress', progress);
+    }
+  });
+});
+
+ipcMain.handle('updater:cancelDownload', () => {
+  return updateService.cancelDownload();
+});
+
+ipcMain.handle('updater:install', (_event, params) => {
+  const res = updateService.prepareAndLaunchUpdate(params);
+  if (res && res.success) {
+    setTimeout(() => {
+      terminateAllProcesses();
+      app.quit();
+    }, 450);
+  }
+  return res;
 });
 
 ipcMain.handle('storage:saveBuffer', async (_event, { arrayBuffer, extension = 'webm', defectData = {} }) => {

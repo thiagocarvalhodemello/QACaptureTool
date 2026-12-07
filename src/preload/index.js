@@ -18,6 +18,7 @@ contextBridge.exposeInMainWorld('qaAPI', {
   // Output & Storage
   getRecordings: () => ipcRenderer.invoke('storage:getRecordings'),
   deleteRecording: (filePath) => ipcRenderer.invoke('storage:deleteRecording', filePath),
+  renameRecording: (filePath, newName) => ipcRenderer.invoke('storage:renameRecording', { filePath, newName }),
   openOutputFolder: () => ipcRenderer.invoke('storage:openFolder'),
   openFile: (filePath) => ipcRenderer.invoke('storage:openFile', filePath),
   showInFolder: (filePath) => ipcRenderer.invoke('storage:showInFolder', filePath),
@@ -32,6 +33,13 @@ contextBridge.exposeInMainWorld('qaAPI', {
   gdriveDisconnect: () => ipcRenderer.invoke('gdrive:disconnect'),
   gdriveUploadAndShare: (filePath) => ipcRenderer.invoke('gdrive:uploadAndShare', { filePath }),
   openExternalUrl: (url) => ipcRenderer.invoke('shell:openExternal', url),
+
+  // Application Auto-Updater
+  getAppUpdateInfo: () => ipcRenderer.invoke('updater:getInfo'),
+  checkForUpdates: () => ipcRenderer.invoke('updater:check'),
+  downloadAppUpdate: (params) => ipcRenderer.invoke('updater:download', params),
+  cancelAppUpdateDownload: () => ipcRenderer.invoke('updater:cancelDownload'),
+  installAppUpdate: (params) => ipcRenderer.invoke('updater:install', params),
 
   // Defect Reporting
   generateDefectReport: (data) => ipcRenderer.invoke('defect:generateReport', data),
@@ -78,5 +86,8 @@ contextBridge.exposeInMainWorld('qaAPI', {
   },
   onWindowBounds: (callback) => {
     ipcRenderer.on('cursor:windowBounds', (_event, bounds) => callback(bounds));
+  },
+  onUpdateProgress: (callback) => {
+    ipcRenderer.on('updater:progress', (_event, data) => callback(data));
   }
 });
