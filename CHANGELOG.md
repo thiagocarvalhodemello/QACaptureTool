@@ -2,6 +2,19 @@
 
 All notable changes to **QACaptureTool** are documented in this file.
 
+## [1.5.1] - 2026-12-08
+
+### Fixed
+- **Active Target Source Dropdown Horizontal Overflow (`src/renderer/css/components.css`, `src/renderer/css/main.css`, `src/renderer/js/app.js`)**:
+  - Constrained `.source-selection-bar`, `.custom-select`, `.app-main`, `.tab-content-container`, and `.tab-page` with `min-width: 0`, `overflow: hidden` / `overflow-x: hidden`, and `text-overflow: ellipsis` so long window titles never push `#btnRefreshSources` off-screen or spawn a horizontal scrollbar.
+  - Truncated `#selectSource` display labels at 85 characters while preserving the full source name and type in the native `title` tooltip.
+- **CI Lockfile Synchronization (`package.json`, `package-lock.json`)**:
+  - Synchronized `package.json` and `package-lock.json` versions (`1.5.1`), license (`GPL-3.0-or-later`), and `electron` / `electron-builder` ranges so `npm ci` runs cleanly in automated release workflows.
+
+### Security & CI
+- **Reproducible GitHub Actions Release Pipeline (`.github/workflows/release.yml`, `SECURITY.md`, `scripts/generate_checksums.js`)**:
+  - Added automated tag-triggered Windows `x64` release workflow recompiling `MouseHook.cs` from source, running `npm test`, generating `SHA256SUMS.txt`, and publishing signed GitHub Build Provenance Attestations, paired with security and SmartScreen verification documentation across `SECURITY.md`, `README.md`, `docs/ARCHITECTURE.md`, and `docs/USER_GUIDE.md`.
+
 ## [1.5.0] - 2026-12-08
 
 ### Added

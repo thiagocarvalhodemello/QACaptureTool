@@ -35,7 +35,7 @@ When running downloaded open-source `.exe` installers on Windows 10/11, Microsof
 Download `SHA256SUMS.txt` alongside the `.exe` from [GitHub Releases](https://github.com/thiagocarvalhodemello/QACaptureTool/releases) and run in PowerShell:
 
 ```powershell
-Get-FileHash .\QACaptureTool-Setup-1.5.0-x64.exe -Algorithm SHA256
+Get-FileHash .\QACaptureTool-Setup-1.5.1-x64.exe -Algorithm SHA256
 Get-Content .\SHA256SUMS.txt
 ```
 
@@ -45,7 +45,7 @@ Confirm the printed hash matches `SHA256SUMS.txt` character-for-character.
 Releases built by [`.github/workflows/release.yml`](.github/workflows/release.yml) include cryptographically signed GitHub **Build Provenance Attestations**. Using the [GitHub CLI (`gh`)](https://cli.github.com/):
 
 ```powershell
-gh attestation verify .\QACaptureTool-Setup-1.5.0-x64.exe --repo thiagocarvalhodemello/QACaptureTool
+gh attestation verify .\QACaptureTool-Setup-1.5.1-x64.exe --repo thiagocarvalhodemello/QACaptureTool
 ```
 
 ### 3. Build Completely from Source

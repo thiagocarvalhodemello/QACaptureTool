@@ -263,6 +263,10 @@
   display: flex;
   align-items: center;
   gap: 10px;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  overflow: hidden;
   margin-bottom: 16px;
   background-color: var(--bg-secondary);
   padding: 8px 12px;
@@ -277,8 +281,19 @@
   white-space: nowrap;
 }
 
+.source-selection-bar .field-label,
+.source-selection-bar .small-btn {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
 .custom-select {
   flex: 1;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   background-color: var(--bg-darkest);
   border: 1px solid var(--border-color);
   border-radius: var(--radius-sm);
@@ -286,6 +301,12 @@
   padding: 6px 10px;
   font-size: 13px;
   outline: none;
+}
+
+.source-selection-bar .custom-select {
+  flex: 1 1 0%;
+  width: 0;
+  min-width: 0;
 }
 
 .custom-select:focus {

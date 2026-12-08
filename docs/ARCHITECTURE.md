@@ -121,5 +121,7 @@ QACaptureTool enforces strict Chromium/Electron security boundaries:
 The application uses `electron-builder` to produce self-contained Windows distributions (explicitly excluding `src/temp/**` runtime config from `app.asar`):
 
 - **Windows 64-bit (x64)**:
-  - Portable Executable: `dist/QACaptureTool-Portable-1.5.0-x64.exe`
-  - NSIS Setup Installer: `dist/QACaptureTool-Setup-1.5.0-x64.exe`
+  - Portable Executable: `dist/QACaptureTool-Portable-1.5.1-x64.exe`
+  - NSIS Setup Installer: `dist/QACaptureTool-Setup-1.5.1-x64.exe`
+  - Release Integrity Manifest: `dist/SHA256SUMS.txt` generated via `npm run checksums` (`scripts/generate_checksums.js`)
+  - Automated CI & Provenance: [`.github/workflows/release.yml`](../.github/workflows/release.yml) compiles `MouseHook.cs` from source, runs `npm test`, packages Windows `x64` executables, generates `SHA256SUMS.txt`, and publishes GitHub Build Provenance Attestations

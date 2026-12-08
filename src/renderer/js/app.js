@@ -888,8 +888,12 @@ document.addEventListener('DOMContentLoaded', async () => {
 
       availableSources.forEach((src) => {
         const opt = document.createElement('option');
+        const kindLabel = src.id.startsWith('screen') ? 'Display' : 'Window';
+        const fullLabel = `${src.name} (${kindLabel})`;
+        const displayName = src.name.length > 85 ? `${src.name.slice(0, 82)}...` : src.name;
         opt.value = src.id;
-        opt.textContent = `${src.name} (${src.id.startsWith('screen') ? 'Display' : 'Window'})`;
+        opt.textContent = `${displayName} (${kindLabel})`;
+        opt.title = fullLabel;
         selectSource.appendChild(opt);
       });
 
@@ -906,6 +910,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
       selectedSource = targetSource;
       selectSource.value = selectedSource.id;
+      selectSource.title = `${selectedSource.name} (${selectedSource.id.startsWith('screen') ? 'Display' : 'Window'})`;
       await attachPreviewStream(selectedSource.id);
     } catch (e) {
       console.error('Error refreshing sources:', e);
@@ -940,6 +945,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const src = availableSources.find(s => s.id === e.target.value);
     if (src) {
       selectedSource = src;
+      selectSource.title = `${src.name} (${src.id.startsWith('screen') ? 'Display' : 'Window'})`;
       await attachPreviewStream(src.id);
     }
   });

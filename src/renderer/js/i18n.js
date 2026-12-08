@@ -307,7 +307,7 @@ const translations = {
     ttDeleteFile: "Delete file and reports",
 
     // About
-    aboutTagline: "Version 1.5.0 (Windows Release)",
+    aboutTagline: "Version 1.5.1 (Windows Release)",
     aboutDesc: "An open-source, high-precision screen recording and defect documentation suite engineered specifically for Software Quality Assurance and Test Engineering professionals.",
     aboutAuthorLabel: "Author & Lead Developer",
     aboutAuthorName: "Thiago Carvalho de Mello",
@@ -785,7 +785,7 @@ const translations = {
     ttDeleteFile: "Excluir arquivo e relatórios",
 
     // About
-    aboutTagline: "Versão 1.5.0 (Lançamento Windows)",
+    aboutTagline: "Versão 1.5.1 (Lançamento Windows)",
     aboutDesc: "Uma suíte de gravação de tela e documentação de defeitos de alta precisão, de código aberto, projetada especificamente para profissionais de Garantia de Qualidade (QA) e Engenharia de Testes.",
     aboutAuthorLabel: "Autor & Desenvolvedor Líder",
     aboutAuthorName: "Thiago Carvalho de Mello",
@@ -1263,7 +1263,7 @@ const translations = {
     ttDeleteFile: "Eliminar archivo e informes",
 
     // About
-    aboutTagline: "Versión 1.5.0 (Lanzamiento Windows)",
+    aboutTagline: "Versión 1.5.1 (Lanzamiento Windows)",
     aboutDesc: "Una suite de código abierto para grabación de pantalla y documentación de defectos de alta precisión, diseñada específicamente para profesionales de Control de Calidad (QA) e Ingeniería de Pruebas.",
     aboutAuthorLabel: "Autor y Desarrollador Líder",
     aboutAuthorName: "Thiago Carvalho de Mello",
