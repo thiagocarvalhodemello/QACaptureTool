@@ -307,7 +307,7 @@ const translations = {
     ttDeleteFile: "Delete file and reports",
 
     // About
-    aboutTagline: "Version 1.4.0 (Windows Release)",
+    aboutTagline: "Version 1.5.0 (Windows Release)",
     aboutDesc: "An open-source, high-precision screen recording and defect documentation suite engineered specifically for Software Quality Assurance and Test Engineering professionals.",
     aboutAuthorLabel: "Author & Lead Developer",
     aboutAuthorName: "Thiago Carvalho de Mello",
@@ -442,7 +442,42 @@ const translations = {
     qrBtnDownloadSvg: "Download SVG",
     qrEmptyPrompt: "Fill required fields",
     qrValidStatus: "Ready",
-    cgCopied: "✓ Copied!"
+    cgCopied: "✓ Copied!",
+
+    // Test Mass Data Manager
+    navTestMass: "Test Mass Data",
+    navSubTestMass: "Test Mass",
+    tmTitle: "Test Mass Data (1 item per line)",
+    tmDesc: "Organize lists of customers, products, test accounts, or codes (1 per line) and preview them with individual 1-click Copy buttons.",
+    tmBtnNewList: "+ New List",
+    tmBtnRenameList: "Rename",
+    tmBtnDeleteList: "Delete",
+    tmPromptNewList: "New list name:",
+    tmPromptRenameList: "Rename list to:",
+    tmConfirmDeleteList: "Delete list",
+    tmBtnSaveCat: "Save",
+    tmInputLabel: "List Data (1 item per line):",
+    tmInputPlaceholder: "Paste or type 1 item per line. Example:\nAlice Johnson\nProduct SKU-904\nVIP Customer | 12345678909",
+    tmSplitLabel: "Split Label | Value (or Excel Tab)",
+    tmBtnDedupe: "Remove Duplicates",
+    tmBtnImport: "Import .txt/.csv",
+    tmBtnClear: "Clear List",
+    tmConfirmClear: "Clear all items in this list?",
+    tmPreviewTitle: "Quick Copy Preview",
+    tmBtnCopyNext: "Copy Next",
+    tmBtnResetUsed: "Reset Used",
+    tmSearchPlaceholder: "Filter items...",
+    tmFilterAll: "All",
+    tmFilterPending: "Pending",
+    tmFilterUsed: "Used",
+    tmEmptyHint: "Add 1 item per line on the left to preview and copy items individually.",
+    tmNoMatchHint: "No items match the current filter.",
+    tmUsedLabel: "used",
+    tmItemsLabel: "items",
+    tmAllUsedMsg: "All items in this list are already marked as used.",
+    tmDedupedMsg: "Duplicates removed:",
+    tmResizerTooltip: "Drag horizontally to resize panels (double-click to reset)",
+    tmDragReorderHint: "Drag to reorder list"
   },
   
   "pt-BR": {
@@ -750,7 +785,7 @@ const translations = {
     ttDeleteFile: "Excluir arquivo e relatórios",
 
     // About
-    aboutTagline: "Versão 1.4.0 (Lançamento Windows)",
+    aboutTagline: "Versão 1.5.0 (Lançamento Windows)",
     aboutDesc: "Uma suíte de gravação de tela e documentação de defeitos de alta precisão, de código aberto, projetada especificamente para profissionais de Garantia de Qualidade (QA) e Engenharia de Testes.",
     aboutAuthorLabel: "Autor & Desenvolvedor Líder",
     aboutAuthorName: "Thiago Carvalho de Mello",
@@ -885,7 +920,42 @@ const translations = {
     qrBtnDownloadSvg: "Baixar SVG",
     qrEmptyPrompt: "Preencha os campos obrigatórios",
     qrValidStatus: "Pronto",
-    cgCopied: "✓ Copiado!"
+    cgCopied: "✓ Copiado!",
+
+    // Test Mass Data Manager
+    navTestMass: "Massa de Teste",
+    navSubTestMass: "Massa de Teste",
+    tmTitle: "Massa de Teste (1 item por linha)",
+    tmDesc: "Organize listas de clientes, produtos, usuários ou códigos (1 por linha) e visualize com botão individual de copiar e colar durante seus testes.",
+    tmBtnNewList: "+ Nova Lista",
+    tmBtnRenameList: "Renomear",
+    tmBtnDeleteList: "Excluir",
+    tmPromptNewList: "Nome da nova lista:",
+    tmPromptRenameList: "Renomear lista para:",
+    tmConfirmDeleteList: "Excluir a lista",
+    tmBtnSaveCat: "Salvar",
+    tmInputLabel: "Dados da Lista (1 por linha):",
+    tmInputPlaceholder: "Cole ou digite 1 item por linha. Ex.:\nJoão Silva\nProduto SKU-904\nCliente VIP | 12345678909",
+    tmSplitLabel: "Separar Rótulo | Valor (ou Tab do Excel)",
+    tmBtnDedupe: "Remover Duplicados",
+    tmBtnImport: "Importar .txt/.csv",
+    tmBtnClear: "Limpar Lista",
+    tmConfirmClear: "Limpar todos os itens desta lista?",
+    tmPreviewTitle: "Pré-visualização para Cópia Rápida",
+    tmBtnCopyNext: "Copiar Próximo",
+    tmBtnResetUsed: "Resetar Usados",
+    tmSearchPlaceholder: "Filtrar itens...",
+    tmFilterAll: "Todos",
+    tmFilterPending: "Pendentes",
+    tmFilterUsed: "Usados",
+    tmEmptyHint: "Digite ou cole 1 item por linha à esquerda para visualizar e copiar individualmente.",
+    tmNoMatchHint: "Nenhum item corresponde ao filtro atual.",
+    tmUsedLabel: "usados",
+    tmItemsLabel: "itens",
+    tmAllUsedMsg: "Todos os itens desta lista já foram copiados.",
+    tmDedupedMsg: "Duplicados removidos:",
+    tmResizerTooltip: "Arraste lateralmente para ajustar a largura dos painéis (duplo clique para restaurar)",
+    tmDragReorderHint: "Arraste para reordenar a lista"
   },
   
   es: {
@@ -1193,7 +1263,7 @@ const translations = {
     ttDeleteFile: "Eliminar archivo e informes",
 
     // About
-    aboutTagline: "Versión 1.4.0 (Lanzamiento Windows)",
+    aboutTagline: "Versión 1.5.0 (Lanzamiento Windows)",
     aboutDesc: "Una suite de código abierto para grabación de pantalla y documentación de defectos de alta precisión, diseñada específicamente para profesionales de Control de Calidad (QA) e Ingeniería de Pruebas.",
     aboutAuthorLabel: "Autor y Desarrollador Líder",
     aboutAuthorName: "Thiago Carvalho de Mello",
@@ -1328,7 +1398,42 @@ const translations = {
     qrBtnDownloadSvg: "Descargar SVG",
     qrEmptyPrompt: "Completa los campos obligatorios",
     qrValidStatus: "Listo",
-    cgCopied: "✓ ¡Copiado!"
+    cgCopied: "✓ ¡Copiado!",
+
+    // Test Mass Data Manager
+    navTestMass: "Datos de Prueba",
+    navSubTestMass: "Datos de Prueba",
+    tmTitle: "Masa de Prueba (1 por línea)",
+    tmDesc: "Organiza listas de clientes, productos, cuentas o códigos (1 por línea) y previsualiza con botón individual de copiar y pegar.",
+    tmBtnNewList: "+ Nueva Lista",
+    tmBtnRenameList: "Renombrar",
+    tmBtnDeleteList: "Eliminar",
+    tmPromptNewList: "Nombre de la nueva lista:",
+    tmPromptRenameList: "Renombrar lista a:",
+    tmConfirmDeleteList: "Eliminar la lista",
+    tmBtnSaveCat: "Guardar",
+    tmInputLabel: "Datos de la Lista (1 por línea):",
+    tmInputPlaceholder: "Pega o escribe 1 elemento por línea. Ej.:\nJuan Pérez\nProducto SKU-904\nCliente VIP | 12345678909",
+    tmSplitLabel: "Separar Etiqueta | Valor (o Tab de Excel)",
+    tmBtnDedupe: "Quitar Duplicados",
+    tmBtnImport: "Importar .txt/.csv",
+    tmBtnClear: "Limpiar Lista",
+    tmConfirmClear: "¿Limpiar todos los elementos de esta lista?",
+    tmPreviewTitle: "Vista Previa para Copia Rápida",
+    tmBtnCopyNext: "Copiar Siguiente",
+    tmBtnResetUsed: "Reiniciar Usados",
+    tmSearchPlaceholder: "Filtrar elementos...",
+    tmFilterAll: "Todos",
+    tmFilterPending: "Pendientes",
+    tmFilterUsed: "Usados",
+    tmEmptyHint: "Agrega 1 elemento por línea a la izquierda para previsualizar y copiar.",
+    tmNoMatchHint: "Ningún elemento coincide con el filtro actual.",
+    tmUsedLabel: "usados",
+    tmItemsLabel: "elementos",
+    tmAllUsedMsg: "Todos los elementos de esta lista ya fueron copiados.",
+    tmDedupedMsg: "Duplicados eliminados:",
+    tmResizerTooltip: "Arrastra lateralmente para ajustar el ancho de los paneles (doble clic para restablecer)",
+    tmDragReorderHint: "Arrastra para reordenar la lista"
   }
 };
 

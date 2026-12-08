@@ -137,6 +137,17 @@ Press **`Ctrl + Shift + D`** (or click **Draw / Steps** in the top bar) — **no
 
 ---
 
+## 📋 Test Mass Data Manager (`Massa de Teste`)
+
+Open **Test Mass Data** (`Massa de Teste`) directly in the left sidebar (above **Generators**):
+
+- **Customizable & Reorderable Lists**: Switch between **Clientes**, **Produtos**, **Usuários / Contas**, and **Códigos / Cupons**, create/rename/delete custom lists inline, or **drag and drop list tabs horizontally** to reorder them.
+- **1 Item Per Line & Excel/Pipe Splitting**: Type or paste values (1 per line), import `.txt`/`.csv` files, or remove duplicates in 1 click. Enable **Split `Label | Value` (or Excel Tab)** when each line has a description + value (e.g., `001 Customer Name | 12345678909`) so only the value is copied.
+- **Resizable Split Panels**: Drag the center vertical handle between **List Data** and **Quick Copy Preview** horizontally to adjust panel widths (double-click the handle to reset).
+- **Fast Individual Copy & Queue Tracking**: Click **Copy** on any item (or use **Copy Next** to walk through items sequentially without repeating used entries), filter by **All / Pending / Used**, or reset copied status anytime.
+
+---
+
 ## 🧪 Unified QA Generators Menu (`Geradores`)
 
 Click **Generators** (`Geradores`) in the left sidebar to expand its four 100% offline submenus:

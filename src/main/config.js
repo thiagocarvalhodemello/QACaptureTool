@@ -5,7 +5,7 @@ const path = require('path');
 const os = require('os');
 
 const DEFAULT_CONFIG = {
-  version: '1.4.0',
+  version: '1.5.0',
   language: 'en', // 'en', 'pt-BR', 'es'
   theme: 'light', // 'light' (default), 'warm-paper', 'arctic-mint', 'dark', 'midnight-indigo', 'nord-frost', 'dracula-neon', 'emerald-matrix'
   fontFamily: 'modern-sans', // 'modern-sans', 'geometric', 'tech-studio', 'developer-mono', 'editorial'
@@ -60,6 +60,15 @@ const DEFAULT_CONFIG = {
   updates: {
     autoCheck: true,
     keepUserConfig: true
+  },
+  testMass: {
+    activeCategoryId: 'clientes',
+    categories: [
+      { id: 'clientes', name: 'Clientes', rawText: '', splitLabel: false, usedValues: [] },
+      { id: 'produtos', name: 'Produtos', rawText: '', splitLabel: false, usedValues: [] },
+      { id: 'usuarios', name: 'Usuários / Contas', rawText: '', splitLabel: false, usedValues: [] },
+      { id: 'codigos', name: 'Códigos / Cupons', rawText: '', splitLabel: false, usedValues: [] }
+    ]
   },
   outputDirectory: path.join(os.homedir(), 'Videos', 'QACaptureTool')
 };

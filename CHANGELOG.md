@@ -2,6 +2,17 @@
 
 All notable changes to **QACaptureTool** are documented in this file.
 
+## [1.5.0] - 2026-12-08
+
+### Added
+- **Test Mass Data Manager (`Massa de Teste`, `src/renderer/js/testMassManager.js`)**:
+  - Dedicated top-level sidebar menu positioned directly above **Generators (`Geradores`)** with persistent storage in `qacapture_config.json` (`config.testMass`).
+  - Pre-configured lists (**Clientes**, **Produtos**, **Usuários / Contas**, **Códigos / Cupons**) plus Electron-safe inline editor (`#tmInlineCatEditor`) to create, rename, and delete custom lists, and **drag-and-drop pill reordering** persisted automatically.
+  - Enter or paste data (1 item per line) on the left or import `.txt`/`.csv`/`.tsv` files, with duplicate removal (`deduplicateText`) and optional **Split `Label | Value` (or Excel Tab)** parsing.
+  - Live quick-copy preview on the right with individual 1-click **Copy** buttons (and click-to-copy values), automatic used/copied tracking (`✓`), sequential **Copy Next**, **Reset Used**, instant text search, and status filter pills (*All*, *Pending*, *Used*).
+  - **Draggable vertical panel splitter** (`#tmSplitResizer`) between list input and preview with persisted width ratio (`localStorage.tmSplitLeftPct`) and double-click reset.
+  - Complete translations in `en`, `pt-BR`, and `es`.
+
 ## [1.4.0] - 2026-12-08
 
 ### Added

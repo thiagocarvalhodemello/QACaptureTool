@@ -1,7 +1,7 @@
 # QACaptureTool 🐛
 ### DEFECT & SCREEN STUDIO
 **Author & Lead Developer:** Thiago Carvalho de Mello  
-**Current Version:** `1.4.0`  
+**Current Version:** `1.5.0`  
 **License:** GNU GPL v3.0  
 
 ![QA Bug Emblem](assets/icons/bug-icon.svg)
@@ -24,6 +24,10 @@
 - ✏️ **Real-Time Bug Annotations, Shapes & Numbered Steps (Usable During Recording)**:
   - Press `Ctrl + Shift + D` or click **Draw / Steps** anytime — **before or during active recording** — across **all connected monitors**.
   - Single-line draggable toolbar with Freehand Pen, **Shapes & Colors menu** (**Rectangle**, **Circle**, **Triangle**, **Arrow**, color swatches + custom picker), and **Bug Step Badge** (`①`, `②`, `③`...) stamps captured directly into your recording.
+- 📋 **Test Mass Data Manager (`Massa de Teste`)** — Persistent 1-per-line QA Lists:
+  - Dedicated sidebar menu positioned right above **Generators** for quick access during manual testing.
+  - Organize **Customers**, **Products**, **Users / Accounts**, **Codes / Coupons**, and custom user lists with **drag-and-drop list reordering**, inline create/rename/delete, duplicate removal, and `.txt`/`.csv` file import.
+  - Instant live preview with optional `Label | Value` (or Excel Tab) splitting, **draggable horizontal split-pane divider** (persisted width), search/status filters (*All*, *Pending*, *Used*), automatic copied marker (`✓`), individual 1-click **Copy** buttons, and sequential **Copy Next**.
 - 🧪 **Unified QA Generators Menu (`Geradores` with Submenus)** — 100% Offline:
   - **Persons (`Pessoas`)** & **Companies (`Empresas`)**: 4Devs-style Brazilian test data (valid CPFs, CNPJs, RGs, IEs, DDD-matched phones, and **ViaCEP-verified real Correios CEPs**) with 1-click Copy, JSON, and Text export.
   - **Barcode Generator (`Código de Barras`)**: Supports `EAN-13`, `ISBN-13`, `EAN-8`, `UPC-A`, `Code 128`, `Code 39`, `ITF-14`, `ITF`, `Codabar`, and `MSI` with automatic check-digit calculation, random valid generator, `0°`/`90°`/`180°`/`270°` rotation, custom colors/transparent background, PNG clipboard copy, and PNG/SVG download.
@@ -57,7 +61,7 @@
 ## 🚀 Installation & Running
 
 ### Option 1: Running the Windows Executable (.exe)
-1. Download `QACaptureTool-Portable-1.4.0-x64.exe` (portable, no installation required) or `QACaptureTool-Setup-1.4.0-x64.exe` (Windows installer) from [GitHub Releases](https://github.com/thiagocarvalhodemello/QACaptureTool/releases) or `dist/`.
+1. Download `QACaptureTool-Portable-1.5.0-x64.exe` (portable, no installation required) or `QACaptureTool-Setup-1.5.0-x64.exe` (Windows installer) from [GitHub Releases](https://github.com/thiagocarvalhodemello/QACaptureTool/releases) or `dist/`.
 2. Double-click to launch or install.
 
 ### Option 2: Running from Source Code (Developers)
@@ -86,10 +90,10 @@ npm start
 # Build 64-bit Windows Portable & NSIS Setup Installer
 npm run build:win64
 
-# Build 64-bit portable executable only (dist/QACaptureTool-Portable-1.4.0-x64.exe)
+# Build 64-bit portable executable only (dist/QACaptureTool-Portable-1.5.0-x64.exe)
 npm run build:portable64
 
-# Build 64-bit NSIS setup installer only (dist/QACaptureTool-Setup-1.4.0-x64.exe)
+# Build 64-bit NSIS setup installer only (dist/QACaptureTool-Setup-1.5.0-x64.exe)
 npm run build:setup64
 
 # Alias for building all supported Windows targets (x64)
@@ -100,7 +104,7 @@ npm run build:all-win
 
 ## 📖 Documentation Directory
 
-- 📜 [Changelog](CHANGELOG.md) — Release history and `v1.4.0` highlights.
+- 📜 [Changelog](CHANGELOG.md) — Release history and `v1.5.0` highlights.
 - 📘 [Non-Technical User & Tester Guide](docs/USER_GUIDE.md) — Step-by-step instructions for QA teams.
 - 🏗️ [System Architecture Specification](docs/ARCHITECTURE.md) — Technical and IPC deep dive.
 - 🗺️ [Cross-Platform Roadmap](docs/CROSS_PLATFORM_ROADMAP.md) — macOS and Linux porting strategy.

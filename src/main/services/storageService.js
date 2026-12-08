@@ -71,7 +71,10 @@ class StorageService {
           qa: { ...DEFAULT_CONFIG.qa, ...(parsed.qa || {}) },
           hotkeys: { ...DEFAULT_CONFIG.hotkeys, ...(parsed.hotkeys || {}) },
           googleDrive: { ...DEFAULT_CONFIG.googleDrive, ...(parsed.googleDrive || {}) },
-          updates: { ...DEFAULT_CONFIG.updates, ...(parsed.updates || {}) }
+          updates: { ...DEFAULT_CONFIG.updates, ...(parsed.updates || {}) },
+          testMass: (parsed.testMass && Array.isArray(parsed.testMass.categories))
+            ? parsed.testMass
+            : DEFAULT_CONFIG.testMass
         };
       }
     } catch (err) {
@@ -88,7 +91,8 @@ class StorageService {
       qa: { ...this.config.qa, ...(newConfig.qa || {}) },
       hotkeys: { ...this.config.hotkeys, ...(newConfig.hotkeys || {}) },
       googleDrive: { ...this.config.googleDrive, ...(newConfig.googleDrive || {}) },
-      updates: { ...this.config.updates, ...(newConfig.updates || {}) }
+      updates: { ...this.config.updates, ...(newConfig.updates || {}) },
+      testMass: newConfig.testMass !== undefined ? newConfig.testMass : this.config.testMass
     };
     try {
       this.ensureDirectory(this.userDataPath);

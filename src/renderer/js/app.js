@@ -149,7 +149,8 @@ document.addEventListener('DOMContentLoaded', async () => {
         ...appConfig.updates,
         autoCheck: chkAutoCheckUpdates ? chkAutoCheckUpdates.checked : (appConfig.updates?.autoCheck !== false),
         keepUserConfig: appConfig.updates?.keepUserConfig !== false
-      }
+      },
+      testMass: appConfig.testMass
     };
   }
 
@@ -2385,6 +2386,486 @@ document.addEventListener('DOMContentLoaded', async () => {
       qrText.value = 'https://github.com/thiagocarvalhodemello/QACaptureTool';
     }
     renderQr();
+  }
+
+  // Test Mass Data Manager (1-per-line QA lists with individual copy/paste & used tracking)
+  if (window.TestMassManager) {
+    const tm = window.TestMassManager;
+    const tmCategoryTabs = document.getElementById('tmCategoryTabs');
+    const btnTmAddCategory = document.getElementById('btnTmAddCategory');
+    const btnTmRenameCategory = document.getElementById('btnTmRenameCategory');
+    const btnTmDeleteCategory = document.getElementById('btnTmDeleteCategory');
+    const tmInlineCatEditor = document.getElementById('tmInlineCatEditor');
+    const tmCatEditorLabel = document.getElementById('tmCatEditorLabel');
+    const tmCatNameInput = document.getElementById('tmCatNameInput');
+    const btnTmCatNameSave = document.getElementById('btnTmCatNameSave');
+    const btnTmCatNameCancel = document.getElementById('btnTmCatNameCancel');
+    const tmRawInput = document.getElementById('tmRawInput');
+    const tmSplitLabel = document.getElementById('tmSplitLabel');
+    const tmTotalBadge = document.getElementById('tmTotalBadge');
+    const btnTmDedupe = document.getElementById('btnTmDedupe');
+    const btnTmImportFile = document.getElementById('btnTmImportFile');
+    const tmFileInput = document.getElementById('tmFileInput');
+    const btnTmClearList = document.getElementById('btnTmClearList');
+    const tmFeedbackMsg = document.getElementById('tmFeedbackMsg');
+    const tmUsedCounter = document.getElementById('tmUsedCounter');
+    const btnTmCopyNext = document.getElementById('btnTmCopyNext');
+    const btnTmResetUsed = document.getElementById('btnTmResetUsed');
+    const tmSearchInput = document.getElementById('tmSearchInput');
+    const tmStatusFilters = document.getElementById('tmStatusFilters');
+    const tmPreviewList = document.getElementById('tmPreviewList');
+
+    let testMassStore = tm.normalizeStore(appConfig.testMass);
+    let activeStatusFilter = 'all';
+    let inlineEditorMode = null; // 'add' | 'rename' | null
+
+    const getActiveCategory = () => {
+      return testMassStore.categories.find(c => c.id === testMassStore.activeCategoryId) || testMassStore.categories[0];
+    };
+
+    const persistTestMass = () => {
+      appConfig.testMass = testMassStore;
+      scheduleAutoSave();
+    };
+
+    const showTmFeedback = (msg, isError = false) => {
+      if (!tmFeedbackMsg) return;
+      tmFeedbackMsg.textContent = msg;
+      tmFeedbackMsg.classList.remove('hidden', 'ok', 'error');
+      tmFeedbackMsg.classList.add(isError ? 'error' : 'ok');
+      setTimeout(() => {
+        tmFeedbackMsg.classList.add('hidden');
+      }, 2800);
+    };
+
+    const closeInlineCatEditor = () => {
+      inlineEditorMode = null;
+      tmInlineCatEditor?.classList.add('hidden');
+      if (tmCatNameInput) tmCatNameInput.value = '';
+    };
+
+    const openInlineCatEditor = (mode) => {
+      inlineEditorMode = mode;
+      const active = getActiveCategory();
+      if (tmCatEditorLabel) {
+        tmCatEditorLabel.textContent = i18n.t(mode === 'rename' ? 'tmPromptRenameList' : 'tmPromptNewList');
+      }
+      if (tmCatNameInput) {
+        tmCatNameInput.value = mode === 'rename' && active ? active.name : '';
+      }
+      tmInlineCatEditor?.classList.remove('hidden');
+      setTimeout(() => {
+        tmCatNameInput?.focus();
+        tmCatNameInput?.select();
+      }, 20);
+    };
+
+    const commitInlineCatEditor = () => {
+      const name = (tmCatNameInput?.value || '').trim();
+      if (!name) return;
+      if (inlineEditorMode === 'add') {
+        const created = tm.createCategory(name, testMassStore.categories.map(c => c.id));
+        testMassStore.categories.push(created);
+        testMassStore.activeCategoryId = created.id;
+      } else if (inlineEditorMode === 'rename') {
+        const active = getActiveCategory();
+        if (active) active.name = name;
+      }
+      closeInlineCatEditor();
+      persistTestMass();
+      syncActiveCategoryInputs();
+      renderTestMassUI();
+    };
+
+    const syncActiveCategoryInputs = () => {
+      const active = getActiveCategory();
+      if (!active) return;
+      if (tmRawInput) tmRawInput.value = active.rawText || '';
+      if (tmSplitLabel) tmSplitLabel.checked = Boolean(active.splitLabel);
+    };
+
+    let draggedCatId = null;
+
+    const renderCategoryTabs = () => {
+      if (!tmCategoryTabs) return;
+      tmCategoryTabs.innerHTML = '';
+
+      const clearDropMarkers = () => {
+        tmCategoryTabs.querySelectorAll('.tm-cat-pill').forEach((el) => {
+          el.classList.remove('drag-over-left', 'drag-over-right');
+        });
+      };
+
+      testMassStore.categories.forEach((cat) => {
+        const count = tm.parseLines(cat.rawText, { splitLabel: cat.splitLabel }).length;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'tm-cat-pill';
+        btn.draggable = true;
+        btn.dataset.catId = cat.id;
+        btn.title = i18n.t('tmDragReorderHint');
+        if (cat.id === testMassStore.activeCategoryId) btn.classList.add('active');
+
+        const nameSpan = document.createElement('span');
+        nameSpan.textContent = cat.name;
+        const countSpan = document.createElement('span');
+        countSpan.className = 'tm-cat-count';
+        countSpan.textContent = String(count);
+
+        btn.appendChild(nameSpan);
+        btn.appendChild(countSpan);
+
+        btn.addEventListener('click', () => {
+          closeInlineCatEditor();
+          testMassStore.activeCategoryId = cat.id;
+          persistTestMass();
+          syncActiveCategoryInputs();
+          renderTestMassUI();
+        });
+
+        btn.addEventListener('dragstart', (e) => {
+          draggedCatId = cat.id;
+          btn.classList.add('is-dragging');
+          if (e.dataTransfer) {
+            e.dataTransfer.effectAllowed = 'move';
+            e.dataTransfer.setData('text/plain', cat.id);
+          }
+        });
+
+        btn.addEventListener('dragover', (e) => {
+          if (!draggedCatId || draggedCatId === cat.id) return;
+          e.preventDefault();
+          if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+          clearDropMarkers();
+          const rect = btn.getBoundingClientRect();
+          const isLeft = (e.clientX - rect.left) < rect.width / 2;
+          btn.classList.add(isLeft ? 'drag-over-left' : 'drag-over-right');
+        });
+
+        btn.addEventListener('dragleave', () => {
+          btn.classList.remove('drag-over-left', 'drag-over-right');
+        });
+
+        btn.addEventListener('drop', (e) => {
+          e.preventDefault();
+          const sourceId = draggedCatId || (e.dataTransfer && e.dataTransfer.getData('text/plain'));
+          clearDropMarkers();
+          if (!sourceId || sourceId === cat.id) return;
+          testMassStore.categories = tm.reorderCategories(testMassStore.categories, sourceId, cat.id);
+          draggedCatId = null;
+          persistTestMass();
+          renderCategoryTabs();
+        });
+
+        btn.addEventListener('dragend', () => {
+          draggedCatId = null;
+          btn.classList.remove('is-dragging');
+          clearDropMarkers();
+        });
+
+        tmCategoryTabs.appendChild(btn);
+      });
+
+      if (btnTmDeleteCategory) {
+        btnTmDeleteCategory.disabled = testMassStore.categories.length <= 1;
+      }
+    };
+
+    const copyItemValue = async (item, btnEl = null) => {
+      if (!item || !item.value) return;
+      const active = getActiveCategory();
+      try {
+        await navigator.clipboard.writeText(item.value);
+      } catch (err) {
+        console.warn('TestMass clipboard copy failed:', err);
+      }
+      if (active) {
+        if (!Array.isArray(active.usedValues)) active.usedValues = [];
+        if (!active.usedValues.includes(item.value)) {
+          active.usedValues.push(item.value);
+        }
+        persistTestMass();
+      }
+      if (btnEl) {
+        flashCodeGenButton(btnEl);
+      }
+      setTimeout(() => {
+        renderTestMassPreview();
+      }, btnEl ? 650 : 0);
+    };
+
+    const renderTestMassPreview = () => {
+      const active = getActiveCategory();
+      if (!active || !tmPreviewList) return;
+
+      const allItems = tm.parseLines(active.rawText, { splitLabel: active.splitLabel });
+      const usedSet = new Set(Array.isArray(active.usedValues) ? active.usedValues : []);
+      const usedCount = allItems.reduce((acc, it) => acc + (usedSet.has(it.value) ? 1 : 0), 0);
+
+      if (tmTotalBadge) {
+        tmTotalBadge.textContent = `${allItems.length} ${i18n.t('tmItemsLabel')}`;
+      }
+      if (tmUsedCounter) {
+        tmUsedCounter.textContent = `${usedCount} / ${allItems.length} ${i18n.t('tmUsedLabel')}`;
+      }
+
+      const filtered = tm.filterItems(allItems, {
+        query: tmSearchInput?.value || '',
+        status: activeStatusFilter,
+        usedSet
+      });
+
+      tmPreviewList.innerHTML = '';
+
+      if (allItems.length === 0) {
+        const empty = document.createElement('div');
+        empty.className = 'tm-empty-state';
+        empty.textContent = i18n.t('tmEmptyHint');
+        tmPreviewList.appendChild(empty);
+        return;
+      }
+
+      if (filtered.length === 0) {
+        const empty = document.createElement('div');
+        empty.className = 'tm-empty-state';
+        empty.textContent = i18n.t('tmNoMatchHint');
+        tmPreviewList.appendChild(empty);
+        return;
+      }
+
+      filtered.forEach((item) => {
+        const isUsed = usedSet.has(item.value);
+        const row = document.createElement('div');
+        row.className = 'tm-item-row';
+        row.dataset.tmIndex = String(item.index);
+        if (isUsed) row.classList.add('is-used');
+
+        const idxBadge = document.createElement('span');
+        idxBadge.className = 'tm-item-index';
+        idxBadge.textContent = `#${item.index + 1}`;
+        row.appendChild(idxBadge);
+
+        if (item.label) {
+          const lblPill = document.createElement('span');
+          lblPill.className = 'tm-item-label';
+          lblPill.title = item.label;
+          lblPill.textContent = item.label;
+          row.appendChild(lblPill);
+        }
+
+        const valEl = document.createElement('span');
+        valEl.className = 'tm-item-value';
+        valEl.title = item.value;
+        valEl.textContent = isUsed ? `✓ ${item.value}` : item.value;
+        row.appendChild(valEl);
+
+        const copyBtn = document.createElement('button');
+        copyBtn.type = 'button';
+        copyBtn.className = 'tm-copy-btn';
+        copyBtn.textContent = i18n.t('tdCopy');
+        copyBtn.addEventListener('click', () => copyItemValue(item, copyBtn));
+        valEl.addEventListener('click', () => copyItemValue(item, copyBtn));
+        row.appendChild(copyBtn);
+
+        const removeBtn = document.createElement('button');
+        removeBtn.type = 'button';
+        removeBtn.className = 'tm-remove-btn';
+        removeBtn.title = i18n.t('tmBtnDeleteList');
+        removeBtn.textContent = '×';
+        removeBtn.addEventListener('click', () => {
+          active.rawText = tm.removeLineAtIndex(active.rawText, item.index);
+          if (tmRawInput) tmRawInput.value = active.rawText;
+          persistTestMass();
+          renderTestMassUI();
+        });
+        row.appendChild(removeBtn);
+
+        tmPreviewList.appendChild(row);
+      });
+    };
+
+    const renderTestMassUI = () => {
+      renderCategoryTabs();
+      renderTestMassPreview();
+    };
+
+    tmRawInput?.addEventListener('input', () => {
+      const active = getActiveCategory();
+      if (!active) return;
+      active.rawText = tmRawInput.value;
+      persistTestMass();
+      renderTestMassUI();
+    });
+
+    tmSplitLabel?.addEventListener('change', () => {
+      const active = getActiveCategory();
+      if (!active) return;
+      active.splitLabel = tmSplitLabel.checked;
+      persistTestMass();
+      renderTestMassPreview();
+    });
+
+    btnTmAddCategory?.addEventListener('click', () => openInlineCatEditor('add'));
+    btnTmRenameCategory?.addEventListener('click', () => openInlineCatEditor('rename'));
+    btnTmCatNameSave?.addEventListener('click', commitInlineCatEditor);
+    btnTmCatNameCancel?.addEventListener('click', closeInlineCatEditor);
+    tmCatNameInput?.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        commitInlineCatEditor();
+      } else if (e.key === 'Escape') {
+        closeInlineCatEditor();
+      }
+    });
+
+    btnTmDeleteCategory?.addEventListener('click', () => {
+      if (testMassStore.categories.length <= 1) return;
+      const active = getActiveCategory();
+      if (!active) return;
+      if (active.rawText.trim() && !confirm(`${i18n.t('tmConfirmDeleteList')} "${active.name}"?`)) {
+        return;
+      }
+      testMassStore.categories = testMassStore.categories.filter(c => c.id !== active.id);
+      testMassStore.activeCategoryId = testMassStore.categories[0].id;
+      persistTestMass();
+      syncActiveCategoryInputs();
+      renderTestMassUI();
+    });
+
+    btnTmDedupe?.addEventListener('click', () => {
+      const active = getActiveCategory();
+      if (!active) return;
+      const res = tm.deduplicateText(active.rawText);
+      active.rawText = res.text;
+      if (tmRawInput) tmRawInput.value = res.text;
+      persistTestMass();
+      renderTestMassUI();
+      showTmFeedback(`${i18n.t('tmDedupedMsg')} ${res.removedCount}`);
+    });
+
+    btnTmClearList?.addEventListener('click', () => {
+      const active = getActiveCategory();
+      if (!active || (!active.rawText && (!active.usedValues || active.usedValues.length === 0))) return;
+      if (!confirm(i18n.t('tmConfirmClear'))) return;
+      active.rawText = '';
+      active.usedValues = [];
+      if (tmRawInput) tmRawInput.value = '';
+      persistTestMass();
+      renderTestMassUI();
+    });
+
+    btnTmImportFile?.addEventListener('click', () => tmFileInput?.click());
+    tmFileInput?.addEventListener('change', () => {
+      const file = tmFileInput.files && tmFileInput.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const importedText = String(reader.result || '').replace(/^\uFEFF/, '').trim();
+        const active = getActiveCategory();
+        if (active && importedText) {
+          active.rawText = active.rawText.trim()
+            ? `${active.rawText.trim()}\n${importedText}`
+            : importedText;
+          if (tmRawInput) tmRawInput.value = active.rawText;
+          persistTestMass();
+          renderTestMassUI();
+        }
+        tmFileInput.value = '';
+      };
+      reader.readAsText(file, 'utf-8');
+    });
+
+    btnTmCopyNext?.addEventListener('click', async () => {
+      const active = getActiveCategory();
+      if (!active) return;
+      const items = tm.parseLines(active.rawText, { splitLabel: active.splitLabel });
+      const usedSet = new Set(Array.isArray(active.usedValues) ? active.usedValues : []);
+      const nextItem = tm.getNextUnusedItem(items, usedSet);
+      if (!nextItem) {
+        showTmFeedback(i18n.t('tmAllUsedMsg'), true);
+        return;
+      }
+      await copyItemValue(nextItem, btnTmCopyNext);
+      const matchingRow = tmPreviewList?.querySelector(`[data-tm-index="${nextItem.index}"]`);
+      matchingRow?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    });
+
+    btnTmResetUsed?.addEventListener('click', () => {
+      const active = getActiveCategory();
+      if (!active) return;
+      active.usedValues = [];
+      persistTestMass();
+      renderTestMassPreview();
+    });
+
+    tmSearchInput?.addEventListener('input', renderTestMassPreview);
+    tmStatusFilters?.addEventListener('click', (e) => {
+      const btn = e.target.closest('.tm-status-pill');
+      if (!btn) return;
+      activeStatusFilter = btn.dataset.tmStatus || 'all';
+      tmStatusFilters.querySelectorAll('.tm-status-pill').forEach(b => b.classList.toggle('active', b === btn));
+      renderTestMassPreview();
+    });
+
+    syncActiveCategoryInputs();
+    renderTestMassUI();
+
+    // Draggable horizontal splitter between list input & live preview
+    const tmSplitLayout = document.getElementById('tmSplitLayout');
+    const tmSplitResizer = document.getElementById('tmSplitResizer');
+
+    const applySplitPct = (pct) => {
+      const clamped = Math.max(22, Math.min(75, Number(pct) || 46));
+      if (tmSplitLayout) {
+        tmSplitLayout.style.setProperty('--tm-left-pct', `${clamped.toFixed(2)}%`);
+      }
+      return clamped;
+    };
+
+    const savedSplitPct = parseFloat(localStorage.getItem('tmSplitLeftPct') || '46');
+    if (Number.isFinite(savedSplitPct)) {
+      applySplitPct(savedSplitPct);
+    }
+
+    if (tmSplitResizer && tmSplitLayout) {
+      let isDraggingSplit = false;
+
+      const onMouseMove = (e) => {
+        if (!isDraggingSplit) return;
+        const rect = tmSplitLayout.getBoundingClientRect();
+        if (!rect.width) return;
+        const rawPct = ((e.clientX - rect.left) / rect.width) * 100;
+        applySplitPct(rawPct);
+      };
+
+      const onMouseUp = () => {
+        if (!isDraggingSplit) return;
+        isDraggingSplit = false;
+        tmSplitResizer.classList.remove('is-dragging');
+        document.body.style.cursor = '';
+        window.removeEventListener('mousemove', onMouseMove);
+        window.removeEventListener('mouseup', onMouseUp);
+        const curPct = parseFloat(tmSplitLayout.style.getPropertyValue('--tm-left-pct'));
+        if (Number.isFinite(curPct)) {
+          localStorage.setItem('tmSplitLeftPct', String(curPct));
+        }
+      };
+
+      tmSplitResizer.addEventListener('mousedown', (e) => {
+        if (e.button !== 0) return;
+        e.preventDefault();
+        isDraggingSplit = true;
+        tmSplitResizer.classList.add('is-dragging');
+        document.body.style.cursor = 'col-resize';
+        window.addEventListener('mousemove', onMouseMove);
+        window.addEventListener('mouseup', onMouseUp);
+      });
+
+      tmSplitResizer.addEventListener('dblclick', () => {
+        const resetPct = applySplitPct(46);
+        localStorage.setItem('tmSplitLeftPct', String(resetPct));
+      });
+    }
   }
 
   // Initial Google Drive UI status

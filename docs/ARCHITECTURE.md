@@ -110,6 +110,10 @@ QACaptureTool enforces strict Chromium/Electron security boundaries:
 - Streams verified HTTPS `.exe` downloads (`isTrustedDownloadUrl`) with real-time IPC progress (`updater:progress`).
 - Spawns a detached console pipeline (`launch-update.cmd` + UTF-8 BOM `apply-update.ps1`), calls `forceQuitForUpdate()` (`BrowserWindow.destroy()` + `app.exit(0)`), elevates via UAC when installed under `Program Files`, runs synchronous NSIS uninstallation (`/S _?=...`), cleans caches/leftovers while protecting `outputDirectory`, silently installs the new version, and relaunches in the standard user desktop token.
 
+### 3.10 Test Mass Data Manager (`src/renderer/js/testMassManager.js`)
+- Pure-JS UMD module managing persistent categorized QA test lists (`config.testMass` in `storageService.js`).
+- Handles 1-item-per-line parsing (`parseLines`), optional `|` or `\t` label/value extraction, deduplication (`deduplicateText`), search & status filtering (`filterItems`), sequential queue selection (`getNextUnusedItem`), targeted line removal (`removeLineAtIndex`), and drag-and-drop list reordering (`reorderCategories`), paired with a resizable flex split layout (`#tmSplitResizer`).
+
 ---
 
 ## 4. Packaging & Target Specifications
@@ -117,5 +121,5 @@ QACaptureTool enforces strict Chromium/Electron security boundaries:
 The application uses `electron-builder` to produce self-contained Windows distributions (explicitly excluding `src/temp/**` runtime config from `app.asar`):
 
 - **Windows 64-bit (x64)**:
-  - Portable Executable: `dist/QACaptureTool-Portable-1.4.0-x64.exe`
-  - NSIS Setup Installer: `dist/QACaptureTool-Setup-1.4.0-x64.exe`
+  - Portable Executable: `dist/QACaptureTool-Portable-1.5.0-x64.exe`
+  - NSIS Setup Installer: `dist/QACaptureTool-Setup-1.5.0-x64.exe`

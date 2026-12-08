@@ -7,7 +7,7 @@ console.log('--- RUNNING QACAPTURETOOL CORE SYSTEM TESTS ---');
 // 1. Test Config & Storage
 console.log('[Test 1] Testing Default Configuration...');
 const { DEFAULT_CONFIG } = require('../src/main/config');
-assert.strictEqual(DEFAULT_CONFIG.version, '1.4.0');
+assert.strictEqual(DEFAULT_CONFIG.version, '1.5.0');
 assert.strictEqual(DEFAULT_CONFIG.language, 'en');
 assert.strictEqual(DEFAULT_CONFIG.recording.fps, 60);
 assert.strictEqual(DEFAULT_CONFIG.hotkeys.recordStop, 'F12');
@@ -321,5 +321,79 @@ assert.ok(indexHtmlContent.includes('id="navSubmenuGenerators"'), 'index.html mu
   });
 });
 console.log('✓ Barcode & QR Code generators, Pix CRC-16, SVG renderers, and i18n verified.');
+
+// 11. Test Test Mass Data Manager (1-per-line QA lists) & i18n
+console.log('[Test 11] Testing Test Mass Data Manager...');
+assert.ok(DEFAULT_CONFIG.testMass && Array.isArray(DEFAULT_CONFIG.testMass.categories), 'DEFAULT_CONFIG.testMass must exist');
+assert.strictEqual(DEFAULT_CONFIG.testMass.categories.length, 4, 'Must have 4 default test mass categories');
+
+const TestMassManager = require('../src/renderer/js/testMassManager');
+const parsedPlain = TestMassManager.parseLines('  Cliente 1 \n\n Cliente 2\r\nProduto X | 7891000315507\n');
+assert.strictEqual(parsedPlain.length, 3);
+assert.strictEqual(parsedPlain[2].label, '');
+assert.strictEqual(parsedPlain[2].value, 'Produto X | 7891000315507');
+
+const parsedSplit = TestMassManager.parseLines('Produto X | 7891000315507\nVIP\t998877\nSimples', { splitLabel: true });
+assert.strictEqual(parsedSplit[0].label, 'Produto X');
+assert.strictEqual(parsedSplit[0].value, '7891000315507');
+assert.strictEqual(parsedSplit[1].label, 'VIP');
+assert.strictEqual(parsedSplit[1].value, '998877');
+assert.strictEqual(parsedSplit[2].label, '');
+assert.strictEqual(parsedSplit[2].value, 'Simples');
+
+const dedup = TestMassManager.deduplicateText('A\nB\nA\nC\nB\n');
+assert.strictEqual(dedup.removedCount, 2);
+assert.strictEqual(dedup.text, 'A\nB\nC');
+
+const usedSet = new Set(['7891000315507']);
+assert.strictEqual(TestMassManager.filterItems(parsedSplit, { status: 'pending', usedSet }).length, 2);
+assert.strictEqual(TestMassManager.filterItems(parsedSplit, { status: 'used', usedSet }).length, 1);
+assert.strictEqual(TestMassManager.filterItems(parsedSplit, { query: 'vip', usedSet }).length, 1);
+assert.strictEqual(TestMassManager.getNextUnusedItem(parsedSplit, usedSet).value, '998877');
+assert.strictEqual(TestMassManager.getNextUnusedItem(parsedSplit, new Set(['7891000315507', '998877', 'Simples'])), null);
+
+const removedLine = TestMassManager.removeLineAtIndex('Um\nDois\nTres', 1);
+assert.strictEqual(removedLine, 'Um\nTres');
+
+const newCat = TestMassManager.createCategory('Cupons QA', ['clientes', 'cupons-qa']);
+assert.strictEqual(newCat.id, 'cupons-qa-2');
+
+const reordered = TestMassManager.reorderCategories(
+  [{ id: 'a' }, { id: 'b' }, { id: 'c' }],
+  'a',
+  'c'
+);
+assert.deepStrictEqual(reordered.map(c => c.id), ['b', 'c', 'a'], 'reorderCategories must move category forward');
+const reorderedBack = TestMassManager.reorderCategories(reordered, 'a', 'b');
+assert.deepStrictEqual(reorderedBack.map(c => c.id), ['a', 'b', 'c'], 'reorderCategories must move category backward');
+
+assert.ok(indexHtmlContent.includes('id="tab-test-mass"'), 'index.html must include tab-test-mass');
+assert.ok(indexHtmlContent.includes('data-tab="test-mass"'), 'index.html must include top-level test-mass nav button');
+assert.ok(indexHtmlContent.includes('id="tmInlineCatEditor"'), 'index.html must include Electron-safe inline category editor');
+assert.ok(indexHtmlContent.includes('id="tmSplitResizer"'), 'index.html must include draggable split resizer for Test Mass panels');
+
+// Verify data-tab="test-mass" is above #navGroupGenerators and outside #navSubmenuGenerators
+const sidebarStart = indexHtmlContent.indexOf('id="appSidebar"');
+const sidebarEnd = indexHtmlContent.indexOf('id="tab-home"');
+const sidebarBlock = indexHtmlContent.slice(sidebarStart, sidebarEnd);
+const testMassNavIdx = sidebarBlock.indexOf('data-tab="test-mass"');
+const genGroupIdx = sidebarBlock.indexOf('id="navGroupGenerators"');
+assert.ok(testMassNavIdx !== -1 && genGroupIdx !== -1 && testMassNavIdx < genGroupIdx, 'Massa de Teste menu must be positioned above Geradores');
+
+const tmI18nKeys = [
+  'navTestMass', 'navSubTestMass', 'tmTitle', 'tmDesc', 'tmBtnNewList',
+  'tmBtnRenameList', 'tmBtnDeleteList', 'tmPromptNewList', 'tmPromptRenameList',
+  'tmBtnSaveCat', 'tmInputLabel', 'tmSplitLabel', 'tmBtnDedupe', 'tmBtnImport',
+  'tmBtnClear', 'tmPreviewTitle', 'tmBtnCopyNext', 'tmBtnResetUsed',
+  'tmFilterAll', 'tmFilterPending', 'tmFilterUsed', 'tmUsedLabel', 'tmItemsLabel',
+  'tmResizerTooltip', 'tmDragReorderHint'
+];
+['en', 'pt-BR', 'es'].forEach(lang => {
+  const i18nInst = new I18nManager(lang);
+  tmI18nKeys.forEach(key => {
+    assert.notStrictEqual(i18nInst.t(key), key, `TestMass i18n key '${key}' must be translated in ${lang}`);
+  });
+});
+console.log('✓ Test Mass Data Manager, parsing, filtering, deduplication, markup, and i18n verified.');
 
 console.log('--- ALL QACAPTURETOOL TESTS PASSED! ---');

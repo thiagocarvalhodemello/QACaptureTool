@@ -78,6 +78,10 @@
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v4"></path><path d="m4.93 10.93 2.83-2.83"></path><path d="M2 18h4"></path><path d="M20 18h2"></path><path d="m19.07 10.93-2.83-2.83"></path><path d="M22 6h-4"></path><path d="M6 6H2"></path><rect width="8" height="14" x="8" y="6" rx="4"></rect></svg>
           <span data-i18n="navQaStudio">QA Defect Hub</span>
         </button>
+        <button class="nav-item" data-tab="test-mass" title="Test Mass Data" data-i18n-title="navTestMass">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="8" y1="6" x2="21" y2="6"></line><line x1="8" y1="12" x2="21" y2="12"></line><line x1="8" y1="18" x2="21" y2="18"></line><line x1="3" y1="6" x2="3.01" y2="6"></line><line x1="3" y1="12" x2="3.01" y2="12"></line><line x1="3" y1="18" x2="3.01" y2="18"></line></svg>
+          <span data-i18n="navTestMass">Massa de Teste</span>
+        </button>
         <div id="navGroupGenerators" class="nav-group">
           <button type="button" id="btnToggleGeneratorsMenu" class="nav-item nav-group-toggle" aria-expanded="false" title="Generators" data-i18n-title="navGenerators">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"></rect><rect x="14" y="3" width="7" height="7" rx="1"></rect><rect x="3" y="14" width="7" height="7" rx="1"></rect><rect x="14" y="14" width="7" height="7" rx="1"></rect></svg>
@@ -1049,6 +1053,90 @@
             </div>
           </section>
 
+          <!-- TAB 4.9: TEST MASS DATA MANAGER -->
+          <section id="tab-test-mass" class="tab-page">
+            <div class="testdata-header">
+              <div>
+                <h3 class="section-title" data-i18n="tmTitle">Massa de Teste (1 por linha)</h3>
+                <p class="sub" data-i18n="tmDesc">Organize listas de clientes, produtos, usuários ou códigos (1 por linha) e visualize com botão individual de copiar e colar durante seus testes.</p>
+              </div>
+            </div>
+
+            <div class="tm-category-bar settings-group">
+              <div id="tmCategoryTabs" class="tm-category-tabs"></div>
+              <div class="tm-category-actions">
+                <button type="button" id="btnTmAddCategory" class="small-btn highlight-btn" data-i18n="tmBtnNewList">+ Nova Lista</button>
+                <button type="button" id="btnTmRenameCategory" class="small-btn" title="Rename list" data-i18n-title="tmBtnRenameList">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg>
+                  <span data-i18n="tmBtnRenameList">Renomear</span>
+                </button>
+                <button type="button" id="btnTmDeleteCategory" class="small-btn delete-action-btn" title="Delete list" data-i18n-title="tmBtnDeleteList">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path></svg>
+                  <span data-i18n="tmBtnDeleteList">Excluir</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Inline Create/Rename Category Bar (Electron-safe, avoids window.prompt) -->
+            <div id="tmInlineCatEditor" class="tm-inline-cat-editor hidden">
+              <span id="tmCatEditorLabel" class="tm-cat-editor-label">Nova Lista:</span>
+              <input type="text" id="tmCatNameInput" class="custom-input flex-1" maxlength="40" autocomplete="off">
+              <button type="button" id="btnTmCatNameSave" class="small-btn highlight-btn" data-i18n="tmBtnSaveCat">Salvar</button>
+              <button type="button" id="btnTmCatNameCancel" class="small-btn" data-i18n="btnCancel">Cancel</button>
+            </div>
+
+            <div id="tmSplitLayout" class="tm-split-layout">
+              <div id="tmLeftPane" class="tm-split-pane tm-left-pane codegen-panel settings-group">
+                <div class="codegen-preview-header">
+                  <label for="tmRawInput" style="font-size: 12.5px; font-weight: 700; color: var(--text-main);" data-i18n="tmInputLabel">Dados da Lista (1 por linha):</label>
+                  <span id="tmTotalBadge" class="codegen-status-badge ok">0 itens</span>
+                </div>
+
+                <textarea id="tmRawInput" class="custom-textarea tm-textarea" rows="11" placeholder="Cole ou digite 1 item por linha. Ex.:&#10;João Silva&#10;Maria Souza&#10;Cliente VIP | 12345678909" data-i18n-placeholder="tmInputPlaceholder"></textarea>
+
+                <label class="checkbox-row" style="margin-bottom: 2px;">
+                  <input type="checkbox" id="tmSplitLabel">
+                  <span data-i18n="tmSplitLabel">Separar Rótulo | Valor (ou Tab do Excel)</span>
+                </label>
+
+                <div class="codegen-actions-row">
+                  <button type="button" id="btnTmDedupe" class="small-btn" data-i18n="tmBtnDedupe">Remover Duplicados</button>
+                  <button type="button" id="btnTmImportFile" class="small-btn" data-i18n="tmBtnImport">Importar .txt/.csv</button>
+                  <button type="button" id="btnTmClearList" class="small-btn delete-action-btn" data-i18n="tmBtnClear">Limpar Lista</button>
+                  <input type="file" id="tmFileInput" accept=".txt,.csv,.tsv" class="hidden">
+                </div>
+                <div id="tmFeedbackMsg" class="update-status-inline hidden"></div>
+              </div>
+
+              <div id="tmSplitResizer" class="tm-split-resizer" role="separator" aria-orientation="vertical" title="Drag to resize panels (double-click to reset)" data-i18n-title="tmResizerTooltip">
+                <span class="tm-resizer-grip"></span>
+              </div>
+
+              <div id="tmRightPane" class="tm-split-pane tm-right-pane codegen-preview-card settings-group">
+                <div class="codegen-preview-header">
+                  <h4 style="margin: 0;" data-i18n="tmPreviewTitle">Pré-visualização para Cópia Rápida</h4>
+                  <span id="tmUsedCounter" class="codegen-status-badge">0 / 0 usados</span>
+                </div>
+
+                <div class="tm-toolbar-actions">
+                  <button type="button" id="btnTmCopyNext" class="small-btn highlight-btn" data-i18n="tmBtnCopyNext">Copiar Próximo</button>
+                  <button type="button" id="btnTmResetUsed" class="small-btn" data-i18n="tmBtnResetUsed">Resetar Usados</button>
+                </div>
+
+                <div class="tm-filter-bar">
+                  <input type="text" id="tmSearchInput" class="custom-input flex-1" placeholder="Filtrar itens..." data-i18n-placeholder="tmSearchPlaceholder" autocomplete="off">
+                  <div id="tmStatusFilters" class="tm-status-pills">
+                    <button type="button" class="tm-status-pill active" data-tm-status="all" data-i18n="tmFilterAll">Todos</button>
+                    <button type="button" class="tm-status-pill" data-tm-status="pending" data-i18n="tmFilterPending">Pendentes</button>
+                    <button type="button" class="tm-status-pill" data-tm-status="used" data-i18n="tmFilterUsed">Usados</button>
+                  </div>
+                </div>
+
+                <div id="tmPreviewList" class="tm-preview-list"></div>
+              </div>
+            </div>
+          </section>
+
           <!-- TAB 5: RECORDINGS LIBRARY -->
           <section id="tab-library" class="tab-page">
             <div class="library-header">
@@ -1077,7 +1165,7 @@
             <div class="about-hero">
               <img src="../../Logo.png" alt="QACaptureTool Logo" class="about-logo">
               <h2>QACaptureTool</h2>
-              <span id="aboutVersionTag" class="version-tag" data-i18n="aboutTagline">Version 1.4.0 (Windows Release)</span>
+              <span id="aboutVersionTag" class="version-tag" data-i18n="aboutTagline">Version 1.5.0 (Windows Release)</span>
               <p class="about-desc" data-i18n="aboutDesc">
                 An open-source, high-precision screen recording and defect documentation suite engineered specifically for Software Quality Assurance and Test Engineering professionals.
               </p>
@@ -1304,7 +1392,7 @@
         <div class="update-version-compare">
           <div class="update-ver-box">
             <span class="update-ver-label" data-i18n="updateCurrentLabel">Current Version</span>
-            <span id="updateCurrentVer" class="update-ver-badge current">v1.4.0</span>
+            <span id="updateCurrentVer" class="update-ver-badge current">v1.5.0</span>
           </div>
           <span class="update-ver-arrow">→</span>
           <div class="update-ver-box">
@@ -1368,6 +1456,7 @@
   <script src="js/testDataGenerator.js"></script>
   <script src="js/barcodeGenerator.js"></script>
   <script src="js/qrCodeGenerator.js"></script>
+  <script src="js/testMassManager.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>
