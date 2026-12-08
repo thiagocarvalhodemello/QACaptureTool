@@ -92,8 +92,11 @@ QACaptureTool enforces strict Chromium/Electron security boundaries:
 - **Native Win32 Mouse & Window Hook (`MouseHook.cs`)**: Compiled to `assets/bin/MouseHook.exe`; uses `SetProcessDpiAwarenessContext` (Per-Monitor DPI Aware v2), `WH_MOUSE_LL` + `GetAsyncKeyState` polling, double-CTRL locator detection, and `DwmGetWindowAttribute`/`GetWindowRect` tracking (`W:<hwnd>` -> `WB:...` converted via `screen.screenToDipRect`).
 - **Live Recording Annotations**: `drawingOverlay.js` supports freehand pen, shapes (rectangle, circle, triangle, arrow), custom colors, and bug step badges synchronized across all monitors via `drawing:syncState` and `drawing:clearAll`, remaining enabled during active recordings.
 
-### 3.6 Offline QA Test Data Generators (`src/renderer/js/testDataGenerator.js`)
-- Generates structurally valid Brazilian Person and Company records (CPF, CNPJ, RG, IE, phones, and ViaCEP-verified real CEPs with matching address metadata per UF) with zero network dependency.
+### 3.6 Unified Offline QA Generators (`testDataGenerator.js`, `barcodeGenerator.js`, `qrCodeGenerator.js`)
+- **Person & Company Test Data (`testDataGenerator.js`)**: Generates structurally valid Brazilian Person and Company records (CPF, CNPJ, RG, IE, phones, and ViaCEP-verified real CEPs with matching address metadata per UF) with zero network dependency.
+- **Barcode Generator (`barcodeGenerator.js`)**: Encodes `EAN13`, `ISBN13`, `EAN8`, `UPCA`, `CODE128`, `CODE39`, `ITF14`, `ITF`, `CODABAR`, and `MSI` with automatic check-digit calculation and crisp Canvas/SVG rendering (`0°`/`90°`/`180°`/`270°`).
+- **QR Code Generator (`qrCodeGenerator.js`)**: Pure-JS ISO/IEC 18004 encoder (Versions `1`–`40`, Reed-Solomon GF(256), ECC `L`/`M`/`Q`/`H`) with payload builders for URL/Text, Wi-Fi, Pix EMVCo BR Code (`crc16CcittFalse`), vCard, WhatsApp, and Email.
+- All four generators are organized in a collapsible **Generators** (`#navGroupGenerators`) sidebar accordion menu.
 
 ### 3.7 Google Drive OAuth & Cloud Sharing (`src/main/services/googleDriveService.js`)
 - Implements loopback HTTP OAuth 2.0 with PKCE (`S256`), OAuth Playground token validation via `/drive/v3/about` (supporting `drive.file`-only scopes), automatic `refresh_token` renewal, multipart file upload, public link permissioning, and Windows `rundll32.exe` external browser fallback.
@@ -102,6 +105,11 @@ QACaptureTool enforces strict Chromium/Electron security boundaries:
 - Gathers hardware and OS specifications (OS distribution, build number, multi-monitor topology, CPU model, physical/available RAM) into formatted **Markdown** and **JSON** files.
 - CSS custom-property theming engine supporting 8 color themes (`data-theme` + `data-color-scheme`) and 5 font presets (`data-font`) persisted in user config.
 
+### 3.9 Automatic GitHub Updater & Clean Reinstall Pipeline (`src/main/services/updateService.js`)
+- Queries GitHub Releases (`releases/latest`, with HTTP redirect fallback) and compares semantic versions (`compareVersions`) against the active `installMode` (`installed`, `portable`, or `dev`).
+- Streams verified HTTPS `.exe` downloads (`isTrustedDownloadUrl`) with real-time IPC progress (`updater:progress`).
+- Spawns a detached console pipeline (`launch-update.cmd` + UTF-8 BOM `apply-update.ps1`), calls `forceQuitForUpdate()` (`BrowserWindow.destroy()` + `app.exit(0)`), elevates via UAC when installed under `Program Files`, runs synchronous NSIS uninstallation (`/S _?=...`), cleans caches/leftovers while protecting `outputDirectory`, silently installs the new version, and relaunches in the standard user desktop token.
+
 ---
 
 ## 4. Packaging & Target Specifications
@@ -109,5 +117,5 @@ QACaptureTool enforces strict Chromium/Electron security boundaries:
 The application uses `electron-builder` to produce self-contained Windows distributions (explicitly excluding `src/temp/**` runtime config from `app.asar`):
 
 - **Windows 64-bit (x64)**:
-  - Portable Executable: `dist/QACaptureTool-Portable-1.3.1-x64.exe`
-  - NSIS Setup Installer: `dist/QACaptureTool-Setup-1.3.1-x64.exe`
+  - Portable Executable: `dist/QACaptureTool-Portable-1.4.0-x64.exe`
+  - NSIS Setup Installer: `dist/QACaptureTool-Setup-1.4.0-x64.exe`

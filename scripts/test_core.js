@@ -7,7 +7,7 @@ console.log('--- RUNNING QACAPTURETOOL CORE SYSTEM TESTS ---');
 // 1. Test Config & Storage
 console.log('[Test 1] Testing Default Configuration...');
 const { DEFAULT_CONFIG } = require('../src/main/config');
-assert.strictEqual(DEFAULT_CONFIG.version, '1.3.1');
+assert.strictEqual(DEFAULT_CONFIG.version, '1.4.0');
 assert.strictEqual(DEFAULT_CONFIG.language, 'en');
 assert.strictEqual(DEFAULT_CONFIG.recording.fps, 60);
 assert.strictEqual(DEFAULT_CONFIG.hotkeys.recordStop, 'F12');
@@ -200,6 +200,9 @@ assert.ok(psScript.includes('[2/4]'), 'PowerShell updater script must have step 
 assert.ok(psScript.includes('[3/4]'), 'PowerShell updater script must have step 3');
 assert.ok(psScript.includes('[4/4]'), 'PowerShell updater script must have step 4');
 assert.ok(psScript.includes('Test-SafeAppFolder'), 'PowerShell updater script must include path safety guard');
+assert.ok(psScript.includes('Test-IsAdmin'), 'PowerShell updater script must check administrator elevation');
+assert.ok(psScript.includes('taskkill.exe'), 'PowerShell updater script must include process tree cleanup');
+assert.ok(psScript.includes('explorer.exe'), 'PowerShell updater script must relaunch app in user session when elevated');
 
 // Verify PowerShell script parses with zero syntax errors on Windows
 if (process.platform === 'win32') {
@@ -232,5 +235,91 @@ const updaterI18nKeys = [
   });
 });
 console.log('✓ Application Auto-Updater service, PowerShell syntax, and i18n verified.');
+
+// 10. Test Barcode Generator & QR Code Generator Engines + i18n
+console.log('[Test 10] Testing Barcode & QR Code Generators...');
+const BarcodeGenerator = require('../src/renderer/js/barcodeGenerator');
+const QrCodeGenerator = require('../src/renderer/js/qrCodeGenerator');
+
+// Barcode tests
+assert.strictEqual(BarcodeGenerator.computeCheckDigit('EAN13', '789100031550'), '7', 'EAN-13 check digit must match');
+const eanEncoded = BarcodeGenerator.encode('EAN13', '789100031550');
+assert.strictEqual(eanEncoded.valid, true);
+assert.strictEqual(eanEncoded.normalizedValue, '7891000315507');
+assert.strictEqual(eanEncoded.bits.length, 95, 'EAN-13 must produce 95 modules');
+
+BarcodeGenerator.FORMATS.forEach((fmt) => {
+  const sampleVal = BarcodeGenerator.generateRandomValue(fmt.id);
+  const res = BarcodeGenerator.encode(fmt.id, sampleVal);
+  assert.strictEqual(res.valid, true, `Barcode format ${fmt.id} must encode random value '${sampleVal}': ${res.error}`);
+  assert.ok(res.bits.length > 20, `Barcode format ${fmt.id} must output bit bars`);
+});
+
+[0, 90, 180, 270].forEach((rot) => {
+  const svg = BarcodeGenerator.renderToSvg(eanEncoded, { rotation: rot, showText: true });
+  assert.ok(svg.includes('<svg') && svg.includes('</svg>'), `Barcode SVG rotation ${rot} must be valid SVG`);
+});
+
+// QR Code tests
+assert.strictEqual(QrCodeGenerator.crc16CcittFalse('123456789'), '29B1', 'CRC16-CCITT-FALSE standard vector must match');
+
+['L', 'M', 'Q', 'H'].forEach((ecc) => {
+  const qrSmall = QrCodeGenerator.encode('https://github.com/thiagocarvalhodemello/QACaptureTool', ecc);
+  assert.strictEqual(qrSmall.valid, true, `QR encode must succeed for ECC ${ecc}`);
+  assert.strictEqual(qrSmall.size, qrSmall.version * 4 + 17);
+  // Top-left 7x7 finder center (3,3) is dark and separator (7,0) is light
+  assert.strictEqual(qrSmall.modules[3][3], true, 'Finder center must be dark');
+  assert.strictEqual(qrSmall.modules[0][7], false, 'Finder separator must be light');
+});
+
+// Exercise Version >= 7 (requires version info bits)
+const longPayload = 'QACaptureTool-QR-Test-'.repeat(10);
+const qrLarge = QrCodeGenerator.encode(longPayload, 'M');
+assert.strictEqual(qrLarge.valid, true);
+assert.ok(qrLarge.version >= 7, `Long payload must use QR version >= 7 (got v${qrLarge.version})`);
+
+const qrSvg = QrCodeGenerator.renderToSvg(qrLarge, { margin: 4, caption: 'QA Test' });
+assert.ok(qrSvg.includes('<svg') && qrSvg.includes('QA Test'), 'QR SVG output must include markup and caption');
+
+// Payload builders
+assert.strictEqual(QrCodeGenerator.buildTextPayload({ text: '  hello  ' }), 'hello');
+const wifi = QrCodeGenerator.buildWifiPayload({ ssid: 'QA;Net', password: 'secret', encryption: 'WPA', hidden: true });
+assert.strictEqual(wifi, 'WIFI:T:WPA;S:QA\\;Net;P:secret;H:true;;');
+
+const pix = QrCodeGenerator.buildPixPayload({
+  key: '12345678909',
+  merchantName: 'João Teste QA',
+  merchantCity: 'São Paulo',
+  amount: '49.90',
+  txid: 'QA123'
+});
+assert.ok(pix.startsWith('000201'), 'Pix payload must start with EMV version 01');
+assert.ok(pix.includes('br.gov.bcb.pix'), 'Pix payload must include BCB GUI');
+assert.ok(pix.includes('540549.90'), 'Pix payload must format amount cleanly');
+const pixWithoutCrc = pix.slice(0, -4);
+const pixCrc = pix.slice(-4);
+assert.strictEqual(pixCrc, QrCodeGenerator.crc16CcittFalse(pixWithoutCrc), 'Pix CRC-16 checksum must match');
+
+assert.ok(QrCodeGenerator.buildVCardPayload({ name: 'Ana QA', phone: '+5511999998888' }).includes('BEGIN:VCARD'));
+assert.strictEqual(QrCodeGenerator.buildWhatsAppPayload({ phone: '+55 (11) 99999-8888', message: 'Oi' }), 'https://wa.me/5511999998888?text=Oi');
+assert.strictEqual(QrCodeGenerator.buildEmailPayload({ to: 'qa@test.com', subject: 'Bug' }), 'mailto:qa@test.com?subject=Bug');
+
+const codeGenI18nKeys = [
+  'navGenerators', 'navSubPerson', 'navSubCompany', 'navSubBarcode', 'navSubQrCode',
+  'navBarcodeGen', 'navQrCodeGen', 'bcTitle', 'bcFormatLabel', 'bcBtnRandom',
+  'bcBtnDownloadPng', 'bcBtnDownloadSvg', 'qrTitle', 'qrTypeText', 'qrTypeWifi',
+  'qrTypePix', 'qrTypeVcard', 'qrTypeWhatsapp', 'qrTypeEmail', 'qrBtnCopyPayload',
+  'qrBtnDownloadPng', 'qrBtnDownloadSvg', 'cgCopied'
+];
+const indexHtmlContent = fs.readFileSync(path.join(__dirname, '../src/renderer/index.html'), 'utf8');
+assert.ok(indexHtmlContent.includes('id="navGroupGenerators"'), 'index.html must include unified generators navGroupGenerators');
+assert.ok(indexHtmlContent.includes('id="navSubmenuGenerators"'), 'index.html must include generators submenu container');
+['en', 'pt-BR', 'es'].forEach(lang => {
+  const i18nInst = new I18nManager(lang);
+  codeGenI18nKeys.forEach(key => {
+    assert.notStrictEqual(i18nInst.t(key), key, `CodeGen i18n key '${key}' must be translated in ${lang}`);
+  });
+});
+console.log('✓ Barcode & QR Code generators, Pix CRC-16, SVG renderers, and i18n verified.');
 
 console.log('--- ALL QACAPTURETOOL TESTS PASSED! ---');

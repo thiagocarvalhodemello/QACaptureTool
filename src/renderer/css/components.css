@@ -2039,6 +2039,15 @@ html[data-color-scheme="light"] .recording-item {
 .modal-update {
   max-width: 540px;
   width: 94%;
+  max-height: 90vh;
+  padding: 18px 20px;
+  gap: 12px;
+}
+
+.modal-update .modal-body {
+  overflow-y: auto;
+  min-height: 0;
+  padding-right: 4px;
 }
 
 .update-version-compare {
@@ -2178,6 +2187,196 @@ html[data-color-scheme="light"] .recording-item {
   font-family: var(--font-mono);
   color: var(--text-muted);
 }
+
+/* Barcode & QR Code Generators */
+.codegen-layout {
+  display: grid;
+  grid-template-columns: minmax(320px, 1.15fr) minmax(280px, 0.85fr);
+  gap: 16px;
+  align-items: start;
+}
+
+@media (max-width: 900px) {
+  .codegen-layout {
+    grid-template-columns: 1fr;
+  }
+}
+
+.codegen-panel,
+.codegen-preview-card {
+  margin-bottom: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.codegen-controls-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.codegen-colors-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin-top: 2px;
+}
+
+.color-inline-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.codegen-preview-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.codegen-status-badge {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-secondary);
+  color: var(--text-muted);
+}
+
+.codegen-status-badge.ok {
+  border-color: var(--accent-green);
+  background: rgba(16, 185, 129, 0.14);
+  color: var(--accent-green);
+}
+
+.codegen-status-badge.error {
+  border-color: var(--accent-red);
+  background: rgba(239, 68, 68, 0.14);
+  color: var(--accent-red);
+}
+
+.codegen-canvas-stage {
+  min-height: 220px;
+  max-height: 360px;
+  overflow: auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+  border-radius: var(--radius-md);
+  border: 1px dashed var(--border-color);
+  background-color: var(--bg-primary);
+}
+
+.codegen-canvas-stage.transparent-grid {
+  background-image:
+    linear-gradient(45deg, rgba(148, 163, 184, 0.18) 25%, transparent 25%),
+    linear-gradient(-45deg, rgba(148, 163, 184, 0.18) 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, rgba(148, 163, 184, 0.18) 75%),
+    linear-gradient(-45deg, transparent 75%, rgba(148, 163, 184, 0.18) 75%);
+  background-size: 16px 16px;
+  background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+}
+
+.codegen-canvas-stage canvas {
+  max-width: 100%;
+  height: auto;
+  image-rendering: pixelated;
+  border-radius: 4px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.18);
+}
+
+.codegen-meta-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+}
+
+.codegen-code-pill {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--accent-cyan);
+  word-break: break-all;
+}
+
+.codegen-actions-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.codegen-actions-row .small-btn {
+  flex: 1;
+  min-width: 105px;
+  justify-content: center;
+}
+
+.qr-type-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+
+.qr-type-tab {
+  padding: 6px 11px;
+  border-radius: 999px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-secondary);
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.qr-type-tab:hover {
+  border-color: var(--accent-cyan);
+  color: var(--text-main);
+}
+
+.qr-type-tab.active {
+  background: var(--accent-green);
+  border-color: var(--accent-green);
+  color: #0c1017;
+  font-weight: 700;
+}
+
+.codegen-payload-box {
+  width: 100%;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  line-height: 1.45;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-color);
+  background: var(--bg-primary);
+  color: var(--text-main);
+  resize: none;
+}
+
+.small-btn.copied {
+  border-color: var(--accent-green);
+  background: rgba(16, 185, 129, 0.2);
+  color: var(--accent-green);
+}
+
 
 
 

@@ -5,7 +5,7 @@ const path = require('path');
 const os = require('os');
 
 const DEFAULT_CONFIG = {
-  version: '1.3.1',
+  version: '1.4.0',
   language: 'en', // 'en', 'pt-BR', 'es'
   theme: 'light', // 'light' (default), 'warm-paper', 'arctic-mint', 'dark', 'midnight-indigo', 'nord-frost', 'dracula-neon', 'emerald-matrix'
   fontFamily: 'modern-sans', // 'modern-sans', 'geometric', 'tech-studio', 'developer-mono', 'editorial'

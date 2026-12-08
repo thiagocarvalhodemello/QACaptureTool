@@ -805,9 +805,24 @@ document.addEventListener('DOMContentLoaded', async () => {
     setSidebarRetracted(true);
   }
 
-  // Tab Navigation
-  const navItems = document.querySelectorAll('.nav-item');
+  // Tab Navigation & Collapsible Submenu Groups
+  const navItems = document.querySelectorAll('.nav-item[data-tab]');
   const tabPages = document.querySelectorAll('.tab-page');
+  const navGroupGenerators = document.getElementById('navGroupGenerators');
+  const btnToggleGeneratorsMenu = document.getElementById('btnToggleGeneratorsMenu');
+
+  btnToggleGeneratorsMenu?.addEventListener('click', () => {
+    if (!navGroupGenerators) return;
+    const isCollapsed = appSidebar?.classList.contains('retracted') || appSidebar?.classList.contains('collapsed');
+    if (isCollapsed) {
+      setSidebarRetracted(false);
+      navGroupGenerators.classList.add('open');
+      btnToggleGeneratorsMenu.setAttribute('aria-expanded', 'true');
+      return;
+    }
+    const isOpen = navGroupGenerators.classList.toggle('open');
+    btnToggleGeneratorsMenu.setAttribute('aria-expanded', String(isOpen));
+  });
 
   navItems.forEach(item => {
     item.addEventListener('click', () => {
@@ -818,6 +833,13 @@ document.addEventListener('DOMContentLoaded', async () => {
       item.classList.add('active');
       const targetPage = document.getElementById(`tab-${targetTab}`);
       if (targetPage) targetPage.classList.add('active');
+
+      const inGeneratorsGroup = Boolean(navGroupGenerators && navGroupGenerators.contains(item));
+      navGroupGenerators?.classList.toggle('has-active', inGeneratorsGroup);
+      if (inGeneratorsGroup && navGroupGenerators && !navGroupGenerators.classList.contains('open')) {
+        navGroupGenerators.classList.add('open');
+        btnToggleGeneratorsMenu?.setAttribute('aria-expanded', 'true');
+      }
 
       if (targetTab === 'library') {
         loadRecordingsLibrary();
@@ -1985,6 +2007,384 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     generateAndRenderPerson();
     generateAndRenderCompany();
+  }
+
+  // Shared Export Helpers for Barcode & QR Code Generators
+  function flashCodeGenButton(btn) {
+    if (!btn) return;
+    const orig = btn.dataset.origText || btn.textContent;
+    btn.dataset.origText = orig;
+    btn.textContent = i18n.t('cgCopied');
+    btn.classList.add('copied');
+    setTimeout(() => {
+      btn.textContent = orig;
+      btn.classList.remove('copied');
+    }, 1500);
+  }
+
+  async function copyCanvasAsPng(canvas, btn) {
+    if (!canvas || !canvas.width || !canvas.height) return;
+    try {
+      const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
+      if (!blob) return;
+      if (navigator.clipboard && typeof ClipboardItem !== 'undefined') {
+        await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+        flashCodeGenButton(btn);
+      }
+    } catch (err) {
+      console.warn('PNG clipboard copy failed:', err);
+    }
+  }
+
+  function downloadBlobOrUrl(contentOrUrl, filename, mimeType = '') {
+    const isUrl = !mimeType;
+    const href = isUrl
+      ? contentOrUrl
+      : URL.createObjectURL(new Blob([contentOrUrl], { type: mimeType }));
+    const a = document.createElement('a');
+    a.href = href;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    if (!isUrl) {
+      setTimeout(() => URL.revokeObjectURL(href), 1500);
+    }
+  }
+
+  // Barcode Generator (Invertexto-style QA Utility)
+  if (window.BarcodeGenerator) {
+    const bc = window.BarcodeGenerator;
+    const bcFormat = document.getElementById('bcFormat');
+    const bcValue = document.getElementById('bcValue');
+    const btnBcRandom = document.getElementById('btnBcRandom');
+    const bcBarWidth = document.getElementById('bcBarWidth');
+    const bcBarWidthVal = document.getElementById('bcBarWidthVal');
+    const bcBarHeight = document.getElementById('bcBarHeight');
+    const bcBarHeightVal = document.getElementById('bcBarHeightVal');
+    const bcRotation = document.getElementById('bcRotation');
+    const bcCustomText = document.getElementById('bcCustomText');
+    const bcFgColor = document.getElementById('bcFgColor');
+    const bcBgColor = document.getElementById('bcBgColor');
+    const bcShowText = document.getElementById('bcShowText');
+    const bcTransparentBg = document.getElementById('bcTransparentBg');
+    const bcPreviewStage = document.getElementById('bcPreviewStage');
+    const bcPreviewCanvas = document.getElementById('bcPreviewCanvas');
+    const bcStatusBadge = document.getElementById('bcStatusBadge');
+    const bcNormalizedValue = document.getElementById('bcNormalizedValue');
+    const btnBcCopyValue = document.getElementById('btnBcCopyValue');
+    const btnBcCopyPng = document.getElementById('btnBcCopyPng');
+    const btnBcDownloadPng = document.getElementById('btnBcDownloadPng');
+    const btnBcDownloadSvg = document.getElementById('btnBcDownloadSvg');
+
+    let lastEncodedBarcode = null;
+
+    if (bcFormat) {
+      bcFormat.innerHTML = '';
+      bc.FORMATS.forEach((f) => {
+        const opt = document.createElement('option');
+        opt.value = f.id;
+        opt.textContent = f.label;
+        bcFormat.appendChild(opt);
+      });
+      bcFormat.value = 'EAN13';
+    }
+
+    const getBarcodeOptions = () => ({
+      barWidth: parseInt(bcBarWidth?.value || '2', 10),
+      barHeight: parseInt(bcBarHeight?.value || '90', 10),
+      rotation: parseInt(bcRotation?.value || '0', 10),
+      fgColor: bcFgColor?.value || '#000000',
+      bgColor: bcBgColor?.value || '#FFFFFF',
+      transparentBg: Boolean(bcTransparentBg?.checked),
+      showText: bcShowText ? bcShowText.checked : true,
+      customText: bcCustomText?.value || ''
+    });
+
+    const renderBarcode = () => {
+      const format = bcFormat?.value || 'EAN13';
+      const rawVal = bcValue?.value || '';
+      const opts = getBarcodeOptions();
+
+      if (bcBarWidthVal) bcBarWidthVal.textContent = `${opts.barWidth}px`;
+      if (bcBarHeightVal) bcBarHeightVal.textContent = `${opts.barHeight}px`;
+      if (bcPreviewStage) bcPreviewStage.classList.toggle('transparent-grid', opts.transparentBg);
+
+      const encoded = bc.encode(format, rawVal);
+      lastEncodedBarcode = encoded;
+
+      if (encoded.valid) {
+        bc.renderToCanvas(bcPreviewCanvas, encoded, opts);
+        if (bcStatusBadge) {
+          bcStatusBadge.textContent = `${i18n.t('bcValidStatus')} • ${encoded.format}`;
+          bcStatusBadge.classList.remove('error');
+          bcStatusBadge.classList.add('ok');
+        }
+        if (bcNormalizedValue) bcNormalizedValue.textContent = encoded.normalizedValue || encoded.displayValue;
+      } else {
+        if (bcPreviewCanvas) {
+          const ctx = bcPreviewCanvas.getContext('2d');
+          bcPreviewCanvas.width = 320;
+          bcPreviewCanvas.height = 90;
+          ctx.clearRect(0, 0, 320, 90);
+        }
+        if (bcStatusBadge) {
+          bcStatusBadge.textContent = encoded.error || i18n.t('bcErrorEmpty');
+          bcStatusBadge.classList.remove('ok');
+          bcStatusBadge.classList.add('error');
+        }
+        if (bcNormalizedValue) bcNormalizedValue.textContent = '-';
+      }
+    };
+
+    bcFormat?.addEventListener('change', () => {
+      const fmtMeta = bc.FORMATS.find(f => f.id === bcFormat.value);
+      const currentAttempt = bc.encode(bcFormat.value, bcValue?.value || '');
+      if (!currentAttempt.valid && bcValue) {
+        bcValue.value = (fmtMeta && fmtMeta.sample) || bc.generateRandomValue(bcFormat.value);
+      }
+      renderBarcode();
+    });
+
+    btnBcRandom?.addEventListener('click', () => {
+      if (bcValue) bcValue.value = bc.generateRandomValue(bcFormat?.value || 'EAN13');
+      renderBarcode();
+    });
+
+    [bcValue, bcCustomText, bcBarWidth, bcBarHeight, bcRotation, bcFgColor, bcBgColor, bcShowText, bcTransparentBg].forEach((el) => {
+      el?.addEventListener('input', renderBarcode);
+      el?.addEventListener('change', renderBarcode);
+    });
+
+    btnBcCopyValue?.addEventListener('click', async () => {
+      if (!lastEncodedBarcode?.valid) return;
+      try {
+        await navigator.clipboard.writeText(lastEncodedBarcode.normalizedValue || lastEncodedBarcode.displayValue);
+        flashCodeGenButton(btnBcCopyValue);
+      } catch (_) {}
+    });
+
+    btnBcCopyPng?.addEventListener('click', () => {
+      if (lastEncodedBarcode?.valid) copyCanvasAsPng(bcPreviewCanvas, btnBcCopyPng);
+    });
+
+    btnBcDownloadPng?.addEventListener('click', () => {
+      if (!lastEncodedBarcode?.valid || !bcPreviewCanvas) return;
+      const safeName = (lastEncodedBarcode.normalizedValue || 'code').replace(/[^a-zA-Z0-9_-]/g, '_');
+      downloadBlobOrUrl(bcPreviewCanvas.toDataURL('image/png'), `barcode-${lastEncodedBarcode.format}-${safeName}.png`);
+    });
+
+    btnBcDownloadSvg?.addEventListener('click', () => {
+      if (!lastEncodedBarcode?.valid) return;
+      const svgStr = bc.renderToSvg(lastEncodedBarcode, getBarcodeOptions());
+      const safeName = (lastEncodedBarcode.normalizedValue || 'code').replace(/[^a-zA-Z0-9_-]/g, '_');
+      downloadBlobOrUrl(svgStr, `barcode-${lastEncodedBarcode.format}-${safeName}.svg`, 'image/svg+xml;charset=utf-8');
+    });
+
+    if (bcValue && !bcValue.value) {
+      bcValue.value = '7891000315507';
+    }
+    renderBarcode();
+  }
+
+  // QR Code Generator (Invertexto-style QA Utility)
+  if (window.QrCodeGenerator) {
+    const qr = window.QrCodeGenerator;
+    const qrTypeTabs = document.getElementById('qrTypeTabs');
+    const qrPanels = document.querySelectorAll('.qr-panel');
+    const qrText = document.getElementById('qrText');
+    const qrWifiSsid = document.getElementById('qrWifiSsid');
+    const qrWifiEncryption = document.getElementById('qrWifiEncryption');
+    const qrWifiPassword = document.getElementById('qrWifiPassword');
+    const qrWifiHidden = document.getElementById('qrWifiHidden');
+    const qrPixKey = document.getElementById('qrPixKey');
+    const qrPixName = document.getElementById('qrPixName');
+    const qrPixCity = document.getElementById('qrPixCity');
+    const qrPixAmount = document.getElementById('qrPixAmount');
+    const qrPixTxid = document.getElementById('qrPixTxid');
+    const qrPixDescription = document.getElementById('qrPixDescription');
+    const qrVcardName = document.getElementById('qrVcardName');
+    const qrVcardPhone = document.getElementById('qrVcardPhone');
+    const qrVcardEmail = document.getElementById('qrVcardEmail');
+    const qrVcardOrg = document.getElementById('qrVcardOrg');
+    const qrVcardTitle = document.getElementById('qrVcardTitle');
+    const qrVcardUrl = document.getElementById('qrVcardUrl');
+    const qrVcardAddress = document.getElementById('qrVcardAddress');
+    const qrWaPhone = document.getElementById('qrWaPhone');
+    const qrWaMessage = document.getElementById('qrWaMessage');
+    const qrEmailTo = document.getElementById('qrEmailTo');
+    const qrEmailSubject = document.getElementById('qrEmailSubject');
+    const qrEmailBody = document.getElementById('qrEmailBody');
+
+    const qrSize = document.getElementById('qrSize');
+    const qrSizeVal = document.getElementById('qrSizeVal');
+    const qrEcc = document.getElementById('qrEcc');
+    const qrMargin = document.getElementById('qrMargin');
+    const qrMarginVal = document.getElementById('qrMarginVal');
+    const qrCaption = document.getElementById('qrCaption');
+    const qrFgColor = document.getElementById('qrFgColor');
+    const qrBgColor = document.getElementById('qrBgColor');
+    const qrTransparentBg = document.getElementById('qrTransparentBg');
+    const qrPreviewStage = document.getElementById('qrPreviewStage');
+    const qrPreviewCanvas = document.getElementById('qrPreviewCanvas');
+    const qrMetaBadge = document.getElementById('qrMetaBadge');
+    const qrPayloadPreview = document.getElementById('qrPayloadPreview');
+    const btnQrCopyPayload = document.getElementById('btnQrCopyPayload');
+    const btnQrCopyPng = document.getElementById('btnQrCopyPng');
+    const btnQrDownloadPng = document.getElementById('btnQrDownloadPng');
+    const btnQrDownloadSvg = document.getElementById('btnQrDownloadSvg');
+
+    let activeQrType = 'text';
+    let lastQrMatrix = null;
+    let lastQrPayload = '';
+
+    const buildActiveQrPayload = () => {
+      switch (activeQrType) {
+        case 'wifi':
+          return qr.buildWifiPayload({
+            ssid: qrWifiSsid?.value || '',
+            password: qrWifiPassword?.value || '',
+            encryption: qrWifiEncryption?.value || 'WPA',
+            hidden: Boolean(qrWifiHidden?.checked)
+          });
+        case 'pix':
+          return qr.buildPixPayload({
+            key: qrPixKey?.value || '',
+            merchantName: qrPixName?.value || '',
+            merchantCity: qrPixCity?.value || '',
+            amount: qrPixAmount?.value || '',
+            txid: qrPixTxid?.value || '***',
+            description: qrPixDescription?.value || ''
+          });
+        case 'vcard':
+          return qr.buildVCardPayload({
+            name: qrVcardName?.value || '',
+            phone: qrVcardPhone?.value || '',
+            email: qrVcardEmail?.value || '',
+            org: qrVcardOrg?.value || '',
+            title: qrVcardTitle?.value || '',
+            url: qrVcardUrl?.value || '',
+            address: qrVcardAddress?.value || ''
+          });
+        case 'whatsapp':
+          return qr.buildWhatsAppPayload({
+            phone: qrWaPhone?.value || '',
+            message: qrWaMessage?.value || ''
+          });
+        case 'email':
+          return qr.buildEmailPayload({
+            to: qrEmailTo?.value || '',
+            subject: qrEmailSubject?.value || '',
+            body: qrEmailBody?.value || ''
+          });
+        case 'text':
+        default:
+          return qr.buildTextPayload({ text: qrText?.value || '' });
+      }
+    };
+
+    const getQrOptions = () => ({
+      sizePx: parseInt(qrSize?.value || '280', 10),
+      margin: parseInt(qrMargin?.value || '4', 10),
+      fgColor: qrFgColor?.value || '#000000',
+      bgColor: qrBgColor?.value || '#FFFFFF',
+      transparentBg: Boolean(qrTransparentBg?.checked),
+      caption: qrCaption?.value || ''
+    });
+
+    const renderQr = () => {
+      const opts = getQrOptions();
+      const ecc = qrEcc?.value || 'M';
+
+      if (qrSizeVal) qrSizeVal.textContent = `${opts.sizePx}px`;
+      if (qrMarginVal) qrMarginVal.textContent = String(opts.margin);
+      if (qrPreviewStage) qrPreviewStage.classList.toggle('transparent-grid', opts.transparentBg);
+
+      const payload = buildActiveQrPayload();
+      lastQrPayload = payload;
+      if (qrPayloadPreview) qrPayloadPreview.value = payload;
+
+      if (!payload) {
+        lastQrMatrix = null;
+        if (qrPreviewCanvas) {
+          const ctx = qrPreviewCanvas.getContext('2d');
+          qrPreviewCanvas.width = 220;
+          qrPreviewCanvas.height = 220;
+          ctx.clearRect(0, 0, 220, 220);
+        }
+        if (qrMetaBadge) {
+          qrMetaBadge.textContent = i18n.t('qrEmptyPrompt');
+          qrMetaBadge.classList.remove('ok');
+          qrMetaBadge.classList.add('error');
+        }
+        return;
+      }
+
+      const encoded = qr.encode(payload, ecc);
+      lastQrMatrix = encoded;
+      if (encoded.valid) {
+        qr.renderToCanvas(qrPreviewCanvas, encoded, opts);
+        if (qrMetaBadge) {
+          qrMetaBadge.textContent = `${i18n.t('qrValidStatus')} • v${encoded.version} (${encoded.size}×${encoded.size}) • ECC ${encoded.eccLevel}`;
+          qrMetaBadge.classList.remove('error');
+          qrMetaBadge.classList.add('ok');
+        }
+      } else {
+        if (qrMetaBadge) {
+          qrMetaBadge.textContent = encoded.error || 'Error';
+          qrMetaBadge.classList.remove('ok');
+          qrMetaBadge.classList.add('error');
+        }
+      }
+    };
+
+    qrTypeTabs?.addEventListener('click', (e) => {
+      const btn = e.target.closest('.qr-type-tab');
+      if (!btn) return;
+      activeQrType = btn.dataset.qrType || 'text';
+      qrTypeTabs.querySelectorAll('.qr-type-tab').forEach(b => b.classList.toggle('active', b === btn));
+      qrPanels.forEach(p => p.classList.toggle('hidden', p.dataset.qrPanel !== activeQrType));
+      renderQr();
+    });
+
+    [
+      qrText, qrWifiSsid, qrWifiEncryption, qrWifiPassword, qrWifiHidden,
+      qrPixKey, qrPixName, qrPixCity, qrPixAmount, qrPixTxid, qrPixDescription,
+      qrVcardName, qrVcardPhone, qrVcardEmail, qrVcardOrg, qrVcardTitle, qrVcardUrl, qrVcardAddress,
+      qrWaPhone, qrWaMessage, qrEmailTo, qrEmailSubject, qrEmailBody,
+      qrSize, qrEcc, qrMargin, qrCaption, qrFgColor, qrBgColor, qrTransparentBg
+    ].forEach((el) => {
+      el?.addEventListener('input', renderQr);
+      el?.addEventListener('change', renderQr);
+    });
+
+    btnQrCopyPayload?.addEventListener('click', async () => {
+      if (!lastQrPayload) return;
+      try {
+        await navigator.clipboard.writeText(lastQrPayload);
+        flashCodeGenButton(btnQrCopyPayload);
+      } catch (_) {}
+    });
+
+    btnQrCopyPng?.addEventListener('click', () => {
+      if (lastQrMatrix?.valid) copyCanvasAsPng(qrPreviewCanvas, btnQrCopyPng);
+    });
+
+    btnQrDownloadPng?.addEventListener('click', () => {
+      if (!lastQrMatrix?.valid || !qrPreviewCanvas) return;
+      downloadBlobOrUrl(qrPreviewCanvas.toDataURL('image/png'), `qrcode-${activeQrType}.png`);
+    });
+
+    btnQrDownloadSvg?.addEventListener('click', () => {
+      if (!lastQrMatrix?.valid) return;
+      const svgStr = qr.renderToSvg(lastQrMatrix, getQrOptions());
+      downloadBlobOrUrl(svgStr, `qrcode-${activeQrType}.svg`, 'image/svg+xml;charset=utf-8');
+    });
+
+    if (qrText && !qrText.value) {
+      qrText.value = 'https://github.com/thiagocarvalhodemello/QACaptureTool';
+    }
+    renderQr();
   }
 
   // Initial Google Drive UI status

@@ -105,11 +105,13 @@ When **Generate Captions** is enabled:
 
 ---
 
-## 📁 Library Management (Open, Show, & Delete)
+## 📁 Library Management (Open, Show, Rename, Share & Delete)
 
-The **Library** tab lets you review all your test evidence:
+The **Library** tab lets you review and organize all your test evidence:
 - **Open**: Plays the video or opens the screenshot/report in your default viewer.
 - **Show**: Reveals the item highlighted in Windows Explorer.
+- **Rename**: Safely renames the file along with its companion Markdown/JSON reports and `.vtt`/`.srt` caption files.
+- **Share**: Uploads the recording or screenshot to your connected Google Drive account and copies a public link.
 - **Delete**: Safely removes the recording file along with its paired Markdown report and caption files after a confirmation prompt.
 
 ---
@@ -135,13 +137,26 @@ Press **`Ctrl + Shift + D`** (or click **Draw / Steps** in the top bar) — **no
 
 ---
 
-## 🧪 QA Test Data Generators (Person & Company)
+## 🧪 Unified QA Generators Menu (`Geradores`)
 
-Open **Person Generator** (`Gerador de Pessoas`) or **Company Generator** (`Gerador de Empresas`) in the sidebar:
+Click **Generators** (`Geradores`) in the left sidebar to expand its four 100% offline submenus:
 
-- **100% Offline & UF-Consistent**: Select a Brazilian State (**UF**) and optionally gender, age/years, and punctuation formatting.
-- **Valid Test Documents & Real CEPs**: Generates mathematically valid **CPF**, **CNPJ**, **RG**, **Inscrição Estadual**, DDD-matched phones, and **ViaCEP-verified real Correios CEPs** paired with matching street, neighborhood, and city.
-- **One-Click Copy**: Every generated field has its own **Copy** button beside it, plus **Copy JSON** and **Copy Text** for the complete record.
+- **Persons (`Pessoas`) & Companies (`Empresas`)**:
+  - **UF-Consistent Test Data**: Generates mathematically valid **CPF**, **CNPJ**, **RG**, **Inscrição Estadual**, DDD-matched phones, and **ViaCEP-verified real Correios CEPs** paired with matching street, neighborhood, and city.
+  - **One-Click Copy**: Copy any single field, **Copy JSON**, or **Copy Text**.
+- **Barcode (`Código de Barras`)**:
+  - Supports **EAN-13**, **ISBN-13**, **EAN-8**, **UPC-A**, **Code 128**, **Code 39**, **ITF-14**, **ITF**, **Codabar**, and **MSI** with automatic check-digit calculation and a **Generate Valid** button.
+  - Customize bar width/height, rotation (`0°`/`90°`/`180°`/`270°`), colors, transparent background, and custom captions, then export via **Copy Code**, **Copy PNG**, **Download PNG**, or **Download SVG**.
+- **QR Code**:
+  - Choose between **URL / Text**, **Wi-Fi**, **Pix** (EMVCo BR Code + *Pix Copia e Cola*), **Contact (vCard)**, **WhatsApp**, and **Email**.
+  - Customize pixel size, error-correction level (`L`, `M`, `Q`, `H`), margin, colors, transparent background, and captions, then export via **Copy Payload**, **Copy PNG**, **Download PNG**, or **Download SVG**.
+
+---
+
+## 🔄 Automatic Version Updater (Clean Reinstall)
+
+- **Startup Check**: At launch, QACaptureTool checks GitHub Releases (`thiagocarvalhodemello/QACaptureTool`) automatically (can be toggled in **General → Application Updates**). You can also check manually in **General** or **About**.
+- **Clean Update Pipeline**: When you click **Download & Clean Install**, QACaptureTool downloads the matching Windows `Setup` or `Portable` `.exe`, closes all windows completely, uninstalls the previous version (requesting UAC elevation when installed in `Program Files`), clears stale caches/temp leftovers without ever touching your recordings folder (and preserving preferences unless unchecked), installs the new version, and relaunches automatically.
 
 ---
 

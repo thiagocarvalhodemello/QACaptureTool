@@ -516,11 +516,12 @@ class UpdateService {
   buildPowerShellUpdateScript() {
     return `param(
     [Parameter(Mandatory = $true)]
-    [string]$PlanPath
+    [string]$PlanPath,
+    [switch]$Elevated
 )
 
 $ErrorActionPreference = 'Continue'
-$Host.UI.RawUI.WindowTitle = 'QACaptureTool Updater'
+try { $Host.UI.RawUI.WindowTitle = 'QACaptureTool Updater' } catch {}
 
 $updaterRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
 $logPath = Join-Path $updaterRoot 'last-update.log'
@@ -536,6 +537,30 @@ function Write-Log {
         Add-Content -LiteralPath $logPath -Value $line -Encoding UTF8
     } catch {}
     Write-Host $line -ForegroundColor $Color
+}
+
+function Test-IsAdmin {
+    try {
+        $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
+        $principal = New-Object Security.Principal.WindowsPrincipal($identity)
+        return $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+    } catch {
+        return $false
+    }
+}
+
+function Test-DirWritable {
+    param([string]$DirPath)
+    if ([string]::IsNullOrWhiteSpace($DirPath)) { return $true }
+    try {
+        if (-not (Test-Path -LiteralPath $DirPath)) { return $true }
+        $probe = Join-Path $DirPath ([System.Guid]::NewGuid().ToString() + '.tmp')
+        [System.IO.File]::WriteAllText($probe, 'ok')
+        Remove-Item -LiteralPath $probe -Force -ErrorAction SilentlyContinue
+        return $true
+    } catch {
+        return $false
+    }
 }
 
 function Test-SafeAppFolder {
@@ -572,8 +597,10 @@ function Remove-SafeItem {
 }
 
 try {
-    if (Test-Path -LiteralPath $logPath) {
-        Remove-Item -LiteralPath $logPath -Force -ErrorAction SilentlyContinue
+    if (-not $Elevated) {
+        if (Test-Path -LiteralPath $logPath) {
+            Remove-Item -LiteralPath $logPath -Force -ErrorAction SilentlyContinue
+        }
     }
 
     if (-not (Test-Path -LiteralPath $PlanPath)) {
@@ -586,15 +613,36 @@ try {
     Write-Host "============================================================" -ForegroundColor Cyan
     Write-Host "  QACaptureTool - Clean Update Pipeline (v$($plan.latestVersion))" -ForegroundColor Cyan
     Write-Host "============================================================" -ForegroundColor Cyan
-    Write-Log "Starting update: mode=$($plan.installMode), keepUserConfig=$($plan.keepUserConfig)" 'Cyan'
+    Write-Log "Starting update: mode=$($plan.installMode), elevated=$Elevated, admin=$(Test-IsAdmin), keepUserConfig=$($plan.keepUserConfig)" 'Cyan'
 
     if (-not (Test-Path -LiteralPath $plan.downloadedFile)) {
         throw "Downloaded update package not found: $($plan.downloadedFile)"
     }
 
+    $resolvedInstallDir = if ($plan.installDir) { $plan.installDir } else { '' }
+    if ($plan.installMode -eq 'installed' -and (-not $Elevated) -and (-not (Test-IsAdmin))) {
+        $needsElevation = $false
+        if ($resolvedInstallDir) {
+            if ($resolvedInstallDir -like '*Program Files*' -or (-not (Test-DirWritable $resolvedInstallDir))) {
+                $needsElevation = $true
+            }
+        }
+        if ($needsElevation) {
+            Write-Log "Administrator privileges required for '$resolvedInstallDir'. Requesting UAC elevation..." 'Yellow'
+            $psExe = Join-Path $env:SystemRoot 'System32\\WindowsPowerShell\\v1.0\\powershell.exe'
+            $elevArgs = '-NoProfile -ExecutionPolicy Bypass -File "' + $MyInvocation.MyCommand.Path + '" -PlanPath "' + $PlanPath + '" -Elevated'
+            try {
+                Start-Process -FilePath $psExe -ArgumentList $elevArgs -Verb RunAs
+                exit 0
+            } catch {
+                Write-Log "UAC elevation declined or failed; continuing in current context: $($_.Exception.Message)" 'Yellow'
+            }
+        }
+    }
+
     # [1/4] Wait for application and hooks to exit
     Write-Log "[1/4] Waiting for QACaptureTool to exit cleanly..." 'White'
-    $deadline = (Get-Date).AddSeconds(15)
+    $deadline = (Get-Date).AddSeconds(8)
     while ((Get-Date) -lt $deadline) {
         $alive = $false
         if ($plan.appPid -and (Get-Process -Id $plan.appPid -ErrorAction SilentlyContinue)) {
@@ -603,38 +651,49 @@ try {
         $qaProcs = Get-Process -Name 'QACaptureTool' -ErrorAction SilentlyContinue
         if ($qaProcs) { $alive = $true }
         if (-not $alive) { break }
-        Start-Sleep -Milliseconds 400
+        Start-Sleep -Milliseconds 350
     }
 
-    # Force stop lingering QACaptureTool or MouseHook processes matched to installation/binary
+    # Force stop any remaining QACaptureTool or MouseHook processes so locked DLLs never block uninstall
     $remainingQa = Get-Process -Name 'QACaptureTool' -ErrorAction SilentlyContinue
-    foreach ($proc in $remainingQa) {
-        try {
-            $procPath = $proc.Path
-            if ($proc.Id -eq $plan.appPid -or ([string]::IsNullOrWhiteSpace($procPath)) -or ($procPath -like '*QACaptureTool*')) {
+    if ($remainingQa) {
+        foreach ($proc in $remainingQa) {
+            try {
                 Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
-                Write-Log "  Stopped process QACaptureTool (PID $($proc.Id))" 'Yellow'
-            }
+                Write-Log "  Force stopped QACaptureTool (PID $($proc.Id))" 'Yellow'
+            } catch {}
+        }
+        try {
+            Start-Process -FilePath 'taskkill.exe' -ArgumentList '/F /IM QACaptureTool.exe /T' -NoNewWindow -Wait -ErrorAction SilentlyContinue
         } catch {}
     }
 
     $mouseHooks = Get-Process -Name 'MouseHook' -ErrorAction SilentlyContinue
-    foreach ($mh in $mouseHooks) {
+    if ($mouseHooks) {
+        foreach ($mh in $mouseHooks) {
+            try {
+                $mhPath = $mh.Path
+                if (([string]::IsNullOrWhiteSpace($mhPath)) -or ($mhPath -like '*QACaptureTool*')) {
+                    Stop-Process -Id $mh.Id -Force -ErrorAction SilentlyContinue
+                    Write-Log "  Stopped MouseHook (PID $($mh.Id))" 'Yellow'
+                }
+            } catch {}
+        }
         try {
-            $mhPath = $mh.Path
-            if (([string]::IsNullOrWhiteSpace($mhPath)) -or ($mhPath -like '*QACaptureTool*')) {
-                Stop-Process -Id $mh.Id -Force -ErrorAction SilentlyContinue
-                Write-Log "  Stopped MouseHook (PID $($mh.Id))" 'Yellow'
-            }
+            Start-Process -FilePath 'taskkill.exe' -ArgumentList '/F /IM MouseHook.exe /T' -NoNewWindow -Wait -ErrorAction SilentlyContinue
         } catch {}
     }
-    Start-Sleep -Milliseconds 700
+
+    $waitKill = (Get-Date).AddSeconds(5)
+    while ((Get-Date) -lt $waitKill) {
+        if (-not (Get-Process -Name 'QACaptureTool' -ErrorAction SilentlyContinue)) { break }
+        Start-Sleep -Milliseconds 250
+    }
+    Start-Sleep -Milliseconds 500
 
     # [2/4] Uninstall previous version
     Write-Log "[2/4] Removing previous version..." 'White'
-    $resolvedInstallDir = ''
     if ($plan.installMode -eq 'installed') {
-        $resolvedInstallDir = $plan.installDir
         $uninstallerPath = $null
 
         if ($resolvedInstallDir -and (Test-Path -LiteralPath $resolvedInstallDir)) {
@@ -807,6 +866,8 @@ try {
         if ($targetDir) { $candidateExes += (Join-Path $targetDir 'QACaptureTool.exe') }
         if ($env:LOCALAPPDATA) { $candidateExes += (Join-Path $env:LOCALAPPDATA 'Programs\\QACaptureTool\\QACaptureTool.exe') }
         if ($env:ProgramFiles) { $candidateExes += (Join-Path $env:ProgramFiles 'QACaptureTool\\QACaptureTool.exe') }
+        $pfX86 = [Environment]::GetEnvironmentVariable('ProgramFiles(x86)')
+        if ($pfX86) { $candidateExes += (Join-Path $pfX86 'QACaptureTool\\QACaptureTool.exe') }
 
         foreach ($ce in $candidateExes) {
             if (Test-Path -LiteralPath $ce) {
@@ -842,12 +903,24 @@ try {
     }
 
     if ($launchExe -and (Test-Path -LiteralPath $launchExe)) {
+        $launchDir = Split-Path -Parent $launchExe
         Write-Log "  Launching new version: $launchExe" 'Green'
-        Start-Process -FilePath $launchExe
+        if (Test-IsAdmin) {
+            Start-Process -FilePath 'explorer.exe' -ArgumentList ('"' + $launchExe + '"')
+            Start-Sleep -Milliseconds 2500
+            if (-not (Get-Process -Name 'QACaptureTool' -ErrorAction SilentlyContinue)) {
+                Start-Process -FilePath $launchExe -WorkingDirectory $launchDir
+            }
+        } else {
+            Start-Process -FilePath $launchExe -WorkingDirectory $launchDir
+        }
+    } else {
+        Write-Log "  WARNING: Installed executable not found for auto-launch." 'Yellow'
     }
 
     Remove-SafeItem -TargetPath $plan.downloadedFile
     Remove-SafeItem -TargetPath $PlanPath
+    Remove-SafeItem -TargetPath (Join-Path $updaterRoot 'launch-update.cmd')
 
     Write-Log "Update pipeline completed successfully!" 'Green'
     Start-Sleep -Seconds 2
@@ -874,6 +947,7 @@ try {
 
     const planPath = path.join(updaterRoot, 'update-plan.json');
     const scriptPath = path.join(updaterRoot, 'apply-update.ps1');
+    const launcherPath = path.join(updaterRoot, 'launch-update.cmd');
 
     const planData = {
       appPid: process.pid,
@@ -894,18 +968,18 @@ try {
     // UTF-8 BOM ensures Windows PowerShell 5.1 reads UTF-8 characters properly
     fs.writeFileSync(scriptPath, `\uFEFF${this.buildPowerShellUpdateScript()}`, 'utf8');
 
-    const child = spawn('powershell.exe', [
-      '-NoProfile',
-      '-ExecutionPolicy',
-      'Bypass',
-      '-File',
-      scriptPath,
-      '-PlanPath',
-      planPath
-    ], {
+    const psFullPath = process.env.SystemRoot
+      ? path.join(process.env.SystemRoot, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe')
+      : 'powershell.exe';
+    const cmdContent = `@echo off\r\n"${psFullPath}" -NoProfile -ExecutionPolicy Bypass -File "${scriptPath}" -PlanPath "${planPath}"\r\n`;
+    fs.writeFileSync(launcherPath, cmdContent, 'utf8');
+
+    const comSpec = process.env.ComSpec || 'cmd.exe';
+    const child = spawn(comSpec, ['/d', '/s', '/c', `"start "QACaptureTool Updater" "${launcherPath}""`], {
       detached: true,
       stdio: 'ignore',
-      windowsHide: false
+      windowsHide: true,
+      windowsVerbatimArguments: true
     });
     child.unref();
 
@@ -913,6 +987,7 @@ try {
       success: true,
       scriptPath,
       planPath,
+      launcherPath,
       installMode: ctx.installMode
     };
   }

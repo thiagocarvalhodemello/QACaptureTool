@@ -390,6 +390,7 @@ body {
   padding: 8px 6px 12px 6px;
   transition: width 0.22s cubic-bezier(0.4, 0, 0.2, 1);
   overflow-x: hidden;
+  overflow-y: auto;
   position: relative;
   flex-shrink: 0;
 }
@@ -484,6 +485,74 @@ body {
 
 .nav-item.active svg {
   stroke: var(--accent-green);
+}
+
+/* Collapsible Sidebar Navigation Group & Submenus */
+.nav-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.nav-group-toggle {
+  width: 100%;
+}
+
+.nav-group-label {
+  flex: 1;
+}
+
+.nav-chevron {
+  margin-left: auto;
+  flex-shrink: 0;
+  transition: transform 0.2s ease;
+}
+
+.nav-group.open > .nav-group-toggle .nav-chevron {
+  transform: rotate(180deg);
+}
+
+.nav-group.has-active > .nav-group-toggle {
+  color: var(--accent-green);
+}
+
+.nav-group.has-active > .nav-group-toggle svg {
+  stroke: var(--accent-green);
+}
+
+.nav-submenu {
+  display: none;
+  flex-direction: column;
+  gap: 2px;
+  margin-left: 14px;
+  padding-left: 8px;
+  border-left: 1px solid var(--border-color);
+}
+
+.nav-group.open > .nav-submenu {
+  display: flex;
+}
+
+.nav-subitem {
+  padding: 7px 10px;
+  font-size: 12px;
+  gap: 9px;
+}
+
+.nav-subitem svg {
+  flex-shrink: 0;
+}
+
+.app-sidebar.retracted .nav-chevron,
+.app-sidebar.collapsed .nav-chevron {
+  display: none;
+}
+
+.app-sidebar.retracted .nav-submenu,
+.app-sidebar.collapsed .nav-submenu {
+  margin-left: 0;
+  padding-left: 0;
+  border-left: none;
 }
 
 /* App Main */

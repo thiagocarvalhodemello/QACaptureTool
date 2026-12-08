@@ -78,14 +78,31 @@
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v4"></path><path d="m4.93 10.93 2.83-2.83"></path><path d="M2 18h4"></path><path d="M20 18h2"></path><path d="m19.07 10.93-2.83-2.83"></path><path d="M22 6h-4"></path><path d="M6 6H2"></path><rect width="8" height="14" x="8" y="6" rx="4"></rect></svg>
           <span data-i18n="navQaStudio">QA Defect Hub</span>
         </button>
-        <button class="nav-item" data-tab="person-gen" title="Person Generator" data-i18n-title="navPersonGen">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
-          <span data-i18n="navPersonGen">Gerador de Pessoas</span>
-        </button>
-        <button class="nav-item" data-tab="company-gen" title="Company Generator" data-i18n-title="navCompanyGen">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"></rect><path d="M9 8h1"></path><path d="M14 8h1"></path><path d="M9 12h1"></path><path d="M14 12h1"></path><path d="M9 16h6"></path></svg>
-          <span data-i18n="navCompanyGen">Gerador de Empresas</span>
-        </button>
+        <div id="navGroupGenerators" class="nav-group">
+          <button type="button" id="btnToggleGeneratorsMenu" class="nav-item nav-group-toggle" aria-expanded="false" title="Generators" data-i18n-title="navGenerators">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"></rect><rect x="14" y="3" width="7" height="7" rx="1"></rect><rect x="3" y="14" width="7" height="7" rx="1"></rect><rect x="14" y="14" width="7" height="7" rx="1"></rect></svg>
+            <span class="nav-group-label" data-i18n="navGenerators">Geradores</span>
+            <svg class="nav-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"></polyline></svg>
+          </button>
+          <div id="navSubmenuGenerators" class="nav-submenu">
+            <button class="nav-item nav-subitem" data-tab="person-gen" title="Person Generator" data-i18n-title="navPersonGen">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
+              <span data-i18n="navSubPerson">Pessoas</span>
+            </button>
+            <button class="nav-item nav-subitem" data-tab="company-gen" title="Company Generator" data-i18n-title="navCompanyGen">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"></rect><path d="M9 8h1"></path><path d="M14 8h1"></path><path d="M9 12h1"></path><path d="M14 12h1"></path><path d="M9 16h6"></path></svg>
+              <span data-i18n="navSubCompany">Empresas</span>
+            </button>
+            <button class="nav-item nav-subitem" data-tab="barcode-gen" title="Barcode Generator" data-i18n-title="navBarcodeGen">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 5v14"></path><path d="M8 5v14"></path><path d="M12 5v14"></path><path d="M17 5v14"></path><path d="M21 5v14"></path></svg>
+              <span data-i18n="navSubBarcode">Código de Barras</span>
+            </button>
+            <button class="nav-item nav-subitem" data-tab="qrcode-gen" title="QR Code Generator" data-i18n-title="navQrCodeGen">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect><path d="M14 14h3v3h-3z"></path><path d="M20 14v3"></path><path d="M14 20h7"></path></svg>
+              <span data-i18n="navSubQrCode">QR Code</span>
+            </button>
+          </div>
+        </div>
         <button class="nav-item" data-tab="library" title="Library" data-i18n-title="navLibrary">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 2 7 12 12 22 7 12 2"></polygon><polyline points="2 17 12 22 22 17"></polyline><polyline points="2 12 12 17 22 12"></polyline></svg>
           <span data-i18n="navLibrary">Library</span>
@@ -695,6 +712,343 @@
             <div id="tdCompanyGrid" class="testdata-grid"></div>
           </section>
 
+          <!-- TAB 4.7: BARCODE GENERATOR -->
+          <section id="tab-barcode-gen" class="tab-page">
+            <div class="testdata-header">
+              <div>
+                <h3 class="section-title" data-i18n="bcTitle">Gerador de Código de Barras</h3>
+                <p class="sub" data-i18n="bcDesc">Gere códigos de barras padrão EAN-13, ISBN-13, EAN-8, UPC-A, Code 128, Code 39, ITF-14, Codabar e MSI com dígito verificador automático e exportação PNG/SVG.</p>
+              </div>
+            </div>
+
+            <div class="codegen-layout">
+              <div class="codegen-panel settings-group">
+                <div class="form-row">
+                  <label for="bcFormat" data-i18n="bcFormatLabel">Tipo de Código de Barras:</label>
+                  <select id="bcFormat" class="custom-select"></select>
+                </div>
+
+                <div class="form-row">
+                  <label for="bcValue" data-i18n="bcValueLabel">Valor / Código:</label>
+                  <div class="path-picker-row" style="margin-bottom: 0;">
+                    <input type="text" id="bcValue" class="custom-input flex-1" placeholder="Digite o código ou clique em Gerar Válido" data-i18n-placeholder="bcValuePlaceholder" autocomplete="off" spellcheck="false">
+                    <button type="button" id="btnBcRandom" class="small-btn highlight-btn" data-i18n="bcBtnRandom">Gerar Válido</button>
+                  </div>
+                </div>
+
+                <div class="codegen-controls-grid">
+                  <div class="form-row">
+                    <div class="slider-header-row">
+                      <label for="bcBarWidth" data-i18n="bcBarWidthLabel">Largura da Barra:</label>
+                      <span id="bcBarWidthVal" class="size-indicator-badge">2px</span>
+                    </div>
+                    <input type="range" id="bcBarWidth" min="1" max="5" step="1" value="2" class="custom-range-input">
+                  </div>
+
+                  <div class="form-row">
+                    <div class="slider-header-row">
+                      <label for="bcBarHeight" data-i18n="bcBarHeightLabel">Altura:</label>
+                      <span id="bcBarHeightVal" class="size-indicator-badge">90px</span>
+                    </div>
+                    <input type="range" id="bcBarHeight" min="40" max="220" step="10" value="90" class="custom-range-input">
+                  </div>
+                </div>
+
+                <div class="codegen-controls-grid">
+                  <div class="form-row">
+                    <label for="bcRotation" data-i18n="bcRotationLabel">Rotação:</label>
+                    <select id="bcRotation" class="custom-select">
+                      <option value="0">0°</option>
+                      <option value="90">90°</option>
+                      <option value="180">180°</option>
+                      <option value="270">270°</option>
+                    </select>
+                  </div>
+
+                  <div class="form-row">
+                    <label for="bcCustomText" data-i18n="bcCustomTextLabel">Legenda Personalizada:</label>
+                    <input type="text" id="bcCustomText" class="custom-input" placeholder="Opcional (substitui o número)" data-i18n-placeholder="bcCustomTextPlaceholder" autocomplete="off">
+                  </div>
+                </div>
+
+                <div class="codegen-colors-row">
+                  <div class="color-inline-item">
+                    <label for="bcFgColor" data-i18n="bcFgColorLabel">Cor das Barras:</label>
+                    <input type="color" id="bcFgColor" value="#000000" class="palette-color-picker">
+                  </div>
+                  <div class="color-inline-item">
+                    <label for="bcBgColor" data-i18n="bcBgColorLabel">Cor de Fundo:</label>
+                    <input type="color" id="bcBgColor" value="#FFFFFF" class="palette-color-picker">
+                  </div>
+                </div>
+
+                <div style="display: flex; flex-wrap: wrap; gap: 16px; margin-top: 4px;">
+                  <label class="checkbox-row" style="margin-bottom: 0;">
+                    <input type="checkbox" id="bcShowText" checked>
+                    <span data-i18n="bcShowTextLabel">Exibir texto abaixo</span>
+                  </label>
+                  <label class="checkbox-row" style="margin-bottom: 0;">
+                    <input type="checkbox" id="bcTransparentBg">
+                    <span data-i18n="bcTransparentBgLabel">Fundo transparente</span>
+                  </label>
+                </div>
+              </div>
+
+              <div class="codegen-preview-card settings-group">
+                <div class="codegen-preview-header">
+                  <h4 style="margin: 0;" data-i18n="bcPreviewTitle">Pré-visualização do Código de Barras</h4>
+                  <span id="bcStatusBadge" class="codegen-status-badge ok">OK</span>
+                </div>
+
+                <div id="bcPreviewStage" class="codegen-canvas-stage">
+                  <canvas id="bcPreviewCanvas"></canvas>
+                </div>
+
+                <div class="codegen-meta-row">
+                  <span class="update-ver-label" data-i18n="bcNormalizedLabel">Código Final:</span>
+                  <code id="bcNormalizedValue" class="codegen-code-pill">-</code>
+                </div>
+
+                <div class="codegen-actions-row">
+                  <button type="button" id="btnBcCopyValue" class="small-btn" data-i18n="bcBtnCopyCode">Copiar Código</button>
+                  <button type="button" id="btnBcCopyPng" class="small-btn" data-i18n="bcBtnCopyPng">Copiar PNG</button>
+                  <button type="button" id="btnBcDownloadPng" class="small-btn highlight-btn" data-i18n="bcBtnDownloadPng">Baixar PNG</button>
+                  <button type="button" id="btnBcDownloadSvg" class="small-btn" data-i18n="bcBtnDownloadSvg">Baixar SVG</button>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- TAB 4.8: QR CODE GENERATOR -->
+          <section id="tab-qrcode-gen" class="tab-page">
+            <div class="testdata-header">
+              <div>
+                <h3 class="section-title" data-i18n="qrTitle">Gerador de QR Code</h3>
+                <p class="sub" data-i18n="qrDesc">Crie QR Codes offline para URLs, Texto, Wi-Fi, Pix Copia e Cola, vCard (Contato), WhatsApp e E-mail com personalização completa e download PNG/SVG.</p>
+              </div>
+            </div>
+
+            <div class="codegen-layout">
+              <div class="codegen-panel settings-group">
+                <div id="qrTypeTabs" class="qr-type-tabs">
+                  <button type="button" class="qr-type-tab active" data-qr-type="text" data-i18n="qrTypeText">URL / Texto</button>
+                  <button type="button" class="qr-type-tab" data-qr-type="wifi" data-i18n="qrTypeWifi">Wi-Fi</button>
+                  <button type="button" class="qr-type-tab" data-qr-type="pix" data-i18n="qrTypePix">Pix</button>
+                  <button type="button" class="qr-type-tab" data-qr-type="vcard" data-i18n="qrTypeVcard">Contato (vCard)</button>
+                  <button type="button" class="qr-type-tab" data-qr-type="whatsapp" data-i18n="qrTypeWhatsapp">WhatsApp</button>
+                  <button type="button" class="qr-type-tab" data-qr-type="email" data-i18n="qrTypeEmail">E-mail</button>
+                </div>
+
+                <!-- Panel: URL / Text -->
+                <div class="qr-panel" data-qr-panel="text">
+                  <div class="form-row">
+                    <label for="qrText" data-i18n="qrTextLabel">Link (URL) ou Texto:</label>
+                    <textarea id="qrText" class="custom-textarea" rows="3" placeholder="https://seusite.com.br ou qualquer texto para codificar" data-i18n-placeholder="qrTextPlaceholder"></textarea>
+                  </div>
+                </div>
+
+                <!-- Panel: Wi-Fi -->
+                <div class="qr-panel hidden" data-qr-panel="wifi">
+                  <div class="codegen-controls-grid">
+                    <div class="form-row">
+                      <label for="qrWifiSsid" data-i18n="qrWifiSsidLabel">Nome da Rede (SSID):</label>
+                      <input type="text" id="qrWifiSsid" class="custom-input" placeholder="Ex.: Rede_QA_Lab" data-i18n-placeholder="qrWifiSsidPlaceholder">
+                    </div>
+                    <div class="form-row">
+                      <label for="qrWifiEncryption" data-i18n="qrWifiEncLabel">Segurança:</label>
+                      <select id="qrWifiEncryption" class="custom-select">
+                        <option value="WPA">WPA / WPA2 / WPA3</option>
+                        <option value="WEP">WEP</option>
+                        <option value="nopass" data-i18n="qrWifiEncNone">Sem senha (Aberta)</option>
+                      </select>
+                    </div>
+                  </div>
+                  <div class="form-row">
+                    <label for="qrWifiPassword" data-i18n="qrWifiPassLabel">Senha do Wi-Fi:</label>
+                    <input type="text" id="qrWifiPassword" class="custom-input" placeholder="Senha da rede" data-i18n-placeholder="qrWifiPassPlaceholder">
+                  </div>
+                  <label class="checkbox-row">
+                    <input type="checkbox" id="qrWifiHidden">
+                    <span data-i18n="qrWifiHiddenLabel">Rede oculta</span>
+                  </label>
+                </div>
+
+                <!-- Panel: Pix -->
+                <div class="qr-panel hidden" data-qr-panel="pix">
+                  <div class="form-row">
+                    <label for="qrPixKey" data-i18n="qrPixKeyLabel">Chave Pix (CPF/CNPJ, E-mail, Celular ou Aleatória):</label>
+                    <input type="text" id="qrPixKey" class="custom-input" placeholder="Ex.: +5511999998888 ou chave@email.com" data-i18n-placeholder="qrPixKeyPlaceholder">
+                  </div>
+                  <div class="codegen-controls-grid">
+                    <div class="form-row">
+                      <label for="qrPixName" data-i18n="qrPixNameLabel">Nome do Recebedor:</label>
+                      <input type="text" id="qrPixName" class="custom-input" maxlength="25" placeholder="Nome completo ou empresa">
+                    </div>
+                    <div class="form-row">
+                      <label for="qrPixCity" data-i18n="qrPixCityLabel">Cidade:</label>
+                      <input type="text" id="qrPixCity" class="custom-input" maxlength="15" placeholder="Ex.: Sao Paulo">
+                    </div>
+                  </div>
+                  <div class="codegen-controls-grid">
+                    <div class="form-row">
+                      <label for="qrPixAmount" data-i18n="qrPixAmountLabel">Valor (R$ opcional):</label>
+                      <input type="text" id="qrPixAmount" class="custom-input" placeholder="Ex.: 49.90">
+                    </div>
+                    <div class="form-row">
+                      <label for="qrPixTxid" data-i18n="qrPixTxidLabel">Identificador (TXID):</label>
+                      <input type="text" id="qrPixTxid" class="custom-input" maxlength="25" value="***" placeholder="***">
+                    </div>
+                  </div>
+                  <div class="form-row">
+                    <label for="qrPixDescription" data-i18n="qrPixDescLabel">Descrição (opcional):</label>
+                    <input type="text" id="qrPixDescription" class="custom-input" maxlength="40" placeholder="Ex.: Pagamento Pedido 123">
+                  </div>
+                </div>
+
+                <!-- Panel: vCard -->
+                <div class="qr-panel hidden" data-qr-panel="vcard">
+                  <div class="codegen-controls-grid">
+                    <div class="form-row">
+                      <label for="qrVcardName" data-i18n="qrVcardNameLabel">Nome Completo:</label>
+                      <input type="text" id="qrVcardName" class="custom-input" placeholder="Nome do contato">
+                    </div>
+                    <div class="form-row">
+                      <label for="qrVcardPhone" data-i18n="qrVcardPhoneLabel">Telefone:</label>
+                      <input type="text" id="qrVcardPhone" class="custom-input" placeholder="+55 11 99999-8888">
+                    </div>
+                  </div>
+                  <div class="codegen-controls-grid">
+                    <div class="form-row">
+                      <label for="qrVcardEmail" data-i18n="qrVcardEmailLabel">E-mail:</label>
+                      <input type="email" id="qrVcardEmail" class="custom-input" placeholder="contato@empresa.com">
+                    </div>
+                    <div class="form-row">
+                      <label for="qrVcardOrg" data-i18n="qrVcardOrgLabel">Empresa:</label>
+                      <input type="text" id="qrVcardOrg" class="custom-input" placeholder="Nome da empresa">
+                    </div>
+                  </div>
+                  <div class="codegen-controls-grid">
+                    <div class="form-row">
+                      <label for="qrVcardTitle" data-i18n="qrVcardTitleLabel">Cargo:</label>
+                      <input type="text" id="qrVcardTitle" class="custom-input" placeholder="QA Engineer">
+                    </div>
+                    <div class="form-row">
+                      <label for="qrVcardUrl" data-i18n="qrVcardUrlLabel">Site:</label>
+                      <input type="text" id="qrVcardUrl" class="custom-input" placeholder="https://...">
+                    </div>
+                  </div>
+                  <div class="form-row">
+                    <label for="qrVcardAddress" data-i18n="qrVcardAddrLabel">Endereço:</label>
+                    <input type="text" id="qrVcardAddress" class="custom-input" placeholder="Rua Exemplo, 100 - Centro">
+                  </div>
+                </div>
+
+                <!-- Panel: WhatsApp -->
+                <div class="qr-panel hidden" data-qr-panel="whatsapp">
+                  <div class="form-row">
+                    <label for="qrWaPhone" data-i18n="qrWaPhoneLabel">Telefone com DDI e DDD:</label>
+                    <input type="text" id="qrWaPhone" class="custom-input" placeholder="Ex.: 5511999998888" data-i18n-placeholder="qrWaPhonePlaceholder">
+                  </div>
+                  <div class="form-row">
+                    <label for="qrWaMessage" data-i18n="qrWaMsgLabel">Mensagem Inicial:</label>
+                    <textarea id="qrWaMessage" class="custom-textarea" rows="3" placeholder="Olá! Gostaria de mais informações." data-i18n-placeholder="qrWaMsgPlaceholder"></textarea>
+                  </div>
+                </div>
+
+                <!-- Panel: Email -->
+                <div class="qr-panel hidden" data-qr-panel="email">
+                  <div class="form-row">
+                    <label for="qrEmailTo" data-i18n="qrEmailToLabel">Destinatário:</label>
+                    <input type="email" id="qrEmailTo" class="custom-input" placeholder="qa@empresa.com">
+                  </div>
+                  <div class="form-row">
+                    <label for="qrEmailSubject" data-i18n="qrEmailSubjLabel">Assunto:</label>
+                    <input type="text" id="qrEmailSubject" class="custom-input" placeholder="Reporte de Evidência">
+                  </div>
+                  <div class="form-row">
+                    <label for="qrEmailBody" data-i18n="qrEmailBodyLabel">Mensagem:</label>
+                    <textarea id="qrEmailBody" class="custom-textarea" rows="2" placeholder="Corpo do e-mail"></textarea>
+                  </div>
+                </div>
+
+                <hr style="border: none; border-top: 1px solid var(--border-color); margin: 4px 0 10px;">
+
+                <div class="codegen-controls-grid">
+                  <div class="form-row">
+                    <div class="slider-header-row">
+                      <label for="qrSize" data-i18n="qrSizeLabel">Tamanho (px):</label>
+                      <span id="qrSizeVal" class="size-indicator-badge">280px</span>
+                    </div>
+                    <input type="range" id="qrSize" min="160" max="640" step="20" value="280" class="custom-range-input">
+                  </div>
+
+                  <div class="form-row">
+                    <label for="qrEcc" data-i18n="qrEccLabel">Correção de Erros:</label>
+                    <select id="qrEcc" class="custom-select">
+                      <option value="L" data-i18n="qrEccL">L (7% - Compacto)</option>
+                      <option value="M" selected data-i18n="qrEccM">M (15% - Padrão)</option>
+                      <option value="Q" data-i18n="qrEccQ">Q (25% - Alto)</option>
+                      <option value="H" data-i18n="qrEccH">H (30% - Máximo)</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div class="codegen-controls-grid">
+                  <div class="form-row">
+                    <div class="slider-header-row">
+                      <label for="qrMargin" data-i18n="qrMarginLabel">Margem (Quiet Zone):</label>
+                      <span id="qrMarginVal" class="size-indicator-badge">4</span>
+                    </div>
+                    <input type="range" id="qrMargin" min="0" max="8" step="1" value="4" class="custom-range-input">
+                  </div>
+
+                  <div class="form-row">
+                    <label for="qrCaption" data-i18n="qrCaptionLabel">Legenda:</label>
+                    <input type="text" id="qrCaption" class="custom-input" placeholder="Texto opcional abaixo do QR" data-i18n-placeholder="qrCaptionPlaceholder" autocomplete="off">
+                  </div>
+                </div>
+
+                <div class="codegen-colors-row">
+                  <div class="color-inline-item">
+                    <label for="qrFgColor" data-i18n="qrFgColorLabel">Cor dos Módulos:</label>
+                    <input type="color" id="qrFgColor" value="#000000" class="palette-color-picker">
+                  </div>
+                  <div class="color-inline-item">
+                    <label for="qrBgColor" data-i18n="qrBgColorLabel">Cor de Fundo:</label>
+                    <input type="color" id="qrBgColor" value="#FFFFFF" class="palette-color-picker">
+                  </div>
+                  <label class="checkbox-row" style="margin-bottom: 0; margin-left: auto;">
+                    <input type="checkbox" id="qrTransparentBg">
+                    <span data-i18n="qrTransparentBgLabel">Fundo transparente</span>
+                  </label>
+                </div>
+              </div>
+
+              <div class="codegen-preview-card settings-group">
+                <div class="codegen-preview-header">
+                  <h4 style="margin: 0;" data-i18n="qrPreviewTitle">Pré-visualização do QR Code</h4>
+                  <span id="qrMetaBadge" class="codegen-status-badge ok">-</span>
+                </div>
+
+                <div id="qrPreviewStage" class="codegen-canvas-stage">
+                  <canvas id="qrPreviewCanvas"></canvas>
+                </div>
+
+                <div class="form-row" style="margin-bottom: 4px;">
+                  <label for="qrPayloadPreview" data-i18n="qrPayloadLabel">Conteúdo Gerado / Pix Copia e Cola:</label>
+                  <textarea id="qrPayloadPreview" class="codegen-payload-box" rows="3" readonly></textarea>
+                </div>
+
+                <div class="codegen-actions-row">
+                  <button type="button" id="btnQrCopyPayload" class="small-btn" data-i18n="qrBtnCopyPayload">Copiar Conteúdo</button>
+                  <button type="button" id="btnQrCopyPng" class="small-btn" data-i18n="qrBtnCopyPng">Copiar PNG</button>
+                  <button type="button" id="btnQrDownloadPng" class="small-btn highlight-btn" data-i18n="qrBtnDownloadPng">Baixar PNG</button>
+                  <button type="button" id="btnQrDownloadSvg" class="small-btn" data-i18n="qrBtnDownloadSvg">Baixar SVG</button>
+                </div>
+              </div>
+            </div>
+          </section>
+
           <!-- TAB 5: RECORDINGS LIBRARY -->
           <section id="tab-library" class="tab-page">
             <div class="library-header">
@@ -723,7 +1077,7 @@
             <div class="about-hero">
               <img src="../../Logo.png" alt="QACaptureTool Logo" class="about-logo">
               <h2>QACaptureTool</h2>
-              <span id="aboutVersionTag" class="version-tag" data-i18n="aboutTagline">Version 1.3.1 (Windows Release)</span>
+              <span id="aboutVersionTag" class="version-tag" data-i18n="aboutTagline">Version 1.4.0 (Windows Release)</span>
               <p class="about-desc" data-i18n="aboutDesc">
                 An open-source, high-precision screen recording and defect documentation suite engineered specifically for Software Quality Assurance and Test Engineering professionals.
               </p>
@@ -950,7 +1304,7 @@
         <div class="update-version-compare">
           <div class="update-ver-box">
             <span class="update-ver-label" data-i18n="updateCurrentLabel">Current Version</span>
-            <span id="updateCurrentVer" class="update-ver-badge current">v1.3.1</span>
+            <span id="updateCurrentVer" class="update-ver-badge current">v1.4.0</span>
           </div>
           <span class="update-ver-arrow">→</span>
           <div class="update-ver-box">
@@ -1012,6 +1366,8 @@
   <script src="js/stepsEditor.js"></script>
   <script src="js/bugReportGenerator.js"></script>
   <script src="js/testDataGenerator.js"></script>
+  <script src="js/barcodeGenerator.js"></script>
+  <script src="js/qrCodeGenerator.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>

@@ -1,7 +1,7 @@
 # QACaptureTool 🐛
 ### DEFECT & SCREEN STUDIO
 **Author & Lead Developer:** Thiago Carvalho de Mello  
-**Current Version:** `1.3.1`  
+**Current Version:** `1.4.0`  
 **License:** GNU GPL v3.0  
 
 ![QA Bug Emblem](assets/icons/bug-icon.svg)
@@ -24,10 +24,10 @@
 - ✏️ **Real-Time Bug Annotations, Shapes & Numbered Steps (Usable During Recording)**:
   - Press `Ctrl + Shift + D` or click **Draw / Steps** anytime — **before or during active recording** — across **all connected monitors**.
   - Single-line draggable toolbar with Freehand Pen, **Shapes & Colors menu** (**Rectangle**, **Circle**, **Triangle**, **Arrow**, color swatches + custom picker), and **Bug Step Badge** (`①`, `②`, `③`...) stamps captured directly into your recording.
-- 🧪 **Built-In QA Test Data Generators (Person & Company)**:
-  - Dedicated **Person Generator** (`Gerador de Pessoas`) and **Company Generator** (`Gerador de Empresas`) sidebar views inspired by 4Devs, working **100% offline**.
-  - Generates valid CPFs, CNPJs, RGs, State Registrations (IE), DDD-matched phones, and **ViaCEP-verified real Correios CEPs** with matching street, neighborhood, and city for all 27 Brazilian UFs.
-  - One-click **Copy** button beside every field, plus **Copy JSON** and **Copy Text**.
+- 🧪 **Unified QA Generators Menu (`Geradores` with Submenus)** — 100% Offline:
+  - **Persons (`Pessoas`)** & **Companies (`Empresas`)**: 4Devs-style Brazilian test data (valid CPFs, CNPJs, RGs, IEs, DDD-matched phones, and **ViaCEP-verified real Correios CEPs**) with 1-click Copy, JSON, and Text export.
+  - **Barcode Generator (`Código de Barras`)**: Supports `EAN-13`, `ISBN-13`, `EAN-8`, `UPC-A`, `Code 128`, `Code 39`, `ITF-14`, `ITF`, `Codabar`, and `MSI` with automatic check-digit calculation, random valid generator, `0°`/`90°`/`180°`/`270°` rotation, custom colors/transparent background, PNG clipboard copy, and PNG/SVG download.
+  - **QR Code Generator (`QR Code`)**: Pure-JS ISO/IEC 18004 encoder supporting **URL/Text**, **Wi-Fi**, **Pix Copia e Cola** (EMVCo BCB BR Code with `CRC-16/CCITT-FALSE`), **vCard**, **WhatsApp**, and **Email**, with size, error correction (`L`/`M`/`Q`/`H`), margin, colors, PNG clipboard copy, and PNG/SVG download.
 - 🎨 **Modern Themes & Typography**:
   - **8 curated color themes** (Light default): *Classic Light*, *Warm Paper*, *Arctic Mint*, *Dark Cyber*, *Midnight Indigo*, *Nord Frost*, *Dracula Neon*, and *Emerald Studio*.
   - **5 modern font presets**: *Modern Sans (Inter)*, *Geometric Studio (Plus Jakarta Sans)*, *Tech Display (Space Grotesk)*, *Developer Mono (JetBrains Mono)*, and *Clean Editorial (DM Sans)*.
@@ -57,7 +57,7 @@
 ## 🚀 Installation & Running
 
 ### Option 1: Running the Windows Executable (.exe)
-1. Download `QACaptureTool-Portable-1.3.1-x64.exe` (portable, no installation required) or `QACaptureTool-Setup-1.3.1-x64.exe` (Windows installer) from [GitHub Releases](https://github.com/thiagocarvalhodemello/QACaptureTool/releases) or `dist/`.
+1. Download `QACaptureTool-Portable-1.4.0-x64.exe` (portable, no installation required) or `QACaptureTool-Setup-1.4.0-x64.exe` (Windows installer) from [GitHub Releases](https://github.com/thiagocarvalhodemello/QACaptureTool/releases) or `dist/`.
 2. Double-click to launch or install.
 
 ### Option 2: Running from Source Code (Developers)
@@ -86,10 +86,10 @@ npm start
 # Build 64-bit Windows Portable & NSIS Setup Installer
 npm run build:win64
 
-# Build 64-bit portable executable only (dist/QACaptureTool-Portable-1.3.1-x64.exe)
+# Build 64-bit portable executable only (dist/QACaptureTool-Portable-1.4.0-x64.exe)
 npm run build:portable64
 
-# Build 64-bit NSIS setup installer only (dist/QACaptureTool-Setup-1.3.1-x64.exe)
+# Build 64-bit NSIS setup installer only (dist/QACaptureTool-Setup-1.4.0-x64.exe)
 npm run build:setup64
 
 # Alias for building all supported Windows targets (x64)
@@ -100,7 +100,7 @@ npm run build:all-win
 
 ## 📖 Documentation Directory
 
-- 📜 [Changelog](CHANGELOG.md) — Release history and `v1.3.1` highlights.
+- 📜 [Changelog](CHANGELOG.md) — Release history and `v1.4.0` highlights.
 - 📘 [Non-Technical User & Tester Guide](docs/USER_GUIDE.md) — Step-by-step instructions for QA teams.
 - 🏗️ [System Architecture Specification](docs/ARCHITECTURE.md) — Technical and IPC deep dive.
 - 🗺️ [Cross-Platform Roadmap](docs/CROSS_PLATFORM_ROADMAP.md) — macOS and Linux porting strategy.

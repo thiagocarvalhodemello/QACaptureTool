@@ -2,6 +2,23 @@
 
 All notable changes to **QACaptureTool** are documented in this file.
 
+## [1.4.0] - 2026-12-08
+
+### Added
+- **Offline Barcode Generator (`src/renderer/js/barcodeGenerator.js`)**:
+  - Generates standard barcodes (`EAN-13`, `ISBN-13`, `EAN-8`, `UPC-A`, `Code 128`, `Code 39`, `ITF-14`, `ITF`, `Codabar`, `MSI`) 100% offline with automatic check-digit calculation/validation and random valid sample generation.
+  - Supports bar width & height sliders, `0°`/`90°`/`180°`/`270°` rotation, foreground/background colors, transparent backdrop, optional custom caption, clipboard PNG copy, and PNG/SVG download.
+- **Offline QR Code Generator (`src/renderer/js/qrCodeGenerator.js`)**:
+  - Pure-JS ISO/IEC 18004 encoder (Versions `1`–`40`, UTF-8 Byte mode, Reed-Solomon GF(256), ECC `L`/`M`/`Q`/`H`) with dedicated builders for **URL/Text**, **Wi-Fi**, **Pix (EMVCo BCB BR Code + CRC-16/CCITT-FALSE Copia e Cola)**, **Contact (vCard 3.0)**, **WhatsApp**, and **Email**.
+  - Supports size, error-correction level, quiet-zone margin, colors, transparent background, caption, clipboard PNG copy, payload copy, and PNG/SVG download.
+- **Unified Collapsible Sidebar Menu (`src/renderer/index.html`, `src/renderer/css/main.css`, `src/renderer/js/app.js`)**:
+  - Grouped **Persons**, **Companies**, **Barcode**, and **QR Code** under a single expandable **Generators** (`Geradores`) sidebar menu with indented submenus, active parent indicator, and automatic expand-on-click when sidebar is retracted.
+
+### Fixed
+- **Auto-Updater Clean Shutdown, UAC Elevation & Auto-Relaunch (`src/main/index.js`, `src/main/services/updateService.js`, `src/renderer/css/components.css`)**:
+  - Added missing `mouseHookService` import and `forceQuitForUpdate()` to destroy all hidden/overlay windows, release the single-instance lock, and exit immediately (`app.exit(0)`) without leaving background processes.
+  - Replaced detached `powershell.exe` spawning with an independent console launcher (`launch-update.cmd` via `cmd.exe /d /s /c "start ..."`), automatic UAC elevation (`-Verb RunAs`) when installed in `Program Files`, `taskkill.exe` process-tree cleanup, unelevated desktop relaunch via `explorer.exe`, and scrollable `#modalAppUpdate` layout.
+
 ## [1.3.1] - 2026-12-07
 
 ### Changed

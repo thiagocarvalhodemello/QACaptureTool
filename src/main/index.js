@@ -53,6 +53,7 @@ const systemInfoService = require('./services/systemInfoService');
 const defectReportService = require('./services/defectReportService');
 const hotkeyManager = require('./services/hotkeyManager');
 const googleDriveService = require('./services/googleDriveService');
+const mouseHookService = require('./services/mouseHookService');
 const updateService = require('./services/updateService');
 
 // Optimize performance and ensure buttery fluidity during background recording
@@ -195,6 +196,25 @@ function terminateAllProcesses() {
   try { hotkeyManager.unregisterAll(); } catch (_) {}
 }
 
+function forceQuitForUpdate() {
+  try {
+    storageService.saveConfig(storageService.getConfig());
+  } catch (_) {}
+  terminateAllProcesses();
+  try {
+    BrowserWindow.getAllWindows().forEach((win) => {
+      if (win && !win.isDestroyed()) {
+        try { win.removeAllListeners('close'); } catch (_) {}
+        try { win.destroy(); } catch (_) {}
+      }
+    });
+  } catch (_) {}
+  try { app.releaseSingleInstanceLock(); } catch (_) {}
+  setTimeout(() => {
+    try { app.exit(0); } catch (_) { process.exit(0); }
+  }, 50);
+}
+
 app.on('before-quit', () => {
   terminateAllProcesses();
 });
@@ -205,6 +225,14 @@ app.on('will-quit', () => {
 
 app.on('window-all-closed', () => {
   terminateAllProcesses();
+  try {
+    BrowserWindow.getAllWindows().forEach((win) => {
+      if (win && !win.isDestroyed()) {
+        try { win.removeAllListeners('close'); } catch (_) {}
+        try { win.destroy(); } catch (_) {}
+      }
+    });
+  } catch (_) {}
   app.quit();
 });
 
@@ -451,9 +479,8 @@ ipcMain.handle('updater:install', (_event, params) => {
   const res = updateService.prepareAndLaunchUpdate(params);
   if (res && res.success) {
     setTimeout(() => {
-      terminateAllProcesses();
-      app.quit();
-    }, 450);
+      forceQuitForUpdate();
+    }, 250);
   }
   return res;
 });
