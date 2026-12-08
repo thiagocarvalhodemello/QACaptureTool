@@ -18,6 +18,7 @@
     "build:portable64": "electron-builder --win portable --x64",
     "build:setup64": "electron-builder --win nsis --x64",
     "build:all-win": "electron-builder --win --x64",
+    "checksums": "node scripts/generate_checksums.js",
     "test": "node scripts/test_core.js"
   },
   "build": {

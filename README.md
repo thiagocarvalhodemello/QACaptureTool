@@ -102,9 +102,29 @@ npm run build:all-win
 
 ---
 
+## 🔐 Security, SmartScreen & Integrity Verification
+
+Because QACaptureTool is an independent open-source project without a paid commercial Authenticode certificate yet, Windows Defender SmartScreen may display *"Windows protected your PC"* on newly published executables until reputation builds up.
+
+- **Reproducible GitHub Actions Builds**: [`.github/workflows/release.yml`](.github/workflows/release.yml) recompiles [`MouseHook.cs`](src/main/native/MouseHook.cs) directly from source, runs `npm test`, packages the `x64` executables, generates `SHA256SUMS.txt`, and publishes cryptographically signed **GitHub Build Provenance Attestations**.
+- **Verify Downloaded Checksum (`PowerShell`)**:
+  ```powershell
+  Get-FileHash .\QACaptureTool-Setup-1.5.0-x64.exe -Algorithm SHA256
+  Get-Content .\SHA256SUMS.txt
+  ```
+- **Verify Build Provenance (`GitHub CLI`)**:
+  ```powershell
+  gh attestation verify .\QACaptureTool-Setup-1.5.0-x64.exe --repo thiagocarvalhodemello/QACaptureTool
+  ```
+
+See [SECURITY.md](SECURITY.md) for full details on native hook auditing, updater URL allowlists, and false-positive reporting.
+
+---
+
 ## 📖 Documentation Directory
 
 - 📜 [Changelog](CHANGELOG.md) — Release history and `v1.5.0` highlights.
+- 🔐 [Security & Integrity Verification](SECURITY.md) — SmartScreen explanation, audit notes, and verification commands.
 - 📘 [Non-Technical User & Tester Guide](docs/USER_GUIDE.md) — Step-by-step instructions for QA teams.
 - 🏗️ [System Architecture Specification](docs/ARCHITECTURE.md) — Technical and IPC deep dive.
 - 🗺️ [Cross-Platform Roadmap](docs/CROSS_PLATFORM_ROADMAP.md) — macOS and Linux porting strategy.

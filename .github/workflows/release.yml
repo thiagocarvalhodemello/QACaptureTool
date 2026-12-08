@@ -1,0 +1,85 @@
+name: Build & Release Windows Executables
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  id-token: write
+  attestations: write
+
+jobs:
+  build-and-release:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Recompile MouseHook.exe from public C# source
+        shell: pwsh
+        run: |
+          $csc = Join-Path $env:SystemRoot 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
+          if (-not (Test-Path -LiteralPath $csc)) {
+            throw "C# compiler not found at $csc"
+          }
+          New-Item -ItemType Directory -Force -Path 'assets\bin' | Out-Null
+          & $csc /nologo /optimize /target:exe /out:assets\bin\MouseHook.exe src\main\native\MouseHook.cs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Run core validation tests
+        run: npm test
+
+      - name: Build Windows x64 Portable and NSIS Setup
+        run: npm run build:win64
+
+      - name: Generate SHA-256 checksums
+        run: npm run checksums
+
+      - name: Generate Build Provenance Attestation
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: |
+            dist/QACaptureTool-Portable-*-x64.exe
+            dist/QACaptureTool-Setup-*-x64.exe
+            dist/SHA256SUMS.txt
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: qacapturetool-win-x64
+          path: |
+            dist/QACaptureTool-Portable-*-x64.exe
+            dist/QACaptureTool-Setup-*-x64.exe
+            dist/SHA256SUMS.txt
+
+      - name: Create or update GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $tag = $env:GITHUB_REF_NAME
+          $portable = Get-ChildItem 'dist\QACaptureTool-Portable-*-x64.exe' | Select-Object -First 1 -ExpandProperty FullName
+          $setup = Get-ChildItem 'dist\QACaptureTool-Setup-*-x64.exe' | Select-Object -First 1 -ExpandProperty FullName
+          $sums = (Resolve-Path 'dist\SHA256SUMS.txt').Path
+          $files = @($portable, $setup, $sums) | Where-Object { $_ }
+
+          gh release view $tag 2>$null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $tag @files --clobber
+          } else {
+            gh release create $tag @files --title "QACaptureTool $tag" --generate-notes
+          }
