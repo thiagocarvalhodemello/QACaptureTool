@@ -2,6 +2,36 @@
 
 All notable changes to **QACaptureTool** are documented in this file.
 
+## [1.7.0] - 2026-12-08
+
+### Added
+- **Dual Edition Architecture — Standard & Corporate SI (`src/main/services/securityPolicyService.js`, `src/main/edition.json`, `electron-builder.corporate.json`, `scripts/build_corporate.js`, `docs/CORPORATE_SI.md`)**:
+  - Introduced `QACaptureTool Corporate` (`npm run start:corp` / `npm run build:corp`) enforcing strict corporate Information Security controls (`QCT-01` through `QCT-11`):
+    - **Google Drive & External Auto-Updater Disabled**: All Drive auth/upload paths and public GitHub update checks are blocked in main/renderer (`disabledByPolicy: true`).
+    - **Offline Evidence ZIP Export (`src/main/services/zipExportService.js`)**: Replaces cloud Share in Corporate Library with 1-click `<baseName>-EvidencePackage.zip` packaging (pure-JS CRC-32 + Deflate archive containing recording + companion `.md`/`.json`/`.vtt`/`.srt`).
+    - **Privacy-First Audio & Captions**: Microphone, system audio, and captions default to **OFF**, require confirmation prompts before enabling audio, and block Chromium cloud `SpeechRecognition`.
+    - **Remote Desktop / Production Window Guard**: Displays `#rdsSecurityWarning` banner on Home tab when selecting `mstsc`/`RDS`/Production windows.
+    - **Corporate Installer Target Only**: Builds only NSIS x64 setup (`dist/corporate/QACaptureTool-Corporate-Setup-1.7.0-x64.exe`, zero portable target).
+- **Separate Distribution Directories (`package.json`, `electron-builder.corporate.json`, `scripts/generate_checksums.js`, `.github/workflows/release.yml`)**:
+  - Separated packaged outputs cleanly into `dist/standard/` (Standard Edition) and `dist/corporate/` (Corporate SI Edition), with dedicated tag workflows (`v*` vs `v*-corporate`) and checksum manifests (`SHA256SUMS.txt` vs `SHA256SUMS-Corporate.txt`).
+
+### Security Hardening (Applied to Both Editions)
+- **QCT-01 / QCT-02 (`googleDriveService.js`, `secretStoreService.js`, `storageService.js`, `index.html`, `app.js`)**:
+  - Drive uploads now remain **private by default** (`makePublic = false`); public `type: 'anyone'` links are created only when explicitly enabled via `#chkGdrivePublicLink`.
+  - Encrypted `googleDrive` `accessToken`, `refreshToken`, and `clientSecret` at rest using **Windows DPAPI (`electron.safeStorage`)**.
+- **QCT-05 (`systemInfoService.js`, `defectReportService.js`, `config.js`)**:
+  - Omitted `hostname` and Windows `username` by default (`includeMachineIdentity: false`) from `-Report.md` and `-Report.json` (and blocked unconditionally in Corporate edition).
+- **QCT-06 (`src/main/index.js`, `src/preload/index.js`)**:
+  - Restricted Electron `setPermissionRequestHandler` and `setPermissionCheckHandler` to an explicit `file://` allowlist (`media`, `display-capture`, `audioCapture`, `clipboard-sanitized-write`).
+  - Updated `setDisplayMediaRequestHandler` to honor the user-selected capture source (`capture:setActiveSource`) and attach `audio: 'loopback'` only when system audio is enabled.
+- **QCT-07 (`src/renderer/js/captionGenerator.js`)**:
+  - Removed synthetic form-text narration fallback (`getContextualNarration`) so defect titles/steps are never fabricated as spoken transcripts.
+- **QCT-09 & QCT-10 (`src/main/services/storageService.js`)**:
+  - Enforced `resolveSafeOutputPath()` (`fs.realpathSync` + `path.relative` + extension allowlist) across delete, rename, open, show-in-folder, export-zip, and Drive upload handlers.
+  - Removed `child_process.exec` command strings completely, using `shell.openPath()` and `shell.showItemInFolder()`.
+- **QCT-11 (`src/renderer/index.html`, `src/renderer/overlays/*.html`)**:
+  - Removed external Google Fonts stylesheet (`fonts.googleapis.com`) to eliminate external IP leakage and enforced strict `Content-Security-Policy` headers across the main window and all overlay windows.
+
 ## [1.6.0] - 2026-12-08
 
 ### Added

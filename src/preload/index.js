@@ -4,8 +4,10 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('qaAPI', {
-  // Desktop Capture Sources
+  // Desktop Capture Sources & Policy
   getSources: (options) => ipcRenderer.invoke('capture:getSources', options),
+  setActiveCaptureSource: (sourceId) => ipcRenderer.invoke('capture:setActiveSource', sourceId),
+  getSecurityPolicy: () => ipcRenderer.invoke('policy:get'),
 
   // Configuration
   getConfig: () => ipcRenderer.invoke('config:get'),
@@ -19,6 +21,7 @@ contextBridge.exposeInMainWorld('qaAPI', {
   getRecordings: () => ipcRenderer.invoke('storage:getRecordings'),
   deleteRecording: (filePath) => ipcRenderer.invoke('storage:deleteRecording', filePath),
   renameRecording: (filePath, newName) => ipcRenderer.invoke('storage:renameRecording', { filePath, newName }),
+  exportEvidenceZip: (filePath) => ipcRenderer.invoke('storage:exportEvidenceZip', filePath),
   openOutputFolder: () => ipcRenderer.invoke('storage:openFolder'),
   openFile: (filePath) => ipcRenderer.invoke('storage:openFile', filePath),
   showInFolder: (filePath) => ipcRenderer.invoke('storage:showInFolder', filePath),
@@ -31,7 +34,7 @@ contextBridge.exposeInMainWorld('qaAPI', {
   gdriveConnectWithToken: (params) => ipcRenderer.invoke('gdrive:connectWithToken', params),
   gdriveStartOAuth: (params) => ipcRenderer.invoke('gdrive:startOAuth', params),
   gdriveDisconnect: () => ipcRenderer.invoke('gdrive:disconnect'),
-  gdriveUploadAndShare: (filePath) => ipcRenderer.invoke('gdrive:uploadAndShare', { filePath }),
+  gdriveUploadAndShare: (filePath, options = {}) => ipcRenderer.invoke('gdrive:uploadAndShare', { filePath, ...(options || {}) }),
   openExternalUrl: (url) => ipcRenderer.invoke('shell:openExternal', url),
 
   // Application Auto-Updater

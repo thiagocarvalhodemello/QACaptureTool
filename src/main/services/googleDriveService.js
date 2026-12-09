@@ -9,6 +9,7 @@ const url = require('url');
 const crypto = require('crypto');
 const electron = require('electron');
 const storageService = require('./storageService');
+const securityPolicyService = require('./securityPolicyService');
 
 const shell = (electron && electron.shell) ? electron.shell : null;
 
@@ -421,19 +422,27 @@ class GoogleDriveService {
     }
   }
 
-  async uploadAndShare(filePath) {
-    if (!filePath || !fs.existsSync(filePath)) {
-      return { success: false, error: 'File does not exist on disk.' };
+  async uploadAndShare(filePath, options = {}) {
+    const policy = securityPolicyService.getSecurityPolicy();
+    if (!policy.allowGoogleDrive) {
+      return { success: false, disabledByPolicy: true, error: 'Google Drive upload is disabled by Corporate SI Policy.' };
     }
+
+    const pathCheck = storageService.resolveSafeOutputPath(filePath, { mustExist: true, checkExtension: true });
+    if (!pathCheck.valid) {
+      return { success: false, error: pathCheck.error };
+    }
+    const safeFilePath = pathCheck.path;
+    const makePublic = Boolean(options && options.makePublic);
 
     const cfg = this.getConfig();
     if (!cfg.connected || !cfg.accessToken) {
       return { success: false, error: 'Google Drive is not connected. Please connect your Google Drive account first.' };
     }
 
-    const fileName = path.basename(filePath);
-    const mimeType = this.getMimeType(filePath);
-    const stat = fs.statSync(filePath);
+    const fileName = path.basename(safeFilePath);
+    const mimeType = this.getMimeType(safeFilePath);
+    const stat = fs.statSync(safeFilePath);
     const fileSize = stat.size;
 
     // Fast simulation for Demo / Test mode
@@ -445,6 +454,7 @@ class GoogleDriveService {
         fileId: mockFileId,
         fileName,
         fileSize,
+        isPublic: makePublic,
         shareUrl,
         webViewLink: shareUrl,
         webContentLink: `https://drive.google.com/uc?id=${mockFileId}&export=download`,
@@ -456,7 +466,7 @@ class GoogleDriveService {
     // Real Google Drive upload
     try {
       const validToken = await this.ensureValidAccessToken();
-      const fileBuffer = fs.readFileSync(filePath);
+      const fileBuffer = fs.readFileSync(safeFilePath);
       const uploadedFile = await this.performMultipartUpload({
         accessToken: validToken || cfg.accessToken,
         fileName,
@@ -466,11 +476,13 @@ class GoogleDriveService {
 
       const fileId = uploadedFile.id;
 
-      // Make file public (anyone with link can read)
-      await this.setFilePublicPermission({
-        accessToken: validToken || cfg.accessToken,
-        fileId
-      });
+      // Keep uploaded evidence private by default; only set anyone-can-read if user explicitly opted in
+      if (makePublic) {
+        await this.setFilePublicPermission({
+          accessToken: validToken || cfg.accessToken,
+          fileId
+        });
+      }
 
       // Fetch shareable link
       const metadata = await this.getFileMetadata({
@@ -485,6 +497,7 @@ class GoogleDriveService {
         fileId,
         fileName,
         fileSize,
+        isPublic: makePublic,
         shareUrl,
         webViewLink: shareUrl,
         webContentLink: metadata.webContentLink || `https://drive.google.com/uc?id=${fileId}&export=download`,

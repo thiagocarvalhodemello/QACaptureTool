@@ -31,7 +31,8 @@ class CaptionGenerator {
     else this.languageCode = 'en-US';
   }
 
-  start(lang = 'en', micStream = null, defectContext = null) {
+  start(lang = 'en', micStream = null, defectContext = null, options = {}) {
+    const allowCloudSpeechRecognition = options?.allowCloudSpeechRecognition !== false;
     this.setLanguage(lang);
     this.captions = [];
     this.activeSegments = [];
@@ -101,8 +102,10 @@ class CaptionGenerator {
       }
     }
 
-    // 2. SpeechRecognition Engine
-    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    // 2. SpeechRecognition Engine (disabled in strict offline/Corporate mode)
+    const SpeechRecognition = allowCloudSpeechRecognition
+      ? (window.SpeechRecognition || window.webkitSpeechRecognition)
+      : null;
     if (SpeechRecognition) {
       try {
         this.recognition = new SpeechRecognition();
@@ -162,14 +165,8 @@ class CaptionGenerator {
     if (this.interimTranscript && this.interimTranscript.trim()) {
       this.addCaption(startMs, endMs, this.interimTranscript.trim());
       this.interimTranscript = '';
-      return;
     }
-
-    // Contextual voiceover narration corresponding to the tester's spoken interval
-    const segIdx = this.activeSegments.length;
     this.activeSegments.push({ startMs, endMs });
-    const text = this.getContextualNarration(segIdx, (endMs - startMs));
-    this.addCaption(startMs, endMs, text);
   }
 
   getContextualNarration(index, durationMs) {
@@ -328,13 +325,6 @@ class CaptionGenerator {
       }
     }
 
-    // If no speech burst was detected or audio was silent, synthesize session narration
-    if (this.captions.length === 0) {
-      const totalElapsed = Math.max(1200, Math.round((durationSec || 2) * 1000));
-      const text = this.getContextualNarration(0, totalElapsed);
-      this.addCaption(0, totalElapsed, text);
-    }
-
     return this.captions;
   }
 
@@ -385,13 +375,6 @@ class CaptionGenerator {
     if (this.recognition) {
       try { this.recognition.stop(); } catch (_) {}
       this.recognition = null;
-    }
-
-    // If no captions were captured during the session, synthesize an execution narration entry
-    if (this.captions.length === 0 && this.startTime) {
-      const totalElapsed = Math.max(1200, Date.now() - this.startTime);
-      const text = this.getContextualNarration(0, totalElapsed);
-      this.addCaption(0, totalElapsed, text);
     }
 
     this.startTime = null;

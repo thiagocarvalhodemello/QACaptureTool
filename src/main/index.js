@@ -58,6 +58,16 @@ const updateService = require('./services/updateService');
 const apiTesterService = require('./services/apiTesterService');
 const databaseService = require('./services/databaseService');
 const secretStoreService = require('./services/secretStoreService');
+const securityPolicyService = require('./services/securityPolicyService');
+
+const ALLOWED_RENDERER_PERMISSIONS = new Set([
+  'media',
+  'display-capture',
+  'audioCapture',
+  'clipboard-sanitized-write'
+]);
+
+let activeCaptureSourceId = null;
 
 // Optimize performance and ensure buttery fluidity during background recording
 app.commandLine.appendSwitch('disable-background-timer-throttling');
@@ -86,15 +96,43 @@ app.whenReady().then(() => {
   } catch (_) {}
 
   if (session && session.defaultSession) {
-    session.defaultSession.setPermissionRequestHandler((webContents, permission, callback) => {
-      callback(true);
+    const isLocalRenderer = (webContents, detailsOrOrigin) => {
+      try {
+        const rawUrl = (detailsOrOrigin && typeof detailsOrOrigin === 'object' && detailsOrOrigin.requestingUrl)
+          ? detailsOrOrigin.requestingUrl
+          : (typeof detailsOrOrigin === 'string' ? detailsOrOrigin : (webContents ? webContents.getURL() : ''));
+        return !rawUrl || rawUrl.startsWith('file://');
+      } catch (_) {
+        return false;
+      }
+    };
+
+    if (typeof session.defaultSession.setPermissionCheckHandler === 'function') {
+      session.defaultSession.setPermissionCheckHandler((webContents, permission, requestingOrigin) => {
+        return ALLOWED_RENDERER_PERMISSIONS.has(permission) && isLocalRenderer(webContents, requestingOrigin);
+      });
+    }
+
+    session.defaultSession.setPermissionRequestHandler((webContents, permission, callback, details) => {
+      const allowed = ALLOWED_RENDERER_PERMISSIONS.has(permission) && isLocalRenderer(webContents, details);
+      callback(allowed);
     });
 
     if (session.defaultSession.setDisplayMediaRequestHandler) {
-      session.defaultSession.setDisplayMediaRequestHandler((request, callback) => {
+      session.defaultSession.setDisplayMediaRequestHandler((_request, callback) => {
         desktopCapturer.getSources({ types: ['screen', 'window'] }).then((sources) => {
-          callback({ video: sources[0], audio: 'loopback' });
-        });
+          if (!sources || sources.length === 0) {
+            callback({});
+            return;
+          }
+          const chosen = (activeCaptureSourceId && sources.find((s) => s.id === activeCaptureSourceId)) || sources[0];
+          const recCfg = storageService.getConfig().recording || {};
+          const payload = { video: chosen };
+          if (recCfg.includeSystemAudio === true) {
+            payload.audio = 'loopback';
+          }
+          callback(payload);
+        }).catch(() => callback({}));
       });
     }
   }
@@ -279,6 +317,11 @@ ipcMain.handle('cursor:getScreenPoint', () => {
 });
 
 // IPC: Desktop Sources
+ipcMain.handle('capture:setActiveSource', (_event, sourceId) => {
+  activeCaptureSourceId = typeof sourceId === 'string' && sourceId.trim() ? sourceId.trim() : null;
+  return { success: true, activeCaptureSourceId };
+});
+
 ipcMain.handle('capture:getSources', async (_event, options) => {
   try {
     const sources = await desktopCapturer.getSources({
@@ -404,21 +447,41 @@ ipcMain.handle('storage:selectDirectory', async () => {
 // IPC: Telemetry
 ipcMain.handle('system:telemetry', () => systemInfoService.getSystemTelemetry());
 
+// IPC: Security Policy
+ipcMain.handle('policy:get', () => securityPolicyService.getSecurityPolicy());
+
 // IPC: Storage & Files
 ipcMain.handle('storage:getRecordings', () => storageService.getRecordings());
 ipcMain.handle('storage:deleteRecording', (_event, filePath) => storageService.deleteRecording(filePath));
 ipcMain.handle('storage:renameRecording', (_event, { filePath, newName }) => storageService.renameRecording(filePath, newName));
-ipcMain.handle('storage:openFolder', () => storageService.openOutputFolder());
+ipcMain.handle('storage:exportEvidenceZip', (_event, filePath) => storageService.exportEvidenceZip(filePath));
+ipcMain.handle('storage:openFolder', async () => await storageService.openOutputFolder());
 ipcMain.handle('storage:openFile', async (_event, filePath) => await storageService.openFile(filePath));
 ipcMain.handle('storage:showInFolder', (_event, filePath) => storageService.showInFolder(filePath));
 
 // IPC: Google Drive Cloud Integration
-ipcMain.handle('gdrive:getStatus', () => googleDriveService.getStatus());
-ipcMain.handle('gdrive:connectWithToken', (_event, params) => googleDriveService.connectWithToken(params));
-ipcMain.handle('gdrive:startOAuth', (_event, params) => googleDriveService.startOAuthFlow(params));
+ipcMain.handle('gdrive:getStatus', () => {
+  const policy = securityPolicyService.getSecurityPolicy();
+  if (!policy.allowGoogleDrive) {
+    return { connected: false, disabledByPolicy: true, email: '', clientId: '', tokenExpiry: 0 };
+  }
+  return googleDriveService.getStatus();
+});
+ipcMain.handle('gdrive:connectWithToken', (_event, params) => {
+  if (!securityPolicyService.getSecurityPolicy().allowGoogleDrive) {
+    return { success: false, disabledByPolicy: true, error: 'Google Drive is disabled by Corporate SI Policy.' };
+  }
+  return googleDriveService.connectWithToken(params);
+});
+ipcMain.handle('gdrive:startOAuth', (_event, params) => {
+  if (!securityPolicyService.getSecurityPolicy().allowGoogleDrive) {
+    return { success: false, disabledByPolicy: true, error: 'Google Drive is disabled by Corporate SI Policy.' };
+  }
+  return googleDriveService.startOAuthFlow(params);
+});
 ipcMain.handle('gdrive:disconnect', () => googleDriveService.disconnect());
-ipcMain.handle('gdrive:uploadAndShare', async (_event, { filePath }) => {
-  return await googleDriveService.uploadAndShare(filePath);
+ipcMain.handle('gdrive:uploadAndShare', async (_event, { filePath, makePublic = false }) => {
+  return await googleDriveService.uploadAndShare(filePath, { makePublic: Boolean(makePublic) });
 });
 async function openExternalUrlSafe(targetUrl) {
   if (!targetUrl || (!targetUrl.startsWith('https://') && !targetUrl.startsWith('http://'))) {

@@ -91,10 +91,32 @@ document.addEventListener('DOMContentLoaded', async () => {
   // In-memory recordings cache for Library
   let currentRecordings = [];
 
-  // Load config
+  // Load config & edition security policy
   let appConfig = (window.qaAPI && window.qaAPI.getConfig)
     ? await window.qaAPI.getConfig()
     : { recording: {}, qa: {}, hotkeys: {} };
+
+  const securityPolicy = (window.qaAPI && window.qaAPI.getSecurityPolicy)
+    ? await window.qaAPI.getSecurityPolicy()
+    : {
+      edition: 'standard',
+      isCorporate: false,
+      allowGoogleDrive: true,
+      allowPublicDriveLinks: false,
+      allowAutoUpdater: true,
+      allowCloudSpeechRecognition: true,
+      allowMachineIdentityInReports: false,
+      defaultAudioCaptureEnabled: true,
+      requireAudioEnableConfirmation: false,
+      warnOnRemoteDesktopCapture: false
+    };
+
+  const editionCorpBadge = document.getElementById('editionCorpBadge');
+  const rdsSecurityWarning = document.getElementById('rdsSecurityWarning');
+  const gdriveSettingsGroup = document.getElementById('gdriveSettingsGroup');
+  const chkGdrivePublicLink = document.getElementById('chkGdrivePublicLink');
+  const updatesSettingsGroup = document.getElementById('updatesSettingsGroup');
+  const aboutUpdateCard = document.getElementById('aboutUpdateCard');
 
   // Centralized full settings harvester and persistent auto-save
   function gatherAllCurrentSettings() {
@@ -135,7 +157,12 @@ document.addEventListener('DOMContentLoaded', async () => {
         autoGenerateBugReport: autoReportChecked,
         includeSystemSpecs: telemetryChecked,
         includeTelemetry: telemetryChecked,
+        includeMachineIdentity: Boolean(appConfig.qa?.includeMachineIdentity) && !securityPolicy.isCorporate,
         generateCaptions: captionsChecked
+      },
+      googleDrive: {
+        ...(appConfig.googleDrive || {}),
+        sharePublicByDefault: Boolean(chkGdrivePublicLink?.checked)
       },
       hotkeys: {
         ...appConfig.hotkeys,
@@ -242,6 +269,32 @@ document.addEventListener('DOMContentLoaded', async () => {
   if (chkAutoCheckUpdates) {
     chkAutoCheckUpdates.checked = appConfig.updates?.autoCheck !== false;
     chkAutoCheckUpdates.addEventListener('change', () => scheduleAutoSave());
+  }
+  if (chkGdrivePublicLink) {
+    chkGdrivePublicLink.checked = Boolean(appConfig.googleDrive?.sharePublicByDefault);
+    chkGdrivePublicLink.addEventListener('change', () => scheduleAutoSave());
+  }
+
+  // Enforce Corporate SI Policy UI restrictions
+  if (securityPolicy.isCorporate) {
+    editionCorpBadge?.classList.remove('hidden');
+    document.title = 'QACaptureTool Corporate - Defect & Screen Studio';
+    const brandNameEl = document.querySelector('.brand-name');
+    if (brandNameEl) brandNameEl.textContent = 'QACaptureTool Corporate';
+  }
+  if (!securityPolicy.allowGoogleDrive) {
+    gdriveSettingsGroup?.classList.add('hidden');
+  }
+  if (!securityPolicy.allowAutoUpdater) {
+    updatesSettingsGroup?.classList.add('hidden');
+    aboutUpdateCard?.classList.add('hidden');
+    document.getElementById('btnHeaderUpdate')?.classList.add('hidden');
+  }
+  if (!securityPolicy.allowCloudSpeechRecognition && chkGenerateCaptions) {
+    chkGenerateCaptions.checked = false;
+    chkGenerateCaptions.disabled = true;
+    const captionRow = chkGenerateCaptions.closest('.checkbox-row');
+    if (captionRow) captionRow.classList.add('hidden');
   }
 
   // Restore Video & Audio Settings values from config
@@ -579,10 +632,22 @@ document.addEventListener('DOMContentLoaded', async () => {
   selBitrate?.addEventListener('change', scheduleAutoSave);
   chkShowCursor?.addEventListener('change', scheduleAutoSave);
   chkSysAudio?.addEventListener('change', () => {
+    if (chkSysAudio.checked && securityPolicy.requireAudioEnableConfirmation) {
+      if (!confirm(i18n.t('corpSysAudioWarnConfirm'))) {
+        chkSysAudio.checked = false;
+        return;
+      }
+    }
     scheduleAutoSave();
     updateAudioMeterPreview();
   });
   chkMicAudio?.addEventListener('change', () => {
+    if (chkMicAudio.checked && securityPolicy.requireAudioEnableConfirmation) {
+      if (!confirm(i18n.t('corpMicAudioWarnConfirm'))) {
+        chkMicAudio.checked = false;
+        return;
+      }
+    }
     scheduleAutoSave();
     updateAudioMeterPreview();
   });
@@ -922,9 +987,23 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   }
 
+  function updateRdsWarningBanner(src) {
+    if (!rdsSecurityWarning) return;
+    if (!securityPolicy.warnOnRemoteDesktopCapture || !src || !src.name) {
+      rdsSecurityWarning.classList.add('hidden');
+      return;
+    }
+    const isRemoteOrProd = /\b(mstsc|remote desktop|área de trabalho remota|rdp|rds|citrix|vmware|produ[çc][aã]o|prod)\b/i.test(src.name);
+    rdsSecurityWarning.classList.toggle('hidden', !isRemoteOrProd);
+  }
+
   async function attachPreviewStream(sourceId) {
     try {
       const fps = parseInt(selFps?.value || appConfig.recording?.fps || '30', 10);
+      if (window.qaAPI?.setActiveCaptureSource) {
+        window.qaAPI.setActiveCaptureSource(sourceId).catch(() => {});
+      }
+      updateRdsWarningBanner(availableSources.find(s => s.id === sourceId) || selectedSource);
       const isWindowSource = currentMode !== 'rectangle' && typeof sourceId === 'string' && sourceId.startsWith('window:');
       if (window.qaAPI && window.qaAPI.trackWindowSource) {
         window.qaAPI.trackWindowSource(isWindowSource ? sourceId : null);
@@ -1132,10 +1211,12 @@ document.addEventListener('DOMContentLoaded', async () => {
         });
 
         // Start speech captions with active mic stream and defect context
-        if (shouldGenCaptions && includeMic) {
+        if (shouldGenCaptions && includeMic && securityPolicy.allowCloudSpeechRecognition) {
           const micAudioStream = captureEngine.micStream || (currentMode === 'audio' ? captureEngine.activeStream : null);
           const defectCtx = window.BugReportGenerator ? window.BugReportGenerator.getFormData() : {};
-          captionGenerator.start(i18n.getLanguage(), micAudioStream, defectCtx);
+          captionGenerator.start(i18n.getLanguage(), micAudioStream, defectCtx, {
+            allowCloudSpeechRecognition: securityPolicy.allowCloudSpeechRecognition
+          });
         }
 
         // Broadcast recording state to overlays
@@ -1178,10 +1259,12 @@ document.addEventListener('DOMContentLoaded', async () => {
         let srtContent = '';
         let captionsText = '';
 
-        if (captionsEnabled && result) {
+        if (captionsEnabled && securityPolicy.allowCloudSpeechRecognition && result) {
           const selectedLang = selLanguage ? selLanguage.value : (i18n.getLanguage() || 'en');
           const defectCtx = window.BugReportGenerator ? window.BugReportGenerator.getFormData() : {};
-          await captionGenerator.transcribeVideoAudio(result, selectedLang, defectCtx);
+          if (captionGenerator.captions.length === 0) {
+            await captionGenerator.transcribeVideoAudio(result, selectedLang, defectCtx);
+          }
           vttContent = captionGenerator.toVtt();
           srtContent = captionGenerator.toSrt();
           captionsText = captionGenerator.getText();
@@ -1192,9 +1275,10 @@ document.addEventListener('DOMContentLoaded', async () => {
 
         if (result && result.arrayBuffer) {
           const defectData = window.BugReportGenerator ? window.BugReportGenerator.getFormData() : {};
-          defectData.generateCaptions = captionsEnabled;
+          defectData.generateCaptions = captionsEnabled && securityPolicy.allowCloudSpeechRecognition;
           defectData.autoGenerateBugReport = autoReportEnabled;
           defectData.includeTelemetry = telemetryEnabled;
+          defectData.includeMachineIdentity = Boolean(currentConfig.qa?.includeMachineIdentity) && !securityPolicy.isCorporate;
           defectData.captionsText = captionsText;
           defectData.vttContent = vttContent;
           defectData.srtContent = srtContent;
@@ -1371,10 +1455,17 @@ document.addEventListener('DOMContentLoaded', async () => {
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg>
                 <span>${i18n.t('btnRename')}</span>
               </button>
+              ${securityPolicy.allowGoogleDrive ? `
               <button class="small-btn btn-share-file share-action-btn" data-index="${idx}" title="${i18n.t('ttShareFile')}">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line></svg>
                 <span>${i18n.t('btnShare')}</span>
               </button>
+              ` : `
+              <button class="small-btn btn-export-zip share-action-btn" data-index="${idx}" title="${i18n.t('ttExportZip')}">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+                <span>${i18n.t('btnExportZip')}</span>
+              </button>
+              `}
               <button class="small-btn btn-delete-file delete-action-btn" data-index="${idx}" title="${i18n.t('ttDeleteFile')}">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
                 <span>${i18n.t('btnDelete')}</span>
@@ -1431,6 +1522,23 @@ document.addEventListener('DOMContentLoaded', async () => {
           const item = currentRecordings[idx];
           if (item && item.path) {
             handleShareRecording(item);
+          }
+        });
+      });
+
+      // Export local Evidence Package (.zip) for Corporate SI edition
+      document.querySelectorAll('.btn-export-zip').forEach(btn => {
+        btn.addEventListener('click', async (e) => {
+          e.stopPropagation();
+          const idx = parseInt(btn.dataset.index, 10);
+          const item = currentRecordings[idx];
+          if (item && item.path && window.qaAPI?.exportEvidenceZip) {
+            const res = await window.qaAPI.exportEvidenceZip(item.path);
+            if (res && res.success) {
+              loadRecordingsLibrary();
+            } else {
+              alert('Erro ao exportar pacote ZIP: ' + ((res && res.error) || 'Erro desconhecido'));
+            }
           }
         });
       });
@@ -1568,7 +1676,8 @@ document.addEventListener('DOMContentLoaded', async () => {
   async function executeShareUpload(item) {
     openShareModal(item);
     try {
-      const res = await window.qaAPI.gdriveUploadAndShare(item.path);
+      const makePublic = Boolean(chkGdrivePublicLink?.checked);
+      const res = await window.qaAPI.gdriveUploadAndShare(item.path, { makePublic });
       if (res && res.success && res.shareUrl) {
         shareStateUploading?.classList.add('hidden');
         shareStateSuccess?.classList.remove('hidden');
@@ -3235,9 +3344,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   });
 
-  // Check for updates automatically at startup
+  // Check for updates automatically at startup (only when enabled by edition policy)
   setTimeout(() => {
-    if (appConfig.updates?.autoCheck !== false) {
+    if (securityPolicy.allowAutoUpdater && appConfig.updates?.autoCheck !== false) {
       checkForAppUpdates({ manual: false });
     }
   }, 1500);

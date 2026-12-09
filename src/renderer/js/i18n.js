@@ -307,7 +307,7 @@ const translations = {
     ttDeleteFile: "Delete file and reports",
 
     // About
-    aboutTagline: "Version 1.6.0 (Windows Release)",
+    aboutTagline: "Version 1.7.0 (Windows Release)",
     aboutDesc: "An open-source, high-precision screen recording and defect documentation suite engineered specifically for Software Quality Assurance and Test Engineering professionals.",
     aboutAuthorLabel: "Author & Lead Developer",
     aboutAuthorName: "Thiago Carvalho de Mello",
@@ -567,7 +567,15 @@ const translations = {
     dbExecSuccess: "Query executed successfully",
     dbProfileSaved: "Connection profile saved!",
     dbJsonCopied: "JSON copied to clipboard!",
-    dbCellCopied: "Cell copied!"
+    dbCellCopied: "Cell copied!",
+    editionCorpBadge: "CORPORATE SI",
+    chkGdrivePublicLink: "Generate public link (\"anyone with link can view\") when sharing — leave unchecked to keep files private to your account",
+    btnExportZip: "Export ZIP",
+    ttExportZip: "Export recording and companion defect reports as a local ZIP package",
+    rdsWarnTitle: "Corporate SI Notice:",
+    rdsWarnDesc: "Remote Desktop / Production window detected. Use only staging/QA environments with synthetic test data.",
+    corpSysAudioWarnConfirm: "Corporate SI Notice: Enabling System Audio will record sounds from Teams calls and system notifications. Continue?",
+    corpMicAudioWarnConfirm: "Corporate SI Notice: Enabling Microphone will record ambient room audio and voice conversations. Continue?"
   },
   
   "pt-BR": {
@@ -875,7 +883,7 @@ const translations = {
     ttDeleteFile: "Excluir arquivo e relatórios",
 
     // About
-    aboutTagline: "Versão 1.6.0 (Lançamento Windows)",
+    aboutTagline: "Versão 1.7.0 (Lançamento Windows)",
     aboutDesc: "Uma suíte de gravação de tela e documentação de defeitos de alta precisão, de código aberto, projetada especificamente para profissionais de Garantia de Qualidade (QA) e Engenharia de Testes.",
     aboutAuthorLabel: "Autor & Desenvolvedor Líder",
     aboutAuthorName: "Thiago Carvalho de Mello",
@@ -1135,7 +1143,15 @@ const translations = {
     dbExecSuccess: "Query executada com sucesso",
     dbProfileSaved: "Perfil de conexão salvo!",
     dbJsonCopied: "JSON copiado!",
-    dbCellCopied: "Célula copiada!"
+    dbCellCopied: "Célula copiada!",
+    editionCorpBadge: "CORPORATIVO SI",
+    chkGdrivePublicLink: "Gerar link público (\"qualquer pessoa com o link pode ver\") ao compartilhar — deixe desmarcado para manter privado na sua conta",
+    btnExportZip: "Exportar ZIP",
+    ttExportZip: "Exportar gravação e relatórios/legendas em pacote ZIP local",
+    rdsWarnTitle: "Aviso Corporativo (SI):",
+    rdsWarnDesc: "Janela de Acesso Remoto / Produção detectada. Utilize apenas ambiente de homologação e massa de dados fictícia.",
+    corpSysAudioWarnConfirm: "Aviso de Segurança Corporativa: Ligar o Som do Sistema gravará áudios de reuniões (Teams) e notificações. Deseja ativar?",
+    corpMicAudioWarnConfirm: "Aviso de Segurança Corporativa: Ligar o Microfone gravará áudio do ambiente ao redor. Deseja ativar?"
   },
   
   es: {
@@ -1443,7 +1459,7 @@ const translations = {
     ttDeleteFile: "Eliminar archivo e informes",
 
     // About
-    aboutTagline: "Versión 1.6.0 (Lanzamiento Windows)",
+    aboutTagline: "Versión 1.7.0 (Lanzamiento Windows)",
     aboutDesc: "Una suite de código abierto para grabación de pantalla y documentación de defectos de alta precisión, diseñada específicamente para profesionales de Control de Calidad (QA) e Ingeniería de Pruebas.",
     aboutAuthorLabel: "Autor y Desarrollador Líder",
     aboutAuthorName: "Thiago Carvalho de Mello",
@@ -1703,7 +1719,15 @@ const translations = {
     dbExecSuccess: "Consulta ejecutada con éxito",
     dbProfileSaved: "¡Perfil de conexión guardado!",
     dbJsonCopied: "¡JSON copiado!",
-    dbCellCopied: "¡Celda copiada!"
+    dbCellCopied: "¡Celda copiada!",
+    editionCorpBadge: "CORPORATIVO SI",
+    chkGdrivePublicLink: "Generar enlace público (\"cualquier persona con el enlace puede ver\") al compartir — déjalo desmarcado para mantenerlo privado en tu cuenta",
+    btnExportZip: "Exportar ZIP",
+    ttExportZip: "Exportar grabación e informes en un paquete ZIP local",
+    rdsWarnTitle: "Aviso Corporativo (SI):",
+    rdsWarnDesc: "Ventana de Escritorio Remoto / Producción detectada. Usa solo entornos de prueba con datos ficticios.",
+    corpSysAudioWarnConfirm: "Aviso de Seguridad Corporativa: Activar el Audio del Sistema grabará llamadas y notificaciones. ¿Deseas continuar?",
+    corpMicAudioWarnConfirm: "Aviso de Seguridad Corporativa: Activar el Micrófono grabará el audio ambiental. ¿Deseas continuar?"
   }
 };
 

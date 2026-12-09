@@ -7,7 +7,7 @@ console.log('--- RUNNING QACAPTURETOOL CORE SYSTEM TESTS ---');
 // 1. Test Config & Storage
 console.log('[Test 1] Testing Default Configuration...');
 const { DEFAULT_CONFIG } = require('../src/main/config');
-assert.strictEqual(DEFAULT_CONFIG.version, '1.6.0');
+assert.strictEqual(DEFAULT_CONFIG.version, '1.7.0');
 assert.strictEqual(DEFAULT_CONFIG.language, 'en');
 assert.strictEqual(DEFAULT_CONFIG.recording.fps, 60);
 assert.strictEqual(DEFAULT_CONFIG.hotkeys.recordStop, 'F12');
@@ -547,8 +547,103 @@ const intI18nKeys = [
   }
 
   console.log('✓ Integration & Test Tools (API Tester, DB Safety, Secret Store, Helpers, UI & i18n) verified.');
+
+  // 13. Security Audit Hardening (QCT-01..QCT-11) & Corporate SI Edition
+  console.log('[Test 13] Verifying Security Audit Hardening (QCT-01..QCT-11) & Corporate SI Edition...');
+  const securityPolicyService = require('../src/main/services/securityPolicyService');
+  const zipExportService = require('../src/main/services/zipExportService');
+
+  const stdPolicy = securityPolicyService.getSecurityPolicy('standard');
+  const corpPolicy = securityPolicyService.getSecurityPolicy('corporate');
+  assert.strictEqual(stdPolicy.isCorporate, false);
+  assert.strictEqual(stdPolicy.allowGoogleDrive, true);
+  assert.strictEqual(stdPolicy.allowPublicDriveLinks, false);
+  assert.strictEqual(stdPolicy.allowAutoUpdater, true);
+  assert.strictEqual(stdPolicy.allowCloudSpeechRecognition, true);
+
+  assert.strictEqual(corpPolicy.isCorporate, true);
+  assert.strictEqual(corpPolicy.allowGoogleDrive, false, 'Corporate policy must disable Google Drive (QCT-01/02)');
+  assert.strictEqual(corpPolicy.allowAutoUpdater, false, 'Corporate policy must disable public auto-updater (QCT-04)');
+  assert.strictEqual(corpPolicy.allowPortableTarget, false, 'Corporate policy must disallow portable builds (QCT-04)');
+  assert.strictEqual(corpPolicy.allowCloudSpeechRecognition, false, 'Corporate policy must disable cloud speech recognition (QCT-03)');
+  assert.strictEqual(corpPolicy.defaultAudioCaptureEnabled, false, 'Corporate policy must default audio capture to OFF (QCT-03)');
+  assert.strictEqual(corpPolicy.warnOnRemoteDesktopCapture, true, 'Corporate policy must enable RDS/Prod warning (QCT-08)');
+
+  // QCT-05: Telemetry must omit hostname and username by default
+  const defaultTelemetry = systemInfoService.getSystemTelemetry();
+  assert.strictEqual(defaultTelemetry.os.hostname, undefined, 'Default telemetry must omit hostname (QCT-05)');
+  assert.strictEqual(defaultTelemetry.os.username, undefined, 'Default telemetry must omit username (QCT-05)');
+  assert.strictEqual(DEFAULT_CONFIG.qa.includeMachineIdentity, false, 'includeMachineIdentity must default to false');
+
+  // QCT-02: Google Drive secrets protected on disk
+  const gdriveProtected = secretStoreService.protectGoogleDriveConfig({
+    connected: true,
+    email: 'qa@example.com',
+    accessToken: 'ya29.secret_access',
+    refreshToken: '1//secret_refresh',
+    clientSecret: 'GOCSPX-secret'
+  });
+  assert.notStrictEqual(gdriveProtected.accessToken, 'ya29.secret_access');
+  assert.notStrictEqual(gdriveProtected.refreshToken, '1//secret_refresh');
+  assert.notStrictEqual(gdriveProtected.clientSecret, 'GOCSPX-secret');
+  const gdriveRevealed = secretStoreService.revealGoogleDriveConfig(gdriveProtected);
+  assert.strictEqual(gdriveRevealed.accessToken, 'ya29.secret_access');
+  assert.strictEqual(gdriveRevealed.refreshToken, '1//secret_refresh');
+  assert.strictEqual(gdriveRevealed.clientSecret, 'GOCSPX-secret');
+
+  // QCT-09 & QCT-10: Path traversal restriction + zero child_process.exec in storageService + ZIP export
+  const outsideRes = storageService.resolveSafeOutputPath(path.join(__dirname, '../package.json'), { mustExist: true });
+  assert.strictEqual(outsideRes.valid, false, 'Paths outside outputDirectory must be rejected (QCT-09)');
+  const storageSrc = fs.readFileSync(path.join(__dirname, '../src/main/services/storageService.js'), 'utf8');
+  assert.ok(!storageSrc.includes("require('child_process')"), 'storageService must not spawn shell commands via exec (QCT-10)');
+
+  const zipBuf = zipExportService.buildZipBuffer([{ name: 'report.txt', data: Buffer.from('QA Evidence') }]);
+  assert.strictEqual(zipBuf.readUInt32LE(0), 0x04034B50, 'zipExportService must emit valid PKZIP local file header');
+
+  // QCT-07: No fabricated form narration in CaptionGenerator
+  const CaptionGenerator = require('../src/renderer/js/captionGenerator');
+  const capGen = new CaptionGenerator();
+  await capGen.transcribeVideoAudio({ durationSec: 2 }, 'pt-BR', {
+    title: 'Sensitive Form Title',
+    steps: ['Passo confidencial'],
+    actual: 'Erro privado'
+  });
+  assert.strictEqual(capGen.getText(), '', 'CaptionGenerator must not fabricate captions from defect form fields (QCT-07)');
+
+  // QCT-11: CSP across all HTML files and zero Google Fonts external stylesheet
+  assert.ok(!indexHtmlContent.includes('fonts.googleapis.com'), 'index.html must not load external Google Fonts (QCT-11)');
+  [
+    '../src/renderer/index.html',
+    '../src/renderer/overlays/cursor.html',
+    '../src/renderer/overlays/drawing.html',
+    '../src/renderer/overlays/miniController.html',
+    '../src/renderer/overlays/selection.html'
+  ].forEach((relHtml) => {
+    const htmlStr = fs.readFileSync(path.join(__dirname, relHtml), 'utf8');
+    assert.ok(htmlStr.includes('http-equiv="Content-Security-Policy"'), `${relHtml} must define Content-Security-Policy (QCT-11)`);
+  });
+
+  // QCT-04: Corporate builder config excludes portable and separates dist output folder
+  const pkgJsonCfg = JSON.parse(fs.readFileSync(path.join(__dirname, '../package.json'), 'utf8'));
+  assert.strictEqual(pkgJsonCfg.build.directories.output, 'dist/standard', 'Main build must output to dist/standard');
+  const corpBuilderCfg = JSON.parse(fs.readFileSync(path.join(__dirname, '../electron-builder.corporate.json'), 'utf8'));
+  assert.strictEqual(corpBuilderCfg.directories.output, 'dist/corporate', 'Corporate build must output to dist/corporate');
+  assert.deepStrictEqual(corpBuilderCfg.win.target.map((t) => t.target), ['nsis'], 'Corporate build must package only NSIS installer (QCT-04)');
+
+  const siI18nKeys = [
+    'editionCorpBadge', 'chkGdrivePublicLink', 'btnExportZip', 'ttExportZip',
+    'rdsWarnTitle', 'rdsWarnDesc', 'corpSysAudioWarnConfirm', 'corpMicAudioWarnConfirm'
+  ];
+  ['en', 'pt-BR', 'es'].forEach((lang) => {
+    const i18nInst = new I18nManager(lang);
+    siI18nKeys.forEach((key) => {
+      assert.notStrictEqual(i18nInst.t(key), key, `SI i18n key '${key}' must be translated in ${lang}`);
+    });
+  });
+
+  console.log('✓ Security Audit Hardening (QCT-01..QCT-11) & Corporate SI Edition verified.');
   console.log('--- ALL QACAPTURETOOL TESTS PASSED! ---');
 })().catch((err) => {
-  console.error('Test 12 failed:', err);
+  console.error('Test failed:', err);
   process.exit(1);
 });

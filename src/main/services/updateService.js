@@ -9,6 +9,7 @@ const { spawn } = require('child_process');
 const { URL } = require('url');
 const electron = require('electron');
 const storageService = require('./storageService');
+const securityPolicyService = require('./securityPolicyService');
 
 const app = (typeof electron === 'object' && electron && electron.app) ? electron.app : null;
 
@@ -285,6 +286,17 @@ class UpdateService {
     const repoUrl = `https://github.com/${owner}/${repo}`;
     const ctx = this.detectInstallContext();
 
+    if (!securityPolicyService.getSecurityPolicy().allowAutoUpdater) {
+      return {
+        success: false,
+        disabledByPolicy: true,
+        currentVersion,
+        installMode: ctx.installMode,
+        error: 'Auto-updater is disabled by Corporate SI Policy.',
+        repoUrl
+      };
+    }
+
     try {
       const apiUrl = `https://api.github.com/repos/${owner}/${repo}/releases/latest`;
       let releaseData;
@@ -336,6 +348,9 @@ class UpdateService {
   }
 
   downloadUpdate({ downloadUrl, fileName, expectedSize = 0 } = {}, onProgress = null) {
+    if (!securityPolicyService.getSecurityPolicy().allowAutoUpdater) {
+      return Promise.resolve({ success: false, disabledByPolicy: true, error: 'Auto-updater is disabled by Corporate SI Policy.' });
+    }
     if (this.activeDownload) {
       return Promise.resolve({ success: false, error: 'Download already in progress.' });
     }
@@ -936,6 +951,9 @@ try {
   }
 
   prepareAndLaunchUpdate({ filePath, targetFileName, keepUserConfig = true, latestVersion = '' } = {}) {
+    if (!securityPolicyService.getSecurityPolicy().allowAutoUpdater) {
+      return { success: false, disabledByPolicy: true, error: 'Auto-updater is disabled by Corporate SI Policy.' };
+    }
     if (!filePath || !fs.existsSync(filePath)) {
       return { success: false, error: 'Downloaded update file does not exist on disk.' };
     }

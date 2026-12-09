@@ -8,7 +8,9 @@ const path = require('path');
 const crypto = require('crypto');
 
 const rootDir = path.resolve(__dirname, '..');
-const distDir = path.join(rootDir, 'dist');
+const dirFlag = process.argv.find((a) => a.startsWith('--dir='));
+const editionFolder = dirFlag ? dirFlag.slice('--dir='.length).trim() : 'standard';
+const distDir = path.join(rootDir, 'dist', editionFolder);
 const pkg = JSON.parse(fs.readFileSync(path.join(rootDir, 'package.json'), 'utf8'));
 const version = process.argv.find((a) => !a.startsWith('-') && a !== process.argv[0] && a !== process.argv[1]) || pkg.version;
 const includeAll = process.argv.includes('--all');
@@ -28,8 +30,9 @@ if (candidates.length === 0) {
   process.exit(1);
 }
 
+const sumFilename = editionFolder === 'corporate' ? 'SHA256SUMS-Corporate.txt' : 'SHA256SUMS.txt';
 const lines = [];
-console.log(`Generating SHA-256 checksums for QACaptureTool v${version}:`);
+console.log(`Generating SHA-256 checksums for QACaptureTool (${editionFolder}) v${version}:`);
 for (const fileName of candidates) {
   const fullPath = path.join(distDir, fileName);
   const hash = crypto.createHash('sha256').update(fs.readFileSync(fullPath)).digest('hex');
@@ -37,6 +40,6 @@ for (const fileName of candidates) {
   console.log(`  ${hash}  ${fileName}`);
 }
 
-const outPath = path.join(distDir, 'SHA256SUMS.txt');
+const outPath = path.join(distDir, sumFilename);
 fs.writeFileSync(outPath, `${lines.join('\n')}\n`, 'utf8');
 console.log(`✓ Written: ${outPath}`);

@@ -3,9 +3,12 @@
 
 const os = require('os');
 const { screen } = require('electron');
+const securityPolicyService = require('./securityPolicyService');
 
 class SystemInfoService {
-  getSystemTelemetry() {
+  getSystemTelemetry(options = {}) {
+    const policy = securityPolicyService.getSecurityPolicy();
+    const allowIdentity = Boolean(options && options.includeIdentity) && !policy.isCorporate;
     let primaryDisplay = { size: { width: 1920, height: 1080 }, scaleFactor: 1 };
     let allDisplays = [primaryDisplay];
     try {
@@ -34,15 +37,19 @@ class SystemInfoService {
       }
     }
 
+    const osInfo = {
+      name: osName,
+      platform: os.platform(),
+      release: os.release(),
+      arch: os.arch()
+    };
+    if (allowIdentity) {
+      osInfo.hostname = os.hostname();
+      osInfo.username = os.userInfo().username;
+    }
+
     return {
-      os: {
-        name: osName,
-        platform: os.platform(),
-        release: os.release(),
-        arch: os.arch(),
-        hostname: os.hostname(),
-        username: os.userInfo().username
-      },
+      os: osInfo,
       hardware: {
         cpuModel,
         cpuCores,

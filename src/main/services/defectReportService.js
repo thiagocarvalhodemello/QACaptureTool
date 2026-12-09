@@ -4,6 +4,8 @@
 const fs = require('fs');
 const path = require('path');
 const systemInfoService = require('./systemInfoService');
+const securityPolicyService = require('./securityPolicyService');
+const { DEFAULT_CONFIG } = require('../config');
 
 class DefectReportService {
   saveCaptions(mediaFilePath, defectData = {}) {
@@ -75,13 +77,18 @@ class DefectReportService {
       const hasVtt = shouldIncludeCaptions && fs.existsSync(vttPath);
       const hasSrt = shouldIncludeCaptions && fs.existsSync(srtPath);
 
-      // Collect telemetry if enabled
-      const telemetry = shouldIncludeTelemetry ? systemInfoService.getSystemTelemetry() : null;
+      // Collect telemetry if enabled (hostname & username omitted by default for privacy / SI compliance)
+      const policy = securityPolicyService.getSecurityPolicy();
+      const includeIdentity = Boolean(defectData.includeMachineIdentity) && !policy.isCorporate;
+      const telemetry = shouldIncludeTelemetry ? systemInfoService.getSystemTelemetry({ includeIdentity }) : null;
       const recordedAt = (telemetry && telemetry.environment && telemetry.environment.recordedAt) || new Date().toISOString();
 
       // Markdown Telemetry Section
       let telemetryMd = '';
       if (shouldIncludeTelemetry && telemetry) {
+        const identityRow = (telemetry.os.hostname || telemetry.os.username)
+          ? `\n| **Host Machine** | \`${telemetry.os.hostname || '-'}\` (User: \`${telemetry.os.username || '-'}\`) |`
+          : '';
         telemetryMd = `
 ---
 
@@ -92,8 +99,7 @@ class DefectReportService {
 | **Primary Display** | ${telemetry.display.primaryResolution} (Scale: ${Math.round(telemetry.display.scaleFactor * 100)}%) |
 | **Monitors Connected** | ${telemetry.display.monitorsCount} |
 | **Processor (CPU)** | ${telemetry.hardware.cpuModel} (${telemetry.hardware.cpuCores} cores) |
-| **System Memory (RAM)** | ${telemetry.hardware.totalRamGB} (Free: ${telemetry.hardware.freeRamGB}) |
-| **Host Machine** | \`${telemetry.os.hostname}\` (User: \`${telemetry.os.username}\`) |
+| **System Memory (RAM)** | ${telemetry.hardware.totalRamGB} (Free: ${telemetry.hardware.freeRamGB}) |${identityRow}
 `;
       }
 
@@ -186,8 +192,8 @@ ${hasVtt ? `- **Captions (WebVTT):** \`${path.basename(vttPath)}\`\n` : ''}${has
         telemetry: shouldIncludeTelemetry ? telemetry : null,
         generatedAt: recordedAt,
         tool: {
-          name: 'QACaptureTool',
-          version: '1.0.0',
+          name: policy.isCorporate ? 'QACaptureTool Corporate' : 'QACaptureTool',
+          version: DEFAULT_CONFIG.version,
           author: 'Thiago Carvalho de Mello'
         }
       };

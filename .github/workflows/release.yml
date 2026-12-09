@@ -42,28 +42,53 @@ jobs:
       - name: Run core validation tests
         run: npm test
 
-      - name: Build Windows x64 Portable and NSIS Setup
+      - name: Build Standard Windows x64 Portable and NSIS Setup
+        if: "!endsWith(github.ref, '-corporate')"
         run: npm run build:win64
 
-      - name: Generate SHA-256 checksums
+      - name: Generate Standard SHA-256 checksums
+        if: "!endsWith(github.ref, '-corporate')"
         run: npm run checksums
 
-      - name: Generate Build Provenance Attestation
+      - name: Build Corporate SI Windows x64 NSIS Setup
+        if: endsWith(github.ref, '-corporate') || github.event_name == 'workflow_dispatch'
+        run: npm run build:corp
+
+      - name: Generate Standard Build Provenance Attestation
+        if: "!endsWith(github.ref, '-corporate')"
         uses: actions/attest-build-provenance@v2
         with:
           subject-path: |
-            dist/QACaptureTool-Portable-*-x64.exe
-            dist/QACaptureTool-Setup-*-x64.exe
-            dist/SHA256SUMS.txt
+            dist/standard/QACaptureTool-Portable-*-x64.exe
+            dist/standard/QACaptureTool-Setup-*-x64.exe
+            dist/standard/SHA256SUMS.txt
 
-      - name: Upload build artifacts
+      - name: Generate Corporate Build Provenance Attestation
+        if: endsWith(github.ref, '-corporate') || github.event_name == 'workflow_dispatch'
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: |
+            dist/corporate/QACaptureTool-Corporate-Setup-*-x64.exe
+            dist/corporate/SHA256SUMS-Corporate.txt
+
+      - name: Upload Standard build artifacts
+        if: "!endsWith(github.ref, '-corporate')"
         uses: actions/upload-artifact@v4
         with:
-          name: qacapturetool-win-x64
+          name: qacapturetool-standard-win-x64
           path: |
-            dist/QACaptureTool-Portable-*-x64.exe
-            dist/QACaptureTool-Setup-*-x64.exe
-            dist/SHA256SUMS.txt
+            dist/standard/QACaptureTool-Portable-*-x64.exe
+            dist/standard/QACaptureTool-Setup-*-x64.exe
+            dist/standard/SHA256SUMS.txt
+
+      - name: Upload Corporate build artifacts
+        if: endsWith(github.ref, '-corporate') || github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v4
+        with:
+          name: qacapturetool-corporate-win-x64
+          path: |
+            dist/corporate/QACaptureTool-Corporate-Setup-*-x64.exe
+            dist/corporate/SHA256SUMS-Corporate.txt
 
       - name: Create or update GitHub Release
         if: startsWith(github.ref, 'refs/tags/v')
@@ -72,14 +97,22 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           $tag = $env:GITHUB_REF_NAME
-          $portable = Get-ChildItem 'dist\QACaptureTool-Portable-*-x64.exe' | Select-Object -First 1 -ExpandProperty FullName
-          $setup = Get-ChildItem 'dist\QACaptureTool-Setup-*-x64.exe' | Select-Object -First 1 -ExpandProperty FullName
-          $sums = (Resolve-Path 'dist\SHA256SUMS.txt').Path
-          $files = @($portable, $setup, $sums) | Where-Object { $_ }
+          if ($tag -like '*-corporate') {
+            $setup = Get-ChildItem 'dist\corporate\QACaptureTool-Corporate-Setup-*-x64.exe' | Select-Object -First 1 -ExpandProperty FullName
+            $sums = (Resolve-Path 'dist\corporate\SHA256SUMS-Corporate.txt').Path
+            $files = @($setup, $sums) | Where-Object { $_ }
+            $title = "QACaptureTool Corporate $tag"
+          } else {
+            $portable = Get-ChildItem 'dist\standard\QACaptureTool-Portable-*-x64.exe' | Select-Object -First 1 -ExpandProperty FullName
+            $setup = Get-ChildItem 'dist\standard\QACaptureTool-Setup-*-x64.exe' | Select-Object -First 1 -ExpandProperty FullName
+            $sums = (Resolve-Path 'dist\standard\SHA256SUMS.txt').Path
+            $files = @($portable, $setup, $sums) | Where-Object { $_ }
+            $title = "QACaptureTool $tag"
+          }
 
           gh release view $tag 2>$null
           if ($LASTEXITCODE -eq 0) {
             gh release upload $tag @files --clobber
           } else {
-            gh release create $tag @files --title "QACaptureTool $tag" --generate-notes
+            gh release create $tag @files --title "$title" --generate-notes
           }

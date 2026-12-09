@@ -4,9 +4,14 @@
 const fs = require('fs');
 const path = require('path');
 const electron = require('electron');
-const { exec } = require('child_process');
 const { DEFAULT_CONFIG } = require('../config');
 const secretStoreService = require('./secretStoreService');
+const securityPolicyService = require('./securityPolicyService');
+const zipExportService = require('./zipExportService');
+
+const ALLOWED_OUTPUT_EXTENSIONS = new Set([
+  '.webm', '.mp4', '.mov', '.avi', '.png', '.jpg', '.jpeg', '.gif', '.json', '.md', '.vtt', '.srt', '.zip'
+]);
 
 const app = typeof electron === 'object' && electron.app ? electron.app : null;
 const shell = typeof electron === 'object' && electron.shell ? electron.shell : null;
@@ -61,17 +66,50 @@ class StorageService {
   }
 
   loadConfig() {
+    const policy = securityPolicyService.getSecurityPolicy();
+    const applyPolicyDefaults = (cfg) => {
+      if (!policy.isCorporate) return cfg;
+      return {
+        ...cfg,
+        recording: {
+          ...cfg.recording,
+          generateCaptions: false
+        },
+        qa: {
+          ...cfg.qa,
+          generateCaptions: false,
+          includeMachineIdentity: false
+        },
+        googleDrive: {
+          connected: false,
+          email: '',
+          accessToken: '',
+          refreshToken: '',
+          tokenExpiry: 0,
+          clientId: '',
+          clientSecret: ''
+        },
+        updates: {
+          ...(cfg.updates || {}),
+          autoCheck: false
+        }
+      };
+    };
+
     try {
       if (fs.existsSync(this.configFile)) {
         const raw = fs.readFileSync(this.configFile, 'utf8');
         const parsed = JSON.parse(raw);
-        return {
+        const merged = {
           ...DEFAULT_CONFIG,
           ...parsed,
           recording: { ...DEFAULT_CONFIG.recording, ...(parsed.recording || {}) },
           qa: { ...DEFAULT_CONFIG.qa, ...(parsed.qa || {}) },
           hotkeys: { ...DEFAULT_CONFIG.hotkeys, ...(parsed.hotkeys || {}) },
-          googleDrive: { ...DEFAULT_CONFIG.googleDrive, ...(parsed.googleDrive || {}) },
+          googleDrive: secretStoreService.revealGoogleDriveConfig({
+            ...DEFAULT_CONFIG.googleDrive,
+            ...(parsed.googleDrive || {})
+          }),
           updates: { ...DEFAULT_CONFIG.updates, ...(parsed.updates || {}) },
           testMass: (parsed.testMass && Array.isArray(parsed.testMass.categories))
             ? parsed.testMass
@@ -81,22 +119,49 @@ class StorageService {
             ...(parsed.integrationTools && typeof parsed.integrationTools === 'object' ? parsed.integrationTools : {})
           })
         };
+        return applyPolicyDefaults(merged);
       }
     } catch (err) {
       console.warn('Could not read config file, using defaults:', err.message);
     }
-    return { ...DEFAULT_CONFIG };
+
+    const fresh = {
+      ...DEFAULT_CONFIG,
+      recording: {
+        ...DEFAULT_CONFIG.recording,
+        includeMicrophone: policy.defaultAudioCaptureEnabled,
+        includeSystemAudio: policy.defaultAudioCaptureEnabled,
+        generateCaptions: policy.defaultAudioCaptureEnabled
+      },
+      qa: {
+        ...DEFAULT_CONFIG.qa,
+        generateCaptions: policy.defaultAudioCaptureEnabled,
+        includeMachineIdentity: false
+      }
+    };
+    return applyPolicyDefaults(fresh);
   }
 
   saveConfig(newConfig) {
+    const policy = securityPolicyService.getSecurityPolicy();
     this.config = {
       ...this.config,
       ...newConfig,
       recording: { ...this.config.recording, ...(newConfig.recording || {}) },
-      qa: { ...this.config.qa, ...(newConfig.qa || {}) },
+      qa: {
+        ...this.config.qa,
+        ...(newConfig.qa || {}),
+        ...(policy.isCorporate ? { includeMachineIdentity: false, generateCaptions: false } : {})
+      },
       hotkeys: { ...this.config.hotkeys, ...(newConfig.hotkeys || {}) },
-      googleDrive: { ...this.config.googleDrive, ...(newConfig.googleDrive || {}) },
-      updates: { ...this.config.updates, ...(newConfig.updates || {}) },
+      googleDrive: policy.allowGoogleDrive
+        ? { ...this.config.googleDrive, ...(newConfig.googleDrive || {}) }
+        : { ...DEFAULT_CONFIG.googleDrive },
+      updates: {
+        ...this.config.updates,
+        ...(newConfig.updates || {}),
+        ...(policy.allowAutoUpdater ? {} : { autoCheck: false })
+      },
       testMass: newConfig.testMass !== undefined ? newConfig.testMass : this.config.testMass,
       integrationTools: newConfig.integrationTools !== undefined
         ? { ...DEFAULT_CONFIG.integrationTools, ...this.config.integrationTools, ...newConfig.integrationTools }
@@ -106,6 +171,7 @@ class StorageService {
       this.ensureDirectory(this.userDataPath);
       const diskConfig = {
         ...this.config,
+        googleDrive: secretStoreService.protectGoogleDriveConfig(this.config.googleDrive),
         integrationTools: secretStoreService.protectIntegrationConfig(this.config.integrationTools)
       };
       fs.writeFileSync(this.configFile, JSON.stringify(diskConfig, null, 2), 'utf8');
@@ -170,42 +236,85 @@ class StorageService {
     }
   }
 
+  resolveSafeOutputPath(targetPath, { mustExist = true, checkExtension = true } = {}) {
+    if (!targetPath || typeof targetPath !== 'string') {
+      return { valid: false, error: 'Invalid file path.' };
+    }
+    try {
+      this.ensureDirectory(this.config.outputDirectory);
+      const baseReal = fs.existsSync(this.config.outputDirectory)
+        ? fs.realpathSync(this.config.outputDirectory)
+        : path.resolve(this.config.outputDirectory);
+
+      const normalized = path.resolve(path.normalize(targetPath));
+      let resolvedTarget = normalized;
+      if (mustExist) {
+        if (!fs.existsSync(normalized)) {
+          return { valid: false, error: 'File does not exist.' };
+        }
+        resolvedTarget = fs.realpathSync(normalized);
+      } else {
+        const parentDir = path.dirname(normalized);
+        const parentReal = fs.existsSync(parentDir) ? fs.realpathSync(parentDir) : parentDir;
+        resolvedTarget = path.join(parentReal, path.basename(normalized));
+      }
+
+      const rel = path.relative(baseReal, resolvedTarget);
+      if (!rel || rel.startsWith('..') || path.isAbsolute(rel)) {
+        return { valid: false, error: 'Access denied: path is outside the recordings output directory.' };
+      }
+
+      if (checkExtension) {
+        const ext = path.extname(resolvedTarget).toLowerCase();
+        if (!ALLOWED_OUTPUT_EXTENSIONS.has(ext)) {
+          return { valid: false, error: `Unsupported file extension: ${ext || '(none)'}` };
+        }
+      }
+
+      return { valid: true, path: resolvedTarget, baseDir: baseReal };
+    } catch (err) {
+      return { valid: false, error: err.message || 'Path validation failed.' };
+    }
+  }
+
   deleteRecording(filePath) {
     try {
-      const cleanPath = path.resolve(path.normalize(filePath));
-      if (fs.existsSync(cleanPath)) {
-        fs.unlinkSync(cleanPath);
-        // Clean up companion defect reports and subtitle files with same prefix
-        const baseName = path.basename(cleanPath, path.extname(cleanPath));
-        const dirName = path.dirname(cleanPath);
-        const companionSuffixes = [
-          '',
-          '-Report.md',
-          '-Report.json',
-          '-Captions.vtt',
-          '-Captions.srt'
-        ];
-        companionSuffixes.forEach(suf => {
-          const compPath = path.join(dirName, `${baseName}${suf}`);
-          if (fs.existsSync(compPath)) {
-            try { fs.unlinkSync(compPath); } catch (_) {}
-          }
-        });
-
-        // Clean up parent session directory if empty and not the root outputDirectory
-        try {
-          const resolvedOutputDir = path.resolve(this.config.outputDirectory);
-          if (dirName !== resolvedOutputDir) {
-            const remaining = fs.readdirSync(dirName);
-            if (remaining.length === 0) {
-              fs.rmdirSync(dirName);
-            }
-          }
-        } catch (_) {}
-
-        return { success: true };
+      const check = this.resolveSafeOutputPath(filePath, { mustExist: true, checkExtension: true });
+      if (!check.valid) {
+        return { success: false, error: check.error };
       }
-      return { success: false, error: 'File does not exist' };
+      const cleanPath = check.path;
+      fs.unlinkSync(cleanPath);
+
+      // Clean up companion defect reports and subtitle files with same prefix
+      const baseName = path.basename(cleanPath, path.extname(cleanPath));
+      const dirName = path.dirname(cleanPath);
+      const companionSuffixes = [
+        '',
+        '-Report.md',
+        '-Report.json',
+        '-Captions.vtt',
+        '-Captions.srt',
+        '-EvidencePackage.zip'
+      ];
+      companionSuffixes.forEach(suf => {
+        const compPath = path.join(dirName, `${baseName}${suf}`);
+        if (fs.existsSync(compPath)) {
+          try { fs.unlinkSync(compPath); } catch (_) {}
+        }
+      });
+
+      // Clean up parent session directory if empty and not the root outputDirectory
+      try {
+        if (dirName !== check.baseDir) {
+          const remaining = fs.readdirSync(dirName);
+          if (remaining.length === 0) {
+            fs.rmdirSync(dirName);
+          }
+        }
+      } catch (_) {}
+
+      return { success: true };
     } catch (err) {
       console.error('Failed to delete recording:', err);
       return { success: false, error: err.message };
@@ -214,10 +323,11 @@ class StorageService {
 
   renameRecording(filePath, newName) {
     try {
-      const cleanPath = path.resolve(path.normalize(filePath));
-      if (!fs.existsSync(cleanPath)) {
-        return { success: false, error: 'File does not exist.' };
+      const check = this.resolveSafeOutputPath(filePath, { mustExist: true, checkExtension: true });
+      if (!check.valid) {
+        return { success: false, error: check.error };
       }
+      const cleanPath = check.path;
 
       if (typeof newName !== 'string') {
         return { success: false, error: 'Invalid file name.' };
@@ -238,7 +348,12 @@ class StorageService {
       }
 
       const finalName = `${base}${ext}`;
-      const newPath = path.join(path.dirname(cleanPath), finalName);
+      const candidatePath = path.join(path.dirname(cleanPath), finalName);
+      const destCheck = this.resolveSafeOutputPath(candidatePath, { mustExist: false, checkExtension: true });
+      if (!destCheck.valid) {
+        return { success: false, error: destCheck.error };
+      }
+      const newPath = destCheck.path;
 
       if (newPath === cleanPath) {
         return { success: true, newPath, newFilename: finalName };
@@ -256,13 +371,48 @@ class StorageService {
     }
   }
 
-  openOutputFolder() {
+  exportEvidenceZip(filePath) {
+    try {
+      const check = this.resolveSafeOutputPath(filePath, { mustExist: true, checkExtension: true });
+      if (!check.valid) {
+        return { success: false, error: check.error };
+      }
+      const cleanPath = check.path;
+      const dirName = path.dirname(cleanPath);
+      const baseName = path.basename(cleanPath, path.extname(cleanPath));
+      const companionFiles = [
+        cleanPath,
+        path.join(dirName, `${baseName}-Report.md`),
+        path.join(dirName, `${baseName}-Report.json`),
+        path.join(dirName, `${baseName}-Captions.vtt`),
+        path.join(dirName, `${baseName}-Captions.srt`)
+      ].filter((p) => fs.existsSync(p));
+
+      const zipDest = path.join(dirName, `${baseName}-EvidencePackage.zip`);
+      const destCheck = this.resolveSafeOutputPath(zipDest, { mustExist: false, checkExtension: true });
+      if (!destCheck.valid) {
+        return { success: false, error: destCheck.error };
+      }
+
+      const res = zipExportService.createEvidenceZip(companionFiles, destCheck.path);
+      if (res.success && shell) {
+        try { shell.showItemInFolder(destCheck.path); } catch (_) {}
+      }
+      return res;
+    } catch (err) {
+      return { success: false, error: err.message };
+    }
+  }
+
+  async openOutputFolder() {
     try {
       this.ensureDirectory(this.config.outputDirectory);
-      if (shell) {
-        shell.openPath(this.config.outputDirectory);
-      } else if (process.platform === 'win32') {
-        exec(`explorer.exe "${this.config.outputDirectory}"`);
+      if (!shell) {
+        return { success: false, error: 'Electron shell is unavailable.' };
+      }
+      const errMsg = await shell.openPath(path.resolve(this.config.outputDirectory));
+      if (errMsg && errMsg.length > 0) {
+        return { success: false, error: errMsg };
       }
       return { success: true };
     } catch (err) {
@@ -272,55 +422,34 @@ class StorageService {
 
   async openFile(filePath) {
     try {
-      const cleanPath = path.resolve(path.normalize(filePath));
-      if (!fs.existsSync(cleanPath)) {
-        console.warn('File not found for opening:', cleanPath);
-        return { success: false, error: 'File not found' };
+      const check = this.resolveSafeOutputPath(filePath, { mustExist: true, checkExtension: true });
+      if (!check.valid) {
+        return { success: false, error: check.error };
       }
-
-      // Launches system default application for that file type
-      if (shell) {
-        const errMsg = await shell.openPath(cleanPath);
-        if (errMsg && errMsg.length > 0) {
-          if (process.platform === 'win32') {
-            exec(`start "" "${cleanPath}"`);
-            return { success: true };
-          }
-          return { success: false, error: errMsg };
-        }
-        return { success: true };
-      } else if (process.platform === 'win32') {
-        exec(`start "" "${cleanPath}"`);
-        return { success: true };
+      if (!shell) {
+        return { success: false, error: 'Electron shell is unavailable.' };
+      }
+      const errMsg = await shell.openPath(check.path);
+      if (errMsg && errMsg.length > 0) {
+        return { success: false, error: errMsg };
       }
       return { success: true };
     } catch (err) {
       console.error('Failed to open file:', err);
-      if (process.platform === 'win32') {
-        try {
-          exec(`start "" "${path.resolve(path.normalize(filePath))}"`);
-          return { success: true };
-        } catch (_) {}
-      }
       return { success: false, error: err.message };
     }
   }
 
   showInFolder(filePath) {
     try {
-      const cleanPath = path.resolve(path.normalize(filePath));
-      if (!fs.existsSync(cleanPath)) {
-        console.warn('File not found for showing in folder:', cleanPath);
-        return { success: false, error: 'File not found' };
+      const check = this.resolveSafeOutputPath(filePath, { mustExist: true, checkExtension: true });
+      if (!check.valid) {
+        return { success: false, error: check.error };
       }
-
-      if (process.platform === 'win32') {
-        exec(`explorer.exe /select,"${cleanPath}"`);
-        return { success: true };
-      } else if (shell) {
-        shell.showItemInFolder(cleanPath);
-        return { success: true };
+      if (!shell) {
+        return { success: false, error: 'Electron shell is unavailable.' };
       }
+      shell.showItemInFolder(check.path);
       return { success: true };
     } catch (err) {
       console.error('Failed to show file in folder:', err);

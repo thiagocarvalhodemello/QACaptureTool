@@ -1,0 +1,39 @@
+{
+  "appId": "com.qacapturetool.corporate",
+  "productName": "QACaptureTool Corporate",
+  "copyright": "Copyright © 2026 Thiago Carvalho de Mello",
+  "directories": {
+    "output": "dist/corporate"
+  },
+  "files": [
+    "src/**/*",
+    "!src/temp/**",
+    "assets/**/*",
+    "Logo.png",
+    "LICENSE",
+    "NOTICE",
+    "package.json"
+  ],
+  "asarUnpack": [
+    "assets/bin/**"
+  ],
+  "win": {
+    "target": [
+      {
+        "target": "nsis",
+        "arch": [
+          "x64"
+        ]
+      }
+    ],
+    "icon": "assets/icons/icon.ico",
+    "signAndEditExecutable": true
+  },
+  "nsis": {
+    "oneClick": false,
+    "allowToChangeInstallationDirectory": true,
+    "createDesktopShortcut": true,
+    "createStartMenuShortcut": true,
+    "artifactName": "QACaptureTool-Corporate-Setup-${version}-${arch}.exe"
+  }
+}

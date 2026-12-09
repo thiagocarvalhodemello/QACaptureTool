@@ -5,7 +5,7 @@ const path = require('path');
 const os = require('os');
 
 const DEFAULT_CONFIG = {
-  version: '1.6.0',
+  version: '1.7.0',
   language: 'en', // 'en', 'pt-BR', 'es'
   theme: 'light', // 'light' (default), 'warm-paper', 'arctic-mint', 'dark', 'midnight-indigo', 'nord-frost', 'dracula-neon', 'emerald-matrix'
   fontFamily: 'modern-sans', // 'modern-sans', 'geometric', 'tech-studio', 'developer-mono', 'editorial'
@@ -38,6 +38,7 @@ const DEFAULT_CONFIG = {
     projectPrefix: 'BUG-',
     includeSystemSpecs: true,
     includeTelemetry: true,
+    includeMachineIdentity: false,
     severityDefault: 'Major',
     environmentTemplate: 'Default QA Windows Environment'
   },
@@ -55,7 +56,8 @@ const DEFAULT_CONFIG = {
     refreshToken: '',
     tokenExpiry: 0,
     clientId: '',
-    clientSecret: ''
+    clientSecret: '',
+    sharePublicByDefault: false
   },
   updates: {
     autoCheck: true,

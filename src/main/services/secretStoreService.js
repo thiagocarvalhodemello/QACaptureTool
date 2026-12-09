@@ -146,10 +146,30 @@ function revealIntegrationConfig(integrationTools) {
   return clone;
 }
 
+function protectGoogleDriveConfig(googleDrive) {
+  if (!googleDrive || typeof googleDrive !== 'object') return googleDrive;
+  const copy = { ...googleDrive };
+  if (copy.accessToken) copy.accessToken = encryptSecret(copy.accessToken);
+  if (copy.refreshToken) copy.refreshToken = encryptSecret(copy.refreshToken);
+  if (copy.clientSecret) copy.clientSecret = encryptSecret(copy.clientSecret);
+  return copy;
+}
+
+function revealGoogleDriveConfig(googleDrive) {
+  if (!googleDrive || typeof googleDrive !== 'object') return googleDrive;
+  const copy = { ...googleDrive };
+  if (copy.accessToken) copy.accessToken = decryptSecret(copy.accessToken);
+  if (copy.refreshToken) copy.refreshToken = decryptSecret(copy.refreshToken);
+  if (copy.clientSecret) copy.clientSecret = decryptSecret(copy.clientSecret);
+  return copy;
+}
+
 module.exports = {
   isDpapiAvailable,
   encryptSecret,
   decryptSecret,
   protectIntegrationConfig,
-  revealIntegrationConfig
+  revealIntegrationConfig,
+  protectGoogleDriveConfig,
+  revealGoogleDriveConfig
 };

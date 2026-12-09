@@ -3126,6 +3126,20 @@ html[data-color-scheme="light"] .recording-item {
   color: #ef4444;
 }
 
+.edition-corp-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+  background: rgba(14, 165, 233, 0.16);
+  color: var(--accent-cyan);
+  border: 1px solid rgba(14, 165, 233, 0.45);
+}
+
 
 
 

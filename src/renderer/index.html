@@ -2,9 +2,9 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'none'; object-src 'none'; base-uri 'self'; form-action 'none';">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>QACaptureTool - Defect &amp; Screen Studio</title>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap">
   <link rel="stylesheet" href="css/main.css">
   <link rel="stylesheet" href="css/components.css">
 </head>
@@ -23,6 +23,7 @@
       </div>
 
       <div class="header-status">
+        <span id="editionCorpBadge" class="edition-corp-badge hidden" data-i18n="editionCorpBadge">CORPORATE SI</span>
         <div id="statusBadge" class="status-badge status-ready">
           <span class="status-dot"></span>
           <span id="statusText" data-i18n="statusReady">STANDBY / READY</span>
@@ -251,6 +252,13 @@
               </button>
             </div>
 
+            <div id="rdsSecurityWarning" class="db-confirm-banner hidden" style="margin-top: -8px; margin-bottom: 14px;">
+              <div>
+                <strong data-i18n="rdsWarnTitle">Aviso Corporativo (SI):</strong>
+                <span data-i18n="rdsWarnDesc">Janela de Acesso Remoto / Produção detectada. Utilize apenas ambientes de homologação e massa de dados fictícia.</span>
+              </div>
+            </div>
+
             <!-- Preview Card -->
             <div class="preview-card">
               <div class="preview-header">
@@ -381,12 +389,16 @@
             </div>
 
             <!-- Google Drive Cloud Integration -->
-            <div class="settings-group">
+            <div id="gdriveSettingsGroup" class="settings-group">
               <div class="settings-header-row" style="display: flex; justify-content: space-between; align-items: center;">
                 <h4 data-i18n="gdriveTitle" style="margin: 0;">Google Drive Cloud Storage</h4>
                 <span id="gdriveStatusBadge" class="status-badge status-disconnected" data-i18n="gdriveStatusDisconnected">Not Connected</span>
               </div>
               <p class="setting-desc" data-i18n="gdriveDesc">Connect your Google Drive account to easily upload and share recordings and defect evidence directly from your library.</p>
+              <label class="checkbox-row" style="margin-bottom: 10px;">
+                <input type="checkbox" id="chkGdrivePublicLink">
+                <span data-i18n="chkGdrivePublicLink">Gerar link público ("qualquer pessoa com o link pode ver") ao compartilhar — deixe desmarcado para manter privado na sua conta</span>
+              </label>
               <div class="gdrive-actions-row">
                 <button id="btnOpenConnectDrive" class="small-btn gdrive-btn">
                   <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M19.35 10.04C18.67 6.59 15.64 4 12 4 9.11 4 6.6 5.64 5.35 8.04 2.34 8.36 0 10.91 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96zM17 13l-5 5-5-5h3V9h4v4h3z"/></svg>
@@ -400,7 +412,7 @@
             </div>
 
             <!-- Application Updates -->
-            <div class="settings-group">
+            <div id="updatesSettingsGroup" class="settings-group">
               <h4 data-i18n="updatesTitle">Application Updates</h4>
               <label class="checkbox-row">
                 <input type="checkbox" id="chkAutoCheckUpdates" checked>
@@ -1496,11 +1508,11 @@
             <div class="about-hero">
               <img src="../../Logo.png" alt="QACaptureTool Logo" class="about-logo">
               <h2>QACaptureTool</h2>
-              <span id="aboutVersionTag" class="version-tag" data-i18n="aboutTagline">Version 1.6.0 (Windows Release)</span>
+              <span id="aboutVersionTag" class="version-tag" data-i18n="aboutTagline">Version 1.7.0 (Windows Release)</span>
               <p class="about-desc" data-i18n="aboutDesc">
                 An open-source, high-precision screen recording and defect documentation suite engineered specifically for Software Quality Assurance and Test Engineering professionals.
               </p>
-              <div class="about-update-card">
+              <div id="aboutUpdateCard" class="about-update-card">
                 <button type="button" id="btnAboutCheckUpdates" class="small-btn highlight-btn">
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
                   <span data-i18n="btnCheckUpdates">Check for Updates</span>
@@ -1723,7 +1735,7 @@
         <div class="update-version-compare">
           <div class="update-ver-box">
             <span class="update-ver-label" data-i18n="updateCurrentLabel">Current Version</span>
-            <span id="updateCurrentVer" class="update-ver-badge current">v1.6.0</span>
+            <span id="updateCurrentVer" class="update-ver-badge current">v1.7.0</span>
           </div>
           <span class="update-ver-arrow">→</span>
           <div class="update-ver-box">

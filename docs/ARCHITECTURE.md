@@ -117,17 +117,25 @@ QACaptureTool enforces strict Chromium/Electron security boundaries:
 ### 3.11 Integration & Test Tools (`apiTesterService.js`, `databaseService.js`, `secretStoreService.js`, `integrationHelpers.js`, `integrationToolsUI.js`)
 - **`apiTesterService.js`**: Executes HTTP/REST calls directly in Node (`http`/`https`) bypassing CORS restrictions, decompressing `gzip`/`deflate`/`br`, handling redirects, Bearer/Basic/API Key auth, JSON/Form/Text/XML bodies, and self-signed SSL bypass options.
 - **`databaseService.js`**: Lazy-loads pure-JS database drivers (`mssql`, `mysql2/promise`, `pg`) for connection probing (`testConnection`) and query execution (`executeQuery`) with `analyzeSqlSafety()` destructive-SQL guardrails and normalized multi-result-set serialization.
-- **`secretStoreService.js`**: Uses Windows DPAPI (`electron.safeStorage`) in `storageService.js` (`protectIntegrationConfig` / `revealIntegrationConfig`) so saved database passwords and API auth tokens are encrypted at rest.
+- **`secretStoreService.js`**: Uses Windows DPAPI (`electron.safeStorage`) in `storageService.js` (`protectIntegrationConfig` / `revealIntegrationConfig` / `protectGoogleDriveConfig` / `revealGoogleDriveConfig`) so saved database passwords, API tokens, and OAuth tokens are encrypted at rest.
 - **`integrationHelpers.js` & `integrationToolsUI.js`**: Pure-JS cURL builder/parser, RFC 4180 CSV exporter, result filter helpers, and interactive UI controllers for `#tab-api-tester` and `#tab-db-query`.
+
+### 3.12 Edition Policy, SI Hardening & Offline ZIP Packaging (`securityPolicyService.js`, `zipExportService.js`, `edition.json`)
+- **`securityPolicyService.js` & `edition.json`**: Governs runtime and build-time policies separating `standard` vs `corporate` editions (`allowGoogleDrive`, `allowAutoUpdater`, `allowCloudSpeechRecognition`, `defaultAudioCaptureEnabled`, `warnOnRemoteDesktopCapture`, `allowMachineIdentityInReports`).
+- **`zipExportService.js`**: Pure-JS CRC-32 + Deflate archive generator producing `<baseName>-EvidencePackage.zip` locally for Corporate environments without cloud upload.
+- **Renderer Isolation & Sandboxing**: Strict `<meta http-equiv="Content-Security-Policy">` across `index.html` and `overlays/*.html` with local system font stacks, Electron `setPermissionCheckHandler`/`setPermissionRequestHandler` allowlists, and `resolveSafeOutputPath()` validation in `storageService.js`.
 
 ---
 
 ## 4. Packaging & Target Specifications
 
-The application uses `electron-builder` to produce self-contained Windows distributions (explicitly excluding `src/temp/**` runtime config from `app.asar`):
+The application uses `electron-builder` to produce separated self-contained Windows distributions (explicitly excluding `src/temp/**` runtime config from `app.asar`):
 
-- **Windows 64-bit (x64)**:
-  - Portable Executable: `dist/QACaptureTool-Portable-1.6.0-x64.exe`
-  - NSIS Setup Installer: `dist/QACaptureTool-Setup-1.6.0-x64.exe`
-  - Release Integrity Manifest: `dist/SHA256SUMS.txt` generated via `npm run checksums` (`scripts/generate_checksums.js`)
-  - Automated CI & Provenance: [`.github/workflows/release.yml`](../.github/workflows/release.yml) compiles `MouseHook.cs` from source, runs `npm test`, packages Windows `x64` executables, generates `SHA256SUMS.txt`, and publishes GitHub Build Provenance Attestations
+- **Standard Edition (`dist/standard/` via `npm run build:win64`)**:
+  - Portable Executable: `dist/standard/QACaptureTool-Portable-1.7.0-x64.exe`
+  - NSIS Setup Installer: `dist/standard/QACaptureTool-Setup-1.7.0-x64.exe`
+  - Release Integrity Manifest: `dist/standard/SHA256SUMS.txt` generated via `npm run checksums`
+- **Corporate SI Edition (`dist/corporate/` via `npm run build:corp` & `electron-builder.corporate.json`)**:
+  - NSIS Setup Installer (no portable): `dist/corporate/QACaptureTool-Corporate-Setup-1.7.0-x64.exe`
+  - Release Integrity Manifest: `dist/corporate/SHA256SUMS-Corporate.txt`
+- **Automated CI & Provenance**: [`.github/workflows/release.yml`](../.github/workflows/release.yml) compiles `MouseHook.cs` from source, runs `npm test`, packages the corresponding edition (`v*` for Standard, `v*-corporate` for Corporate SI), generates checksums, and publishes GitHub Build Provenance Attestations.

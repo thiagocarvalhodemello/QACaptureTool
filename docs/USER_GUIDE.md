@@ -189,8 +189,8 @@ Expand **Integration & Tests** (`Integração & Testes`) in the left sidebar to 
 
 Because QACaptureTool is an open-source project without a paid commercial Authenticode certificate yet, Windows Defender SmartScreen may show *"Windows protected your PC"* on newly released builds until community reputation builds up. This is an *"unrecognized publisher"* warning rather than a malware detection:
 
-- **Verify SHA-256 Checksum**: Download `SHA256SUMS.txt` from the GitHub Release and compare it with `Get-FileHash .\QACaptureTool-Setup-1.6.0-x64.exe -Algorithm SHA256`.
-- **Full Audit & Provenance Details**: See [SECURITY.md](../SECURITY.md) for source guarantees (`MouseHook.cs`, `updateService.js`, OAuth 2.0 PKCE) and `gh attestation verify` instructions.
+- **Verify SHA-256 Checksum**: Download `SHA256SUMS.txt` from the GitHub Release and compare it with `Get-FileHash .\QACaptureTool-Setup-1.7.0-x64.exe -Algorithm SHA256`.
+- **Full Audit & Corporate Edition Details**: See [SECURITY.md](../SECURITY.md) and [CORPORATE_SI.md](CORPORATE_SI.md) for source guarantees (`MouseHook.cs`, DPAPI credential encryption, path isolation, CSP) and Corporate SI controls (`QACaptureTool Corporate`).
 
 ---
 
@@ -203,11 +203,14 @@ In **General** settings (or via the header `🌙` / `☀️` quick toggle):
 
 ---
 
-## ☁️ Google Drive Cloud Sharing
+## ☁️ Google Drive Cloud Sharing & Offline Corporate ZIP Export
 
-1. Open **Settings** or click **Share** on any item in **Library**.
-2. Click **Continue with Google** (with a Google Cloud Desktop OAuth Client ID configured for direct browser login) or click **Open Google OAuth Playground**, authorize `https://www.googleapis.com/auth/drive.file`, and paste the generated `access_token`.
-3. Once connected, click **Share** on any video or screenshot to upload it to Google Drive and copy the public shareable link.
+- **Standard Edition**:
+  1. Open **Settings** or click **Share** on any item in **Library**.
+  2. Click **Continue with Google** (with a Google Cloud Desktop OAuth Client ID configured for direct browser login) or paste an OAuth token; credentials are encrypted locally via **Windows DPAPI**.
+  3. By default, uploaded evidence stays **private to your Google account** (`chkGdrivePublicLink` unchecked). Enable the checkbox only if you intentionally need an `"anyone with link"` URL.
+- **Corporate SI Edition (`QACaptureTool Corporate`)**:
+  - Cloud uploads, external updater checks, and remote speech recognition are disabled by policy. Click **Export ZIP** on any item in **Library** to package the recording and companion reports/subtitles into a local `<name>-EvidencePackage.zip` file.
 
 ---
 
