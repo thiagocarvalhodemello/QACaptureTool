@@ -150,7 +150,8 @@ document.addEventListener('DOMContentLoaded', async () => {
         autoCheck: chkAutoCheckUpdates ? chkAutoCheckUpdates.checked : (appConfig.updates?.autoCheck !== false),
         keepUserConfig: appConfig.updates?.keepUserConfig !== false
       },
-      testMass: appConfig.testMass
+      testMass: appConfig.testMass,
+      integrationTools: appConfig.integrationTools
     };
   }
 
@@ -809,20 +810,21 @@ document.addEventListener('DOMContentLoaded', async () => {
   // Tab Navigation & Collapsible Submenu Groups
   const navItems = document.querySelectorAll('.nav-item[data-tab]');
   const tabPages = document.querySelectorAll('.tab-page');
-  const navGroupGenerators = document.getElementById('navGroupGenerators');
-  const btnToggleGeneratorsMenu = document.getElementById('btnToggleGeneratorsMenu');
+  const navGroups = document.querySelectorAll('.nav-group');
 
-  btnToggleGeneratorsMenu?.addEventListener('click', () => {
-    if (!navGroupGenerators) return;
-    const isCollapsed = appSidebar?.classList.contains('retracted') || appSidebar?.classList.contains('collapsed');
-    if (isCollapsed) {
-      setSidebarRetracted(false);
-      navGroupGenerators.classList.add('open');
-      btnToggleGeneratorsMenu.setAttribute('aria-expanded', 'true');
-      return;
-    }
-    const isOpen = navGroupGenerators.classList.toggle('open');
-    btnToggleGeneratorsMenu.setAttribute('aria-expanded', String(isOpen));
+  navGroups.forEach((group) => {
+    const toggleBtn = group.querySelector('.nav-group-toggle');
+    toggleBtn?.addEventListener('click', () => {
+      const isCollapsed = appSidebar?.classList.contains('retracted') || appSidebar?.classList.contains('collapsed');
+      if (isCollapsed) {
+        setSidebarRetracted(false);
+        group.classList.add('open');
+        toggleBtn.setAttribute('aria-expanded', 'true');
+        return;
+      }
+      const isOpen = group.classList.toggle('open');
+      toggleBtn.setAttribute('aria-expanded', String(isOpen));
+    });
   });
 
   navItems.forEach(item => {
@@ -835,12 +837,15 @@ document.addEventListener('DOMContentLoaded', async () => {
       const targetPage = document.getElementById(`tab-${targetTab}`);
       if (targetPage) targetPage.classList.add('active');
 
-      const inGeneratorsGroup = Boolean(navGroupGenerators && navGroupGenerators.contains(item));
-      navGroupGenerators?.classList.toggle('has-active', inGeneratorsGroup);
-      if (inGeneratorsGroup && navGroupGenerators && !navGroupGenerators.classList.contains('open')) {
-        navGroupGenerators.classList.add('open');
-        btnToggleGeneratorsMenu?.setAttribute('aria-expanded', 'true');
-      }
+      navGroups.forEach((group) => {
+        const toggleBtn = group.querySelector('.nav-group-toggle');
+        const hasActiveChild = group.contains(item);
+        group.classList.toggle('has-active', hasActiveChild);
+        if (hasActiveChild && !group.classList.contains('open')) {
+          group.classList.add('open');
+          toggleBtn?.setAttribute('aria-expanded', 'true');
+        }
+      });
 
       if (targetTab === 'library') {
         loadRecordingsLibrary();
@@ -2815,63 +2820,121 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     syncActiveCategoryInputs();
     renderTestMassUI();
+  }
 
-    // Draggable horizontal splitter between list input & live preview
-    const tmSplitLayout = document.getElementById('tmSplitLayout');
-    const tmSplitResizer = document.getElementById('tmSplitResizer');
+  // Reusable horizontal panel split resizer (persisted per layout)
+  function bindHorizontalSplitResizer({ layoutEl, resizerEl, cssVar, storageKey, defaultPct = 50, minPct = 22, maxPct = 76 }) {
+    if (!layoutEl || !resizerEl) return;
 
-    const applySplitPct = (pct) => {
-      const clamped = Math.max(22, Math.min(75, Number(pct) || 46));
-      if (tmSplitLayout) {
-        tmSplitLayout.style.setProperty('--tm-left-pct', `${clamped.toFixed(2)}%`);
-      }
+    const applyPct = (pct) => {
+      const clamped = Math.max(minPct, Math.min(maxPct, Number(pct) || defaultPct));
+      layoutEl.style.setProperty(cssVar, `${clamped.toFixed(2)}%`);
       return clamped;
     };
 
-    const savedSplitPct = parseFloat(localStorage.getItem('tmSplitLeftPct') || '46');
-    if (Number.isFinite(savedSplitPct)) {
-      applySplitPct(savedSplitPct);
+    const saved = parseFloat(localStorage.getItem(storageKey) || String(defaultPct));
+    if (Number.isFinite(saved)) {
+      applyPct(saved);
     }
 
-    if (tmSplitResizer && tmSplitLayout) {
-      let isDraggingSplit = false;
+    let isDraggingSplit = false;
 
-      const onMouseMove = (e) => {
-        if (!isDraggingSplit) return;
-        const rect = tmSplitLayout.getBoundingClientRect();
-        if (!rect.width) return;
-        const rawPct = ((e.clientX - rect.left) / rect.width) * 100;
-        applySplitPct(rawPct);
-      };
+    const onMouseMove = (e) => {
+      if (!isDraggingSplit) return;
+      const rect = layoutEl.getBoundingClientRect();
+      if (!rect.width) return;
+      const rawPct = ((e.clientX - rect.left) / rect.width) * 100;
+      applyPct(rawPct);
+    };
 
-      const onMouseUp = () => {
-        if (!isDraggingSplit) return;
-        isDraggingSplit = false;
-        tmSplitResizer.classList.remove('is-dragging');
-        document.body.style.cursor = '';
-        window.removeEventListener('mousemove', onMouseMove);
-        window.removeEventListener('mouseup', onMouseUp);
-        const curPct = parseFloat(tmSplitLayout.style.getPropertyValue('--tm-left-pct'));
-        if (Number.isFinite(curPct)) {
-          localStorage.setItem('tmSplitLeftPct', String(curPct));
-        }
-      };
+    const onMouseUp = () => {
+      if (!isDraggingSplit) return;
+      isDraggingSplit = false;
+      resizerEl.classList.remove('is-dragging');
+      document.body.style.cursor = '';
+      window.removeEventListener('mousemove', onMouseMove);
+      window.removeEventListener('mouseup', onMouseUp);
+      const curPct = parseFloat(layoutEl.style.getPropertyValue(cssVar));
+      if (Number.isFinite(curPct)) {
+        localStorage.setItem(storageKey, String(curPct));
+      }
+    };
 
-      tmSplitResizer.addEventListener('mousedown', (e) => {
-        if (e.button !== 0) return;
-        e.preventDefault();
-        isDraggingSplit = true;
-        tmSplitResizer.classList.add('is-dragging');
-        document.body.style.cursor = 'col-resize';
-        window.addEventListener('mousemove', onMouseMove);
-        window.addEventListener('mouseup', onMouseUp);
-      });
+    resizerEl.addEventListener('mousedown', (e) => {
+      if (e.button !== 0) return;
+      e.preventDefault();
+      isDraggingSplit = true;
+      resizerEl.classList.add('is-dragging');
+      document.body.style.cursor = 'col-resize';
+      window.addEventListener('mousemove', onMouseMove);
+      window.addEventListener('mouseup', onMouseUp);
+    });
 
-      tmSplitResizer.addEventListener('dblclick', () => {
-        const resetPct = applySplitPct(46);
-        localStorage.setItem('tmSplitLeftPct', String(resetPct));
-      });
-    }
+    resizerEl.addEventListener('dblclick', () => {
+      const resetPct = applyPct(defaultPct);
+      localStorage.setItem(storageKey, String(resetPct));
+    });
+  }
+
+  bindHorizontalSplitResizer({
+    layoutEl: document.getElementById('tmSplitLayout'),
+    resizerEl: document.getElementById('tmSplitResizer'),
+    cssVar: '--tm-left-pct',
+    storageKey: 'tmSplitLeftPct',
+    defaultPct: 46,
+    minPct: 22,
+    maxPct: 75
+  });
+
+  bindHorizontalSplitResizer({
+    layoutEl: document.getElementById('bcSplitLayout'),
+    resizerEl: document.getElementById('bcSplitResizer'),
+    cssVar: '--codegen-left-pct',
+    storageKey: 'bcSplitLeftPct',
+    defaultPct: 56,
+    minPct: 26,
+    maxPct: 76
+  });
+
+  bindHorizontalSplitResizer({
+    layoutEl: document.getElementById('qrSplitLayout'),
+    resizerEl: document.getElementById('qrSplitResizer'),
+    cssVar: '--codegen-left-pct',
+    storageKey: 'qrSplitLeftPct',
+    defaultPct: 56,
+    minPct: 26,
+    maxPct: 76
+  });
+
+  // Integration & Test Tools (API Tester + Database Query)
+  if (window.IntegrationToolsUI) {
+    let intToastTimer = null;
+    const showIntegrationToast = (message, isError = false) => {
+      let toastEl = document.getElementById('integrationToast');
+      if (!toastEl) {
+        toastEl = document.createElement('div');
+        toastEl.id = 'integrationToast';
+        toastEl.className = 'int-toast hidden';
+        document.body.appendChild(toastEl);
+      }
+      toastEl.textContent = message;
+      toastEl.classList.toggle('error', Boolean(isError));
+      toastEl.classList.remove('hidden');
+      clearTimeout(intToastTimer);
+      intToastTimer = setTimeout(() => {
+        toastEl.classList.add('hidden');
+      }, 2800);
+    };
+
+    window.IntegrationToolsUI.init({
+      appConfig,
+      i18n,
+      saveIntegrationConfig: (nextIntegrationTools) => {
+        appConfig.integrationTools = nextIntegrationTools;
+        scheduleAutoSave();
+      },
+      showToast: showIntegrationToast
+    });
   }
 
   // Initial Google Drive UI status

@@ -44,6 +44,13 @@ contextBridge.exposeInMainWorld('qaAPI', {
   // Defect Reporting
   generateDefectReport: (data) => ipcRenderer.invoke('defect:generateReport', data),
 
+  // Integration & Test Tools (API Tester & Database Query)
+  apiExecuteRequest: (spec) => ipcRenderer.invoke('integration:apiExecute', spec),
+  dbTestConnection: (profile) => ipcRenderer.invoke('integration:dbTestConnection', profile),
+  dbExecuteQuery: (payload) => ipcRenderer.invoke('integration:dbExecuteQuery', payload),
+  dbAnalyzeSql: (sql) => ipcRenderer.invoke('integration:dbAnalyzeSql', sql),
+  getIntegrationSecurityStatus: () => ipcRenderer.invoke('integration:securityStatus'),
+
   // Overlays Coordination & Synchronization
   toggleSelectionOverlay: (show) => ipcRenderer.invoke('overlay:toggleSelection', show),
   setSelectionPreset: (preset) => ipcRenderer.invoke('overlay:setPreset', preset),

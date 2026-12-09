@@ -114,6 +114,12 @@ QACaptureTool enforces strict Chromium/Electron security boundaries:
 - Pure-JS UMD module managing persistent categorized QA test lists (`config.testMass` in `storageService.js`).
 - Handles 1-item-per-line parsing (`parseLines`), optional `|` or `\t` label/value extraction, deduplication (`deduplicateText`), search & status filtering (`filterItems`), sequential queue selection (`getNextUnusedItem`), targeted line removal (`removeLineAtIndex`), and drag-and-drop list reordering (`reorderCategories`), paired with a resizable flex split layout (`#tmSplitResizer`).
 
+### 3.11 Integration & Test Tools (`apiTesterService.js`, `databaseService.js`, `secretStoreService.js`, `integrationHelpers.js`, `integrationToolsUI.js`)
+- **`apiTesterService.js`**: Executes HTTP/REST calls directly in Node (`http`/`https`) bypassing CORS restrictions, decompressing `gzip`/`deflate`/`br`, handling redirects, Bearer/Basic/API Key auth, JSON/Form/Text/XML bodies, and self-signed SSL bypass options.
+- **`databaseService.js`**: Lazy-loads pure-JS database drivers (`mssql`, `mysql2/promise`, `pg`) for connection probing (`testConnection`) and query execution (`executeQuery`) with `analyzeSqlSafety()` destructive-SQL guardrails and normalized multi-result-set serialization.
+- **`secretStoreService.js`**: Uses Windows DPAPI (`electron.safeStorage`) in `storageService.js` (`protectIntegrationConfig` / `revealIntegrationConfig`) so saved database passwords and API auth tokens are encrypted at rest.
+- **`integrationHelpers.js` & `integrationToolsUI.js`**: Pure-JS cURL builder/parser, RFC 4180 CSV exporter, result filter helpers, and interactive UI controllers for `#tab-api-tester` and `#tab-db-query`.
+
 ---
 
 ## 4. Packaging & Target Specifications
@@ -121,7 +127,7 @@ QACaptureTool enforces strict Chromium/Electron security boundaries:
 The application uses `electron-builder` to produce self-contained Windows distributions (explicitly excluding `src/temp/**` runtime config from `app.asar`):
 
 - **Windows 64-bit (x64)**:
-  - Portable Executable: `dist/QACaptureTool-Portable-1.5.1-x64.exe`
-  - NSIS Setup Installer: `dist/QACaptureTool-Setup-1.5.1-x64.exe`
+  - Portable Executable: `dist/QACaptureTool-Portable-1.6.0-x64.exe`
+  - NSIS Setup Installer: `dist/QACaptureTool-Setup-1.6.0-x64.exe`
   - Release Integrity Manifest: `dist/SHA256SUMS.txt` generated via `npm run checksums` (`scripts/generate_checksums.js`)
   - Automated CI & Provenance: [`.github/workflows/release.yml`](../.github/workflows/release.yml) compiles `MouseHook.cs` from source, runs `npm test`, packages Windows `x64` executables, generates `SHA256SUMS.txt`, and publishes GitHub Build Provenance Attestations

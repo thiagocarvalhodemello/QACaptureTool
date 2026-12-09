@@ -5,7 +5,7 @@ const path = require('path');
 const os = require('os');
 
 const DEFAULT_CONFIG = {
-  version: '1.5.1',
+  version: '1.6.0',
   language: 'en', // 'en', 'pt-BR', 'es'
   theme: 'light', // 'light' (default), 'warm-paper', 'arctic-mint', 'dark', 'midnight-indigo', 'nord-frost', 'dracula-neon', 'emerald-matrix'
   fontFamily: 'modern-sans', // 'modern-sans', 'geometric', 'tech-studio', 'developer-mono', 'editorial'
@@ -69,6 +69,14 @@ const DEFAULT_CONFIG = {
       { id: 'usuarios', name: 'Usuários / Contas', rawText: '', splitLabel: false, usedValues: [] },
       { id: 'codigos', name: 'Códigos / Cupons', rawText: '', splitLabel: false, usedValues: [] }
     ]
+  },
+  integrationTools: {
+    apiSavedRequests: [],
+    apiHistory: [],
+    dbProfiles: [],
+    dbQueryHistory: [],
+    dbSafeMode: true,
+    dbMaxRows: 1000
   },
   outputDirectory: path.join(os.homedir(), 'Videos', 'QACaptureTool')
 };

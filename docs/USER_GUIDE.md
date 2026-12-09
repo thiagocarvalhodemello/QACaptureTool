@@ -157,10 +157,24 @@ Click **Generators** (`Geradores`) in the left sidebar to expand its four 100% o
   - **One-Click Copy**: Copy any single field, **Copy JSON**, or **Copy Text**.
 - **Barcode (`Código de Barras`)**:
   - Supports **EAN-13**, **ISBN-13**, **EAN-8**, **UPC-A**, **Code 128**, **Code 39**, **ITF-14**, **ITF**, **Codabar**, and **MSI** with automatic check-digit calculation and a **Generate Valid** button.
-  - Customize bar width/height, rotation (`0°`/`90°`/`180°`/`270°`), colors, transparent background, and custom captions, then export via **Copy Code**, **Copy PNG**, **Download PNG**, or **Download SVG**.
+  - Customize bar width/height, rotation (`0°`/`90°`/`180°`/`270°`), colors, transparent background, custom captions, and **drag the horizontal split divider** to resize configuration vs. preview panels, then export via **Copy Code**, **Copy PNG**, **Download PNG**, or **Download SVG**.
 - **QR Code**:
   - Choose between **URL / Text**, **Wi-Fi**, **Pix** (EMVCo BR Code + *Pix Copia e Cola*), **Contact (vCard)**, **WhatsApp**, and **Email**.
-  - Customize pixel size, error-correction level (`L`, `M`, `Q`, `H`), margin, colors, transparent background, and captions, then export via **Copy Payload**, **Copy PNG**, **Download PNG**, or **Download SVG**.
+  - Customize pixel size, error-correction level (`L`, `M`, `Q`, `H`), margin, colors, transparent background, captions, and **drag the horizontal split divider** to resize panels, then export via **Copy Payload**, **Copy PNG**, **Download PNG**, or **Download SVG**.
+
+---
+
+## 🔌 Integration & Test Tools (`Integração & Testes`)
+
+Expand **Integration & Tests** (`Integração & Testes`) in the left sidebar to access built-in API and Database testing tools:
+
+- **API Tester (`Testes de API`)**:
+  - Choose the HTTP method (`GET`, `POST`, `PUT`, `PATCH`, `DELETE`, `HEAD`, `OPTIONS`), enter the endpoint URL, configure **Params**, **Headers**, **Auth** (**Bearer**, **Basic**, **API Key**), **Body** (**JSON** with *Format JSON*, **Form**, **Text**, **XML**), and SSL/timeout options.
+  - Click **Send** (`Ctrl + Enter`) to view colored HTTP status, response time (`ms`), payload size, and formatted/raw/header tabs, or use **Copy/Import cURL**, **Saved Requests**, and **Recent History**.
+- **Database Query (`Consulta de Banco`)**:
+  - Select **SQL Server (MSSQL)**, **MySQL / MariaDB**, or **PostgreSQL**, enter **IP/Hostname**, **Port**, **Database/Schema**, **Instance** (MSSQL), **Username**, **Password**, and SSL/`TrustServerCertificate` flags, then click **Test Connection**.
+  - Paste or write SQL in the query editor and press **Run Query** (`Ctrl + Enter`). **Safe Mode** automatically asks for confirmation on `DELETE`, `UPDATE`, `DROP`, `TRUNCATE`, or `ALTER`.
+  - Click any table cell to copy its value, filter results live, or export with **Copy JSON** / **Export CSV**.
 
 ---
 
@@ -175,7 +189,7 @@ Click **Generators** (`Geradores`) in the left sidebar to expand its four 100% o
 
 Because QACaptureTool is an open-source project without a paid commercial Authenticode certificate yet, Windows Defender SmartScreen may show *"Windows protected your PC"* on newly released builds until community reputation builds up. This is an *"unrecognized publisher"* warning rather than a malware detection:
 
-- **Verify SHA-256 Checksum**: Download `SHA256SUMS.txt` from the GitHub Release and compare it with `Get-FileHash .\QACaptureTool-Setup-1.5.1-x64.exe -Algorithm SHA256`.
+- **Verify SHA-256 Checksum**: Download `SHA256SUMS.txt` from the GitHub Release and compare it with `Get-FileHash .\QACaptureTool-Setup-1.6.0-x64.exe -Algorithm SHA256`.
 - **Full Audit & Provenance Details**: See [SECURITY.md](../SECURITY.md) for source guarantees (`MouseHook.cs`, `updateService.js`, OAuth 2.0 PKCE) and `gh attestation verify` instructions.
 
 ---

@@ -1,10 +1,11 @@
 const fs = require('fs');
+const path = require('path');
 const assert = require('assert');
 
 console.log('--- TESTING BANDICAM-RULE MP4/WEBM DURATION FIXES ---');
 
 // Load recorder source text and test fixMp4Duration
-const recorderSrc = fs.readFileSync('C:/Development/QACaptureTool/src/renderer/js/recorder.js', 'utf8');
+const recorderSrc = fs.readFileSync(path.join(__dirname, '../src/renderer/js/recorder.js'), 'utf8');
 
 // Extract fixMp4Duration function definition
 const match = recorderSrc.match(/function fixMp4Duration[\s\S]*?\n\}/);
@@ -13,8 +14,39 @@ assert.ok(match, 'fixMp4Duration function must be defined in recorder.js');
 const fnStr = match[0];
 const fixMp4Duration = new Function('arrayBuffer', 'durationMs', `${fnStr}; return fixMp4Duration(arrayBuffer, durationMs);`);
 
-// Test with real MP4
-const sampleBuf = fs.readFileSync('C:/Development/QACaptureTool/QACaptureTool_2026-11-11_00-11-24.mp4');
+function buildSyntheticMp4Buffer() {
+  const mvhd = Buffer.alloc(108);
+  mvhd.writeUInt32BE(108, 0);
+  mvhd.write('mvhd', 4, 'ascii');
+  mvhd.writeUInt32BE(1000, 8 + 12);
+  mvhd.writeUInt32BE(1000, 8 + 16);
+
+  const mdhd = Buffer.alloc(32);
+  mdhd.writeUInt32BE(32, 0);
+  mdhd.write('mdhd', 4, 'ascii');
+  mdhd.writeUInt32BE(30000, 8 + 12);
+  mdhd.writeUInt32BE(30000, 8 + 16);
+
+  const mdiaHeader = Buffer.alloc(8);
+  mdiaHeader.writeUInt32BE(8 + mdhd.length, 0);
+  mdiaHeader.write('mdia', 4, 'ascii');
+  const mdia = Buffer.concat([mdiaHeader, mdhd]);
+
+  const trakHeader = Buffer.alloc(8);
+  trakHeader.writeUInt32BE(8 + mdia.length, 0);
+  trakHeader.write('trak', 4, 'ascii');
+  const trak = Buffer.concat([trakHeader, mdia]);
+
+  const moovHeader = Buffer.alloc(8);
+  moovHeader.writeUInt32BE(8 + mvhd.length + trak.length, 0);
+  moovHeader.write('moov', 4, 'ascii');
+
+  return Buffer.concat([moovHeader, mvhd, trak]);
+}
+
+// Test with real MP4 sample when present locally, otherwise synthetic ISO-BMFF container
+const samplePath = path.join(__dirname, '../QACaptureTool_2026-11-11_00-11-24.mp4');
+const sampleBuf = fs.existsSync(samplePath) ? fs.readFileSync(samplePath) : buildSyntheticMp4Buffer();
 const ab = sampleBuf.buffer.slice(sampleBuf.byteOffset, sampleBuf.byteOffset + sampleBuf.byteLength);
 
 const targetDurationMs = 64428;

@@ -7,7 +7,7 @@ console.log('--- RUNNING QACAPTURETOOL CORE SYSTEM TESTS ---');
 // 1. Test Config & Storage
 console.log('[Test 1] Testing Default Configuration...');
 const { DEFAULT_CONFIG } = require('../src/main/config');
-assert.strictEqual(DEFAULT_CONFIG.version, '1.5.1');
+assert.strictEqual(DEFAULT_CONFIG.version, '1.6.0');
 assert.strictEqual(DEFAULT_CONFIG.language, 'en');
 assert.strictEqual(DEFAULT_CONFIG.recording.fps, 60);
 assert.strictEqual(DEFAULT_CONFIG.hotkeys.recordStop, 'F12');
@@ -314,6 +314,17 @@ const codeGenI18nKeys = [
 const indexHtmlContent = fs.readFileSync(path.join(__dirname, '../src/renderer/index.html'), 'utf8');
 assert.ok(indexHtmlContent.includes('id="navGroupGenerators"'), 'index.html must include unified generators navGroupGenerators');
 assert.ok(indexHtmlContent.includes('id="navSubmenuGenerators"'), 'index.html must include generators submenu container');
+assert.ok(indexHtmlContent.includes('id="bcSplitResizer"'), 'index.html must include draggable split resizer for Barcode generator');
+assert.ok(indexHtmlContent.includes('id="qrSplitResizer"'), 'index.html must include draggable split resizer for QR Code generator');
+const modalUpdateStart = indexHtmlContent.indexOf('id="modalAppUpdate"');
+const modalBodyEndInUpdate = indexHtmlContent.indexOf('id="chkUpdateKeepConfig"');
+const progressPosInUpdate = indexHtmlContent.indexOf('id="updateProgressContainer"');
+const footerPosInUpdate = indexHtmlContent.indexOf('id="btnOpenUpdateRelease"');
+const closingBodyPos = indexHtmlContent.indexOf('</div>', indexHtmlContent.indexOf('data-i18n="updateKeepConfigHint"')) + 6;
+assert.ok(
+  modalUpdateStart !== -1 && modalBodyEndInUpdate !== -1 && progressPosInUpdate > closingBodyPos && progressPosInUpdate < footerPosInUpdate,
+  'updateProgressContainer must be pinned outside scrollable modal-body and above modal-footer'
+);
 ['en', 'pt-BR', 'es'].forEach(lang => {
   const i18nInst = new I18nManager(lang);
   codeGenI18nKeys.forEach(key => {
@@ -396,4 +407,148 @@ const tmI18nKeys = [
 });
 console.log('✓ Test Mass Data Manager, parsing, filtering, deduplication, markup, and i18n verified.');
 
-console.log('--- ALL QACAPTURETOOL TESTS PASSED! ---');
+// 12. Integration & Test Tools (API Tester, SQL Safety Analyzer, Secret Store, DB Drivers & UI)
+console.log('[Test 12] Testing Integration & Test Tools (API Tester, DB Safety, Secret Store, Helpers, UI & i18n)...');
+const http = require('http');
+const secretStoreService = require('../src/main/services/secretStoreService');
+const apiTesterService = require('../src/main/services/apiTesterService');
+const databaseService = require('../src/main/services/databaseService');
+const IntegrationHelpers = require('../src/renderer/js/integrationHelpers');
+
+// Secret store round-trip & config protection
+const protectedCfg = secretStoreService.protectIntegrationConfig({
+  dbProfiles: [
+    { id: 'p1', name: 'Staging', savePassword: true, password: 'MySecretPassword!123' },
+    { id: 'p2', name: 'SessionOnly', savePassword: false, password: 'TemporaryPassword' }
+  ],
+  apiSavedRequests: [
+    { id: 'r1', method: 'GET', url: 'https://example.com', auth: { type: 'bearer', token: 'tok_abc_999' } }
+  ]
+});
+assert.notStrictEqual(protectedCfg.dbProfiles[0].password, 'MySecretPassword!123', 'Saved DB password must be encoded/encrypted on disk');
+assert.strictEqual(protectedCfg.dbProfiles[1].password, '', 'Unsaved DB password must be stripped when savePassword=false');
+assert.notStrictEqual(protectedCfg.apiSavedRequests[0].auth.token, 'tok_abc_999', 'API Bearer token must be encoded/encrypted on disk');
+
+const revealedCfg = secretStoreService.revealIntegrationConfig(protectedCfg);
+assert.strictEqual(revealedCfg.dbProfiles[0].password, 'MySecretPassword!123', 'Saved DB password must decrypt back cleanly');
+assert.strictEqual(revealedCfg.apiSavedRequests[0].auth.token, 'tok_abc_999', 'API Bearer token must decrypt back cleanly');
+
+// SQL Safety Analyzer checks
+assert.strictEqual(databaseService.analyzeSqlSafety('SELECT id, name FROM Customers WHERE status = \'DELETE\' -- UPDATE test').isDestructive, false);
+assert.strictEqual(databaseService.analyzeSqlSafety('WITH cte AS (SELECT 1 AS a) SELECT * FROM cte').isDestructive, false);
+const delSafety = databaseService.analyzeSqlSafety('DELETE FROM Customers WHERE id = 10');
+assert.strictEqual(delSafety.isDestructive, true);
+assert.ok(delSafety.matchedKeywords.includes('DELETE'));
+const multiSafety = databaseService.analyzeSqlSafety('/* qa */ UPDATE Orders SET x = 1; DROP TABLE Temp;');
+assert.strictEqual(multiSafety.isDestructive, true);
+assert.ok(multiSafety.matchedKeywords.includes('UPDATE') && multiSafety.matchedKeywords.includes('DROP'));
+
+// Verify pure-JS database driver packages resolve
+assert.ok(require('mssql'), 'mssql driver must resolve');
+assert.ok(require('mysql2/promise'), 'mysql2/promise driver must resolve');
+assert.ok(require('pg').Client, 'pg Client driver must resolve');
+
+// IntegrationHelpers cURL, CSV, and filtering
+const curlCmd = IntegrationHelpers.buildCurlCommand({
+  method: 'POST',
+  url: 'https://api.test.local/orders',
+  params: [{ key: 'env', value: 'qa', enabled: true }],
+  headers: [{ key: 'X-Trace', value: '42', enabled: true }],
+  auth: { type: 'bearer', token: 'secret_tok' },
+  bodyType: 'json',
+  body: '{"ok":true}',
+  ignoreSsl: true
+});
+const parsedCurl = IntegrationHelpers.parseCurlCommand(curlCmd);
+assert.strictEqual(parsedCurl.method, 'POST');
+assert.strictEqual(parsedCurl.url, 'https://api.test.local/orders');
+assert.strictEqual(parsedCurl.params[0].key, 'env');
+assert.strictEqual(parsedCurl.params[0].value, 'qa');
+assert.strictEqual(parsedCurl.auth.type, 'bearer');
+assert.strictEqual(parsedCurl.auth.token, 'secret_tok');
+assert.strictEqual(parsedCurl.bodyType, 'json');
+assert.strictEqual(parsedCurl.ignoreSsl, true);
+
+const csvOut = IntegrationHelpers.resultsToCsv(['id', 'nome'], [{ id: 1, nome: 'A, "B"' }], { includeBom: false });
+assert.strictEqual(csvOut, 'id,nome\r\n1,"A, ""B"""');
+const filteredOut = IntegrationHelpers.filterResultRows(['id', 'nome'], [{ id: 1, nome: 'Alice' }, { id: 2, nome: 'Bob' }], 'bob');
+assert.strictEqual(filteredOut.length, 1);
+assert.strictEqual(filteredOut[0].id, 2);
+
+// Markup & i18n checks
+assert.ok(indexHtmlContent.includes('id="navGroupIntegration"'), 'index.html must include navGroupIntegration');
+assert.ok(indexHtmlContent.includes('id="tab-api-tester"'), 'index.html must include tab-api-tester');
+assert.ok(indexHtmlContent.includes('id="tab-db-query"'), 'index.html must include tab-db-query');
+const intI18nKeys = [
+  'navIntegration', 'navSubApiTester', 'navSubDbQuery',
+  'apiTitle', 'apiBtnSend', 'dbTitle', 'dbBtnTestConn', 'dbBtnExecute', 'dbSafeModeLabel'
+];
+['en', 'pt-BR', 'es'].forEach(lang => {
+  const i18nInst = new I18nManager(lang);
+  intI18nKeys.forEach(key => {
+    assert.notStrictEqual(i18nInst.t(key), key, `Integration i18n key '${key}' must be translated in ${lang}`);
+  });
+});
+
+(async () => {
+  const server = http.createServer((req, res) => {
+    const chunks = [];
+    req.on('data', (c) => chunks.push(c));
+    req.on('end', () => {
+      const rawBody = Buffer.concat(chunks).toString('utf8');
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({
+        method: req.method,
+        url: req.url,
+        authorization: req.headers.authorization || '',
+        body: rawBody ? JSON.parse(rawBody) : null
+      }));
+    });
+  });
+
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const port = server.address().port;
+  try {
+    const getRes = await apiTesterService.executeRequest({
+      method: 'GET',
+      url: `http://127.0.0.1:${port}/items`,
+      params: [{ key: 'page', value: '2', enabled: true }],
+      auth: { type: 'bearer', token: 'qa-token' }
+    });
+    assert.strictEqual(getRes.success, true);
+    assert.strictEqual(getRes.status, 200);
+    assert.strictEqual(getRes.isJson, true);
+    const getData = JSON.parse(getRes.body);
+    assert.strictEqual(getData.url, '/items?page=2');
+    assert.strictEqual(getData.authorization, 'Bearer qa-token');
+
+    const postRes = await apiTesterService.executeRequest({
+      method: 'POST',
+      url: `http://127.0.0.1:${port}/items`,
+      bodyType: 'json',
+      body: JSON.stringify({ created: true })
+    });
+    assert.strictEqual(postRes.success, true);
+    assert.strictEqual(postRes.status, 200);
+    const postData = JSON.parse(postRes.body);
+    assert.strictEqual(postData.method, 'POST');
+    assert.deepStrictEqual(postData.body, { created: true });
+
+    const blockedSqlRes = await databaseService.executeQuery({
+      profile: { engine: 'postgres', host: '127.0.0.1', port: 5432, user: 'u' },
+      query: 'DELETE FROM qa_users',
+      safeMode: true,
+      confirmedDestructive: false
+    });
+    assert.strictEqual(blockedSqlRes.requiresConfirmation, true);
+    assert.ok(blockedSqlRes.matchedKeywords.includes('DELETE'));
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
+
+  console.log('✓ Integration & Test Tools (API Tester, DB Safety, Secret Store, Helpers, UI & i18n) verified.');
+  console.log('--- ALL QACAPTURETOOL TESTS PASSED! ---');
+})().catch((err) => {
+  console.error('Test 12 failed:', err);
+  process.exit(1);
+});

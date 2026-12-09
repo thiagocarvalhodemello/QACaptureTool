@@ -8,10 +8,10 @@ Thumbs.db
 *.exe
 !assets/bin/MouseHook.exe
 !assets/**/*.ico
-!assets/**/*.png
 *.mp4
 *.webm
 *.png
 !assets/
+!assets/**/*.png
 !Logo.png
 !Logo.jpg

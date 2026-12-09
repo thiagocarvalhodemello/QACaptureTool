@@ -1,7 +1,7 @@
 # QACaptureTool 🐛
 ### DEFECT & SCREEN STUDIO
 **Author & Lead Developer:** Thiago Carvalho de Mello  
-**Current Version:** `1.5.1`  
+**Current Version:** `1.6.0`  
 **License:** GNU GPL v3.0  
 
 ![QA Bug Emblem](assets/icons/bug-icon.svg)
@@ -30,8 +30,11 @@
   - Instant live preview with optional `Label | Value` (or Excel Tab) splitting, **draggable horizontal split-pane divider** (persisted width), search/status filters (*All*, *Pending*, *Used*), automatic copied marker (`✓`), individual 1-click **Copy** buttons, and sequential **Copy Next**.
 - 🧪 **Unified QA Generators Menu (`Geradores` with Submenus)** — 100% Offline:
   - **Persons (`Pessoas`)** & **Companies (`Empresas`)**: 4Devs-style Brazilian test data (valid CPFs, CNPJs, RGs, IEs, DDD-matched phones, and **ViaCEP-verified real Correios CEPs**) with 1-click Copy, JSON, and Text export.
-  - **Barcode Generator (`Código de Barras`)**: Supports `EAN-13`, `ISBN-13`, `EAN-8`, `UPC-A`, `Code 128`, `Code 39`, `ITF-14`, `ITF`, `Codabar`, and `MSI` with automatic check-digit calculation, random valid generator, `0°`/`90°`/`180°`/`270°` rotation, custom colors/transparent background, PNG clipboard copy, and PNG/SVG download.
-  - **QR Code Generator (`QR Code`)**: Pure-JS ISO/IEC 18004 encoder supporting **URL/Text**, **Wi-Fi**, **Pix Copia e Cola** (EMVCo BCB BR Code with `CRC-16/CCITT-FALSE`), **vCard**, **WhatsApp**, and **Email**, with size, error correction (`L`/`M`/`Q`/`H`), margin, colors, PNG clipboard copy, and PNG/SVG download.
+  - **Barcode Generator (`Código de Barras`)**: Supports `EAN-13`, `ISBN-13`, `EAN-8`, `UPC-A`, `Code 128`, `Code 39`, `ITF-14`, `ITF`, `Codabar`, and `MSI` with automatic check-digit calculation, random valid generator, `0°`/`90°`/`180°`/`270°` rotation, custom colors/transparent background, **draggable split-pane resizer**, PNG clipboard copy, and PNG/SVG download.
+  - **QR Code Generator (`QR Code`)**: Pure-JS ISO/IEC 18004 encoder supporting **URL/Text**, **Wi-Fi**, **Pix Copia e Cola** (EMVCo BCB BR Code with `CRC-16/CCITT-FALSE`), **vCard**, **WhatsApp**, and **Email**, with size, error correction (`L`/`M`/`Q`/`H`), margin, colors, **draggable split-pane resizer**, PNG clipboard copy, and PNG/SVG download.
+- 🔌 **Integration & Test Tools (`Integração & Testes` with Submenus)**:
+  - **API Tester (`Testes de API`)**: Built-in zero-CORS HTTP/REST client running in the Electron main process with Query Params, Headers, Auth (**Bearer**, **Basic**, **API Key**), Body (**JSON**, **Form URL-Encoded**, **Text**, **XML**), self-signed SSL toggle, redirect handling, formatted/raw/header response inspector, **Copy/Import cURL**, saved requests, and execution history.
+  - **Database Query (`Consulta de Banco`)**: Direct SQL query client for **SQL Server (`mssql`)**, **MySQL/MariaDB (`mysql2`)**, and **PostgreSQL (`pg`)** using IP/Host, port, database, instance, user, password, SSL/`TrustServerCertificate`, **Test Connection**, Windows DPAPI-encrypted saved profiles, **Safe Mode** confirmation on mutating SQL (`DELETE`/`UPDATE`/`DROP`/`ALTER`/`INSERT`), filterable result grid, cell copy, and CSV/JSON export.
 - 🎨 **Modern Themes & Typography**:
   - **8 curated color themes** (Light default): *Classic Light*, *Warm Paper*, *Arctic Mint*, *Dark Cyber*, *Midnight Indigo*, *Nord Frost*, *Dracula Neon*, and *Emerald Studio*.
   - **5 modern font presets**: *Modern Sans (Inter)*, *Geometric Studio (Plus Jakarta Sans)*, *Tech Display (Space Grotesk)*, *Developer Mono (JetBrains Mono)*, and *Clean Editorial (DM Sans)*.
@@ -52,7 +55,7 @@
   - `Ctrl + Shift + L`: Trigger Mouse Pointer Locator
 - 🔄 **Automatic Version Updater & Clean Reinstall**:
   - Automatically checks GitHub Releases on startup and alerts you when a new version is available.
-  - Downloads the matching Windows release (`Setup` or `Portable`), closes the app cleanly, uninstalls the previous version, clears stale system caches/leftovers without touching your recordings, and installs + launches the new release.
+  - Downloads the matching Windows release (`Setup` or `Portable`) with a permanently visible pinned download progress bar, closes the app cleanly, uninstalls the previous version, clears stale system caches/leftovers without touching your recordings, and installs + launches the new release.
 - 📂 **Library Management & Evidence Renaming**:
   - Quick-action toolbar and row buttons with icons (**Open**, **Show**, **Rename**, **Share**, **Delete**) plus safe renaming that keeps companion `.md`/`.json` defect reports and `.vtt`/`.srt` captions synchronized.
 
@@ -61,7 +64,7 @@
 ## 🚀 Installation & Running
 
 ### Option 1: Running the Windows Executable (.exe)
-1. Download `QACaptureTool-Portable-1.5.1-x64.exe` (portable, no installation required) or `QACaptureTool-Setup-1.5.1-x64.exe` (Windows installer) from [GitHub Releases](https://github.com/thiagocarvalhodemello/QACaptureTool/releases) or `dist/`.
+1. Download `QACaptureTool-Portable-1.6.0-x64.exe` (portable, no installation required) or `QACaptureTool-Setup-1.6.0-x64.exe` (Windows installer) from [GitHub Releases](https://github.com/thiagocarvalhodemello/QACaptureTool/releases) or `dist/`.
 2. Double-click to launch or install.
 
 ### Option 2: Running from Source Code (Developers)
@@ -90,10 +93,10 @@ npm start
 # Build 64-bit Windows Portable & NSIS Setup Installer
 npm run build:win64
 
-# Build 64-bit portable executable only (dist/QACaptureTool-Portable-1.5.1-x64.exe)
+# Build 64-bit portable executable only (dist/QACaptureTool-Portable-1.6.0-x64.exe)
 npm run build:portable64
 
-# Build 64-bit NSIS setup installer only (dist/QACaptureTool-Setup-1.5.1-x64.exe)
+# Build 64-bit NSIS setup installer only (dist/QACaptureTool-Setup-1.6.0-x64.exe)
 npm run build:setup64
 
 # Alias for building all supported Windows targets (x64)
@@ -109,12 +112,12 @@ Because QACaptureTool is an independent open-source project without a paid comme
 - **Reproducible GitHub Actions Builds**: [`.github/workflows/release.yml`](.github/workflows/release.yml) recompiles [`MouseHook.cs`](src/main/native/MouseHook.cs) directly from source, runs `npm test`, packages the `x64` executables, generates `SHA256SUMS.txt`, and publishes cryptographically signed **GitHub Build Provenance Attestations**.
 - **Verify Downloaded Checksum (`PowerShell`)**:
   ```powershell
-  Get-FileHash .\QACaptureTool-Setup-1.5.1-x64.exe -Algorithm SHA256
+  Get-FileHash .\QACaptureTool-Setup-1.6.0-x64.exe -Algorithm SHA256
   Get-Content .\SHA256SUMS.txt
   ```
 - **Verify Build Provenance (`GitHub CLI`)**:
   ```powershell
-  gh attestation verify .\QACaptureTool-Setup-1.5.1-x64.exe --repo thiagocarvalhodemello/QACaptureTool
+  gh attestation verify .\QACaptureTool-Setup-1.6.0-x64.exe --repo thiagocarvalhodemello/QACaptureTool
   ```
 
 See [SECURITY.md](SECURITY.md) for full details on native hook auditing, updater URL allowlists, and false-positive reporting.
@@ -123,7 +126,7 @@ See [SECURITY.md](SECURITY.md) for full details on native hook auditing, updater
 
 ## 📖 Documentation Directory
 
-- 📜 [Changelog](CHANGELOG.md) — Release history and `v1.5.1` highlights.
+- 📜 [Changelog](CHANGELOG.md) — Release history and `v1.6.0` highlights.
 - 🔐 [Security & Integrity Verification](SECURITY.md) — SmartScreen explanation, audit notes, and verification commands.
 - 📘 [Non-Technical User & Tester Guide](docs/USER_GUIDE.md) — Step-by-step instructions for QA teams.
 - 🏗️ [System Architecture Specification](docs/ARCHITECTURE.md) — Technical and IPC deep dive.

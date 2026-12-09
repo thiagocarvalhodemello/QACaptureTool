@@ -2,6 +2,29 @@
 
 All notable changes to **QACaptureTool** are documented in this file.
 
+## [1.6.0] - 2026-12-08
+
+### Added
+- **Integration & Test Tools Collapsible Menu (`Integração & Testes`)**:
+  - **API Tester (`Testes de API`, `src/main/services/apiTesterService.js`, `src/renderer/js/integrationHelpers.js`, `src/renderer/js/integrationToolsUI.js`)**:
+    - Main-process Node `http`/`https` client avoiding browser CORS blocks, with `gzip`/`deflate`/`br` decompression, redirect following (up to 5 hops), configurable timeout, and self-signed SSL bypass toggle.
+    - Query Params, Headers, Auth (**Bearer Token**, **Basic Auth**, **API Key** in Header/Query), Body (**JSON** with formatter, **Form URL-Encoded**, **Text**, **XML**), response inspector (*Pretty*, *Raw*, *Headers* with status badge, duration in `ms`, and payload size), **Copy/Import cURL**, saved requests, and recent history (`Ctrl+Enter` shortcut).
+  - **Database Query (`Consulta de Banco`, `src/main/services/databaseService.js`)**:
+    - Pure-JS drivers (`mssql`, `mysql2`, `pg`) supporting **SQL Server**, **MySQL/MariaDB**, and **PostgreSQL** via IP/Host, port (`1433`/`3306`/`5432` auto-defaults), database/schema, SQL Server instance, username, password, SSL/`TrustServerCertificate`, timeout, **Test Connection**, saved connection profiles, and query history (`Ctrl+Enter` shortcut).
+    - **Safe Mode** analyzer (`analyzeSqlSafety`) ignoring comments and string literals while requiring explicit confirmation before running mutating/destructive commands (`DELETE`, `UPDATE`, `DROP`, `TRUNCATE`, `ALTER`, `INSERT`, etc.).
+    - Multi-result-set tabs, row-limit selector (`10–10000`), live table filter, click-to-copy cell values, **Copy JSON**, and **Export CSV** (RFC 4180 + UTF-8 BOM for Excel).
+- **Encrypted Credential Storage (`src/main/services/secretStoreService.js`)**:
+  - Uses Windows DPAPI (`electron.safeStorage`) to encrypt saved database passwords and API auth tokens/credentials on disk while preserving clean runtime decryption in `storageService.js`.
+- **Resizable Split Panes in Barcode & QR Code Generators (`src/renderer/index.html`, `src/renderer/css/components.css`, `src/renderer/js/app.js`)**:
+  - Added `#bcSplitResizer` and `#qrSplitResizer` horizontal drag splitters via shared `bindHorizontalSplitResizer()` helper with persisted widths (`localStorage.bcSplitLeftPct` / `qrSplitLeftPct`) and double-click reset.
+
+### Fixed
+- **Auto-Updater Download Progress Visibility (`src/renderer/index.html`, `src/renderer/css/components.css`)**:
+  - Pinned `#updateProgressContainer` and `#updateErrorMessage` outside `.modal-body` directly above `.modal-footer` so download progress remains visible at all times regardless of release-notes scroll position.
+- **CI Test Asset & Self-Contained Fixtures (`.gitignore`, `scripts/test_mp4_duration.js`)**:
+  - Reordered `!assets/**/*.png` below `*.png` in `.gitignore` so `assets/icons/icon.png` is tracked in Git for CI (`npm test` Test 4).
+  - Added an inline synthetic ISO-BMFF `moov`/`mvhd`/`mdhd` buffer fallback in `scripts/test_mp4_duration.js` when a local sample `.mp4` recording is absent.
+
 ## [1.5.1] - 2026-12-08
 
 ### Fixed

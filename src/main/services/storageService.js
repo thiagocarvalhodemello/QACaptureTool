@@ -6,6 +6,7 @@ const path = require('path');
 const electron = require('electron');
 const { exec } = require('child_process');
 const { DEFAULT_CONFIG } = require('../config');
+const secretStoreService = require('./secretStoreService');
 
 const app = typeof electron === 'object' && electron.app ? electron.app : null;
 const shell = typeof electron === 'object' && electron.shell ? electron.shell : null;
@@ -74,7 +75,11 @@ class StorageService {
           updates: { ...DEFAULT_CONFIG.updates, ...(parsed.updates || {}) },
           testMass: (parsed.testMass && Array.isArray(parsed.testMass.categories))
             ? parsed.testMass
-            : DEFAULT_CONFIG.testMass
+            : DEFAULT_CONFIG.testMass,
+          integrationTools: secretStoreService.revealIntegrationConfig({
+            ...DEFAULT_CONFIG.integrationTools,
+            ...(parsed.integrationTools && typeof parsed.integrationTools === 'object' ? parsed.integrationTools : {})
+          })
         };
       }
     } catch (err) {
@@ -92,11 +97,18 @@ class StorageService {
       hotkeys: { ...this.config.hotkeys, ...(newConfig.hotkeys || {}) },
       googleDrive: { ...this.config.googleDrive, ...(newConfig.googleDrive || {}) },
       updates: { ...this.config.updates, ...(newConfig.updates || {}) },
-      testMass: newConfig.testMass !== undefined ? newConfig.testMass : this.config.testMass
+      testMass: newConfig.testMass !== undefined ? newConfig.testMass : this.config.testMass,
+      integrationTools: newConfig.integrationTools !== undefined
+        ? { ...DEFAULT_CONFIG.integrationTools, ...this.config.integrationTools, ...newConfig.integrationTools }
+        : this.config.integrationTools
     };
     try {
       this.ensureDirectory(this.userDataPath);
-      fs.writeFileSync(this.configFile, JSON.stringify(this.config, null, 2), 'utf8');
+      const diskConfig = {
+        ...this.config,
+        integrationTools: secretStoreService.protectIntegrationConfig(this.config.integrationTools)
+      };
+      fs.writeFileSync(this.configFile, JSON.stringify(diskConfig, null, 2), 'utf8');
       this.ensureDirectory(this.config.outputDirectory);
       return { success: true };
     } catch (err) {

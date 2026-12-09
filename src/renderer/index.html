@@ -107,6 +107,23 @@
             </button>
           </div>
         </div>
+        <div id="navGroupIntegration" class="nav-group">
+          <button type="button" id="btnToggleIntegrationMenu" class="nav-item nav-group-toggle" aria-expanded="false" title="Integration &amp; Tests" data-i18n-title="navIntegration">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v4"></path><path d="M12 18v4"></path><path d="m4.93 4.93 2.83 2.83"></path><path d="m16.24 16.24 2.83 2.83"></path><path d="M2 12h4"></path><path d="M18 12h4"></path><path d="m4.93 19.07 2.83-2.83"></path><path d="m16.24 7.76 2.83-2.83"></path><circle cx="12" cy="12" r="3"></circle></svg>
+            <span class="nav-group-label" data-i18n="navIntegration">Integração &amp; Testes</span>
+            <svg class="nav-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"></polyline></svg>
+          </button>
+          <div id="navSubmenuIntegration" class="nav-submenu">
+            <button class="nav-item nav-subitem" data-tab="api-tester" title="API Tester" data-i18n-title="navSubApiTester">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg>
+              <span data-i18n="navSubApiTester">Testes de API</span>
+            </button>
+            <button class="nav-item nav-subitem" data-tab="db-query" title="Database Query" data-i18n-title="navSubDbQuery">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="5" rx="9" ry="3"></ellipse><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"></path><path d="M3 12c0 1.66 4 3 9 3s9-1.34 9-3"></path></svg>
+              <span data-i18n="navSubDbQuery">Consulta de Banco</span>
+            </button>
+          </div>
+        </div>
         <button class="nav-item" data-tab="library" title="Library" data-i18n-title="navLibrary">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 2 7 12 12 22 7 12 2"></polygon><polyline points="2 17 12 22 22 17"></polyline><polyline points="2 12 12 17 22 12"></polyline></svg>
           <span data-i18n="navLibrary">Library</span>
@@ -725,7 +742,7 @@
               </div>
             </div>
 
-            <div class="codegen-layout">
+            <div id="bcSplitLayout" class="codegen-layout">
               <div class="codegen-panel settings-group">
                 <div class="form-row">
                   <label for="bcFormat" data-i18n="bcFormatLabel">Tipo de Código de Barras:</label>
@@ -798,6 +815,10 @@
                 </div>
               </div>
 
+              <div id="bcSplitResizer" class="tm-split-resizer codegen-split-resizer" role="separator" aria-orientation="vertical" title="Arraste lateralmente para ajustar a largura dos painéis (duplo clique para restaurar)" data-i18n-title="tmResizerTooltip">
+                <span class="tm-resizer-grip"></span>
+              </div>
+
               <div class="codegen-preview-card settings-group">
                 <div class="codegen-preview-header">
                   <h4 style="margin: 0;" data-i18n="bcPreviewTitle">Pré-visualização do Código de Barras</h4>
@@ -832,7 +853,7 @@
               </div>
             </div>
 
-            <div class="codegen-layout">
+            <div id="qrSplitLayout" class="codegen-layout">
               <div class="codegen-panel settings-group">
                 <div id="qrTypeTabs" class="qr-type-tabs">
                   <button type="button" class="qr-type-tab active" data-qr-type="text" data-i18n="qrTypeText">URL / Texto</button>
@@ -1028,6 +1049,10 @@
                 </div>
               </div>
 
+              <div id="qrSplitResizer" class="tm-split-resizer codegen-split-resizer" role="separator" aria-orientation="vertical" title="Arraste lateralmente para ajustar a largura dos painéis (duplo clique para restaurar)" data-i18n-title="tmResizerTooltip">
+                <span class="tm-resizer-grip"></span>
+              </div>
+
               <div class="codegen-preview-card settings-group">
                 <div class="codegen-preview-header">
                   <h4 style="margin: 0;" data-i18n="qrPreviewTitle">Pré-visualização do QR Code</h4>
@@ -1137,6 +1162,312 @@
             </div>
           </section>
 
+          <!-- TAB 4.8: API TESTER -->
+          <section id="tab-api-tester" class="tab-page">
+            <h3 class="section-title" data-i18n="apiTitle">Testes de API (HTTP / REST)</h3>
+            <p class="section-subtitle" data-i18n="apiSubtitle">Execute requisições HTTP/HTTPS sem bloqueio de CORS, configure cabeçalhos, autenticação, corpo JSON/Form e inspecione respostas em tempo real.</p>
+
+            <div class="int-toolbar">
+              <div class="int-toolbar-group">
+                <select id="apiSavedSelect" class="custom-select int-select-saved"></select>
+                <button type="button" id="btnApiNewReq" class="small-btn" data-i18n="apiBtnNew">Nova</button>
+                <button type="button" id="btnApiSaveReq" class="small-btn highlight-btn" data-i18n="apiBtnSave">Salvar</button>
+                <button type="button" id="btnApiDeleteReq" class="small-btn delete-action-btn" data-i18n="apiBtnDelete" disabled>Excluir</button>
+              </div>
+              <div class="int-toolbar-group">
+                <select id="apiHistorySelect" class="custom-select int-select-history"></select>
+                <button type="button" id="btnApiCopyCurl" class="small-btn" data-i18n="apiBtnCopyCurl">Copiar cURL</button>
+                <button type="button" id="btnApiToggleImportCurl" class="small-btn" data-i18n="apiBtnImportCurl">Importar cURL</button>
+              </div>
+            </div>
+
+            <div id="apiInlineSaveEditor" class="tm-inline-editor hidden">
+              <input type="text" id="apiSaveNameInput" class="custom-input flex-1" placeholder="Nome da requisição..." data-i18n-placeholder="apiSaveNamePlaceholder" autocomplete="off">
+              <button type="button" id="btnApiConfirmSave" class="small-btn highlight-btn" data-i18n="tmBtnSaveCat">Salvar</button>
+              <button type="button" id="btnApiCancelSave" class="small-btn" data-i18n="btnCancel">Cancelar</button>
+            </div>
+
+            <div id="apiCurlImportBox" class="int-curl-box hidden">
+              <textarea id="apiCurlInput" class="custom-textarea" rows="3" placeholder="Cole aqui um comando curl -X POST https://... -H &quot;Authorization: Bearer ...&quot; -d '{...}'" data-i18n-placeholder="apiCurlPlaceholder"></textarea>
+              <div class="int-curl-actions">
+                <button type="button" id="btnApiApplyCurl" class="small-btn highlight-btn" data-i18n="apiBtnApplyCurl">Aplicar cURL</button>
+                <button type="button" id="btnApiCancelCurl" class="small-btn" data-i18n="btnCancel">Cancelar</button>
+              </div>
+            </div>
+
+            <div class="api-url-bar">
+              <select id="apiMethod" class="custom-select api-method-select">
+                <option value="GET">GET</option>
+                <option value="POST">POST</option>
+                <option value="PUT">PUT</option>
+                <option value="PATCH">PATCH</option>
+                <option value="DELETE">DELETE</option>
+                <option value="HEAD">HEAD</option>
+                <option value="OPTIONS">OPTIONS</option>
+              </select>
+              <input type="text" id="apiUrl" class="custom-input flex-1" placeholder="https://api.exemplo.com/v1/clientes" data-i18n-placeholder="apiUrlPlaceholder" autocomplete="off">
+              <button type="button" id="btnApiSend" class="primary-action-btn" data-i18n="apiBtnSend">Enviar (Ctrl+Enter)</button>
+            </div>
+
+            <div class="settings-group int-card">
+              <div class="api-subtabs">
+                <button type="button" class="api-subtab api-req-subtab active" data-api-req-pane="params" data-i18n="apiTabParams">Parâmetros</button>
+                <button type="button" class="api-subtab api-req-subtab" data-api-req-pane="headers" data-i18n="apiTabHeaders">Headers</button>
+                <button type="button" class="api-subtab api-req-subtab" data-api-req-pane="auth" data-i18n="apiTabAuth">Autenticação</button>
+                <button type="button" class="api-subtab api-req-subtab" data-api-req-pane="body" data-i18n="apiTabBody">Body</button>
+                <button type="button" class="api-subtab api-req-subtab" data-api-req-pane="options" data-i18n="apiTabOptions">Opções</button>
+              </div>
+
+              <div id="apiReqPane-params" class="api-req-pane">
+                <div id="apiParamsList" class="api-kv-list"></div>
+                <button type="button" id="btnApiAddParam" class="small-btn" data-i18n="apiBtnAddParam">+ Adicionar Parâmetro</button>
+              </div>
+
+              <div id="apiReqPane-headers" class="api-req-pane hidden">
+                <div id="apiHeadersList" class="api-kv-list"></div>
+                <button type="button" id="btnApiAddHeader" class="small-btn" data-i18n="apiBtnAddHeader">+ Adicionar Header</button>
+              </div>
+
+              <div id="apiReqPane-auth" class="api-req-pane hidden">
+                <div class="setting-row" style="margin-bottom: 10px;">
+                  <label class="field-label" data-i18n="apiAuthTypeLabel">Tipo de Autenticação:</label>
+                  <select id="apiAuthType" class="custom-select" style="max-width: 260px;">
+                    <option value="none" data-i18n="apiAuthNone">Sem autenticação</option>
+                    <option value="bearer">Bearer Token</option>
+                    <option value="basic">Basic Auth</option>
+                    <option value="apikey">API Key</option>
+                  </select>
+                </div>
+
+                <div id="apiAuthBearerPanel" class="hidden">
+                  <div class="int-secret-row">
+                    <input type="password" id="apiAuthToken" class="custom-input flex-1" placeholder="Token Bearer..." autocomplete="off">
+                    <button type="button" class="small-btn int-toggle-secret" data-target-input="apiAuthToken" data-i18n="intBtnToggleShow">Mostrar</button>
+                  </div>
+                </div>
+
+                <div id="apiAuthBasicPanel" class="hidden int-auth-grid">
+                  <input type="text" id="apiAuthUser" class="custom-input" placeholder="Usuário" autocomplete="off">
+                  <div class="int-secret-row">
+                    <input type="password" id="apiAuthPass" class="custom-input flex-1" placeholder="Senha" autocomplete="off">
+                    <button type="button" class="small-btn int-toggle-secret" data-target-input="apiAuthPass" data-i18n="intBtnToggleShow">Mostrar</button>
+                  </div>
+                </div>
+
+                <div id="apiAuthKeyPanel" class="hidden int-auth-grid">
+                  <input type="text" id="apiKeyName" class="custom-input" placeholder="Nome da chave (ex: X-API-Key)" autocomplete="off">
+                  <div class="int-secret-row">
+                    <input type="password" id="apiKeyValue" class="custom-input flex-1" placeholder="Valor da chave" autocomplete="off">
+                    <button type="button" class="small-btn int-toggle-secret" data-target-input="apiKeyValue" data-i18n="intBtnToggleShow">Mostrar</button>
+                  </div>
+                  <select id="apiKeyIn" class="custom-select">
+                    <option value="header">Header</option>
+                    <option value="query">Query String</option>
+                  </select>
+                </div>
+              </div>
+
+              <div id="apiReqPane-body" class="api-req-pane hidden">
+                <div class="int-toolbar" style="margin-bottom: 10px;">
+                  <select id="apiBodyType" class="custom-select" style="max-width: 240px;">
+                    <option value="none" data-i18n="apiBodyNone">Sem Body</option>
+                    <option value="json">JSON (application/json)</option>
+                    <option value="form">Form URL-Encoded</option>
+                    <option value="text">Text (text/plain)</option>
+                    <option value="xml">XML (application/xml)</option>
+                  </select>
+                  <button type="button" id="btnApiFormatJson" class="small-btn hidden" data-i18n="apiBtnFormatJson">Formatar JSON</button>
+                </div>
+                <div id="apiBodyRawWrap" class="hidden">
+                  <textarea id="apiBodyRaw" class="custom-textarea api-body-textarea" rows="8" placeholder='{\n  "chave": "valor"\n}'></textarea>
+                </div>
+                <div id="apiBodyFormWrap" class="hidden">
+                  <div id="apiFormList" class="api-kv-list"></div>
+                  <button type="button" id="btnApiAddFormField" class="small-btn" data-i18n="apiBtnAddForm">+ Adicionar Campo</button>
+                </div>
+              </div>
+
+              <div id="apiReqPane-options" class="api-req-pane hidden">
+                <div class="int-options-grid">
+                  <label class="int-field-group">
+                    <span class="field-label" data-i18n="apiTimeoutLabel">Timeout (segundos):</span>
+                    <input type="number" id="apiTimeoutSec" class="custom-input" value="30" min="1" max="120">
+                  </label>
+                  <label class="checkbox-row">
+                    <input type="checkbox" id="chkApiIgnoreSsl">
+                    <span data-i18n="apiIgnoreSslLabel">Ignorar erro de certificado SSL autoassinado</span>
+                  </label>
+                  <label class="checkbox-row">
+                    <input type="checkbox" id="chkApiFollowRedirects" checked>
+                    <span data-i18n="apiFollowRedirectsLabel">Seguir redirecionamentos HTTP (até 5)</span>
+                  </label>
+                </div>
+              </div>
+            </div>
+
+            <div class="settings-group int-card">
+              <div class="int-response-header">
+                <div class="int-metrics-group">
+                  <span id="apiStatusBadge" class="api-status-badge">--</span>
+                  <span id="apiTimeBadge" class="badge-dim">0 ms</span>
+                  <span id="apiSizeBadge" class="badge-dim">0 B</span>
+                </div>
+                <div class="int-toolbar-group">
+                  <div class="api-subtabs" style="margin-bottom: 0; border-bottom: none;">
+                    <button type="button" class="api-subtab api-res-subtab active" data-api-res-view="pretty" data-i18n="apiResPretty">Formatado</button>
+                    <button type="button" class="api-subtab api-res-subtab" data-api-res-view="raw" data-i18n="apiResRaw">Bruto</button>
+                    <button type="button" class="api-subtab api-res-subtab" data-api-res-view="headers" data-i18n="apiTabHeaders">Headers</button>
+                  </div>
+                  <button type="button" id="btnApiCopyResponse" class="small-btn" data-i18n="apiBtnCopyResponse">Copiar Resposta</button>
+                </div>
+              </div>
+              <div id="apiResponseErrorBanner" class="auth-error-banner hidden"></div>
+              <pre id="apiResponseBodyPre" class="api-response-pre"></pre>
+              <pre id="apiResponseHeadersPre" class="api-response-pre hidden"></pre>
+            </div>
+          </section>
+
+          <!-- TAB 4.9: DATABASE QUERY -->
+          <section id="tab-db-query" class="tab-page">
+            <h3 class="section-title" data-i18n="dbTitle">Consulta de Banco de Dados (SQL Server, MySQL, PostgreSQL)</h3>
+            <p class="section-subtitle" data-i18n="dbSubtitle">Conecte diretamente ao banco de homologação/testes passando IP, porta, usuário e senha, teste a conexão e execute consultas SQL com visualização em grade e exportação CSV/JSON.</p>
+
+            <div class="int-toolbar">
+              <div class="int-toolbar-group">
+                <select id="dbProfileSelect" class="custom-select int-select-saved"></select>
+                <button type="button" id="btnDbNewProfile" class="small-btn" data-i18n="dbBtnNewProfile">Novo Perfil</button>
+                <button type="button" id="btnDbSaveProfile" class="small-btn highlight-btn" data-i18n="dbBtnSaveProfile">Salvar Perfil</button>
+                <button type="button" id="btnDbDeleteProfile" class="small-btn delete-action-btn" data-i18n="apiBtnDelete" disabled>Excluir</button>
+              </div>
+              <span id="dbSecurityBadge" class="badge-dim hidden" data-i18n="dbDpapiProtectedBadge">Senhas criptografadas (Windows DPAPI)</span>
+            </div>
+
+            <div id="dbInlineProfileEditor" class="tm-inline-editor hidden">
+              <input type="text" id="dbProfileNameInput" class="custom-input flex-1" placeholder="Nome do perfil de conexão (ex: Homologação ERP)..." data-i18n-placeholder="dbProfileNamePlaceholder" autocomplete="off">
+              <button type="button" id="btnDbConfirmSaveProfile" class="small-btn highlight-btn" data-i18n="tmBtnSaveCat">Salvar</button>
+              <button type="button" id="btnDbCancelSaveProfile" class="small-btn" data-i18n="btnCancel">Cancelar</button>
+            </div>
+
+            <div class="settings-group int-card">
+              <div class="db-conn-grid">
+                <label class="int-field-group">
+                  <span class="field-label" data-i18n="dbEngineLabel">SGBD / Motor:</span>
+                  <select id="dbEngine" class="custom-select">
+                    <option value="mssql">SQL Server (MSSQL)</option>
+                    <option value="mysql">MySQL / MariaDB</option>
+                    <option value="postgres">PostgreSQL</option>
+                  </select>
+                </label>
+                <label class="int-field-group">
+                  <span class="field-label" data-i18n="dbHostLabel">IP / Hostname:</span>
+                  <input type="text" id="dbHost" class="custom-input" placeholder="127.0.0.1 ou servidor.local" autocomplete="off">
+                </label>
+                <label class="int-field-group">
+                  <span class="field-label" data-i18n="dbPortLabel">Porta:</span>
+                  <input type="number" id="dbPort" class="custom-input" value="1433" min="1" max="65535">
+                </label>
+                <label class="int-field-group">
+                  <span class="field-label" data-i18n="dbDatabaseLabel">Banco / Schema:</span>
+                  <input type="text" id="dbDatabase" class="custom-input" placeholder="Nome do banco (opcional)" autocomplete="off">
+                </label>
+                <label id="dbInstanceWrap" class="int-field-group">
+                  <span class="field-label" data-i18n="dbInstanceLabel">Instância (MSSQL):</span>
+                  <input type="text" id="dbInstance" class="custom-input" placeholder="ex: SQLEXPRESS (opcional)" autocomplete="off">
+                </label>
+                <label class="int-field-group">
+                  <span class="field-label" data-i18n="dbUserLabel">Usuário:</span>
+                  <input type="text" id="dbUser" class="custom-input" placeholder="sa / root / postgres" autocomplete="off">
+                </label>
+                <label class="int-field-group">
+                  <span class="field-label" data-i18n="dbPasswordLabel">Senha:</span>
+                  <div class="int-secret-row">
+                    <input type="password" id="dbPassword" class="custom-input flex-1" placeholder="Senha do banco" autocomplete="off">
+                    <button type="button" class="small-btn int-toggle-secret" data-target-input="dbPassword" data-i18n="intBtnToggleShow">Mostrar</button>
+                  </div>
+                </label>
+                <label class="int-field-group">
+                  <span class="field-label" data-i18n="dbTimeoutLabel">Timeout (s):</span>
+                  <input type="number" id="dbTimeoutSec" class="custom-input" value="15" min="1" max="120">
+                </label>
+                <label class="int-field-group">
+                  <span class="field-label" data-i18n="dbMaxRowsLabel">Limite de linhas:</span>
+                  <input type="number" id="dbMaxRows" class="custom-input" value="1000" min="10" max="10000">
+                </label>
+              </div>
+
+              <div class="db-options-row">
+                <label class="checkbox-row">
+                  <input type="checkbox" id="chkDbSsl">
+                  <span data-i18n="dbSslLabel">Usar SSL / Encrypt</span>
+                </label>
+                <label class="checkbox-row">
+                  <input type="checkbox" id="chkDbTrustCert" checked>
+                  <span data-i18n="dbTrustCertLabel">Confiar em certificado autoassinado (TrustServerCertificate)</span>
+                </label>
+                <label class="checkbox-row">
+                  <input type="checkbox" id="chkDbSavePassword" checked>
+                  <span data-i18n="dbSavePasswordLabel">Salvar senha criptografada no perfil</span>
+                </label>
+                <label class="checkbox-row">
+                  <input type="checkbox" id="chkDbSafeMode" checked>
+                  <span data-i18n="dbSafeModeLabel">Modo Seguro (confirmar DELETE / UPDATE / DROP / ALTER)</span>
+                </label>
+                <button type="button" id="btnDbTestConnection" class="small-btn highlight-btn" style="margin-left: auto;" data-i18n="dbBtnTestConn">Testar Conexão</button>
+              </div>
+
+              <div id="dbConnectionStatus" class="db-status-banner hidden"></div>
+            </div>
+
+            <div class="settings-group int-card">
+              <div class="int-toolbar" style="margin-bottom: 8px;">
+                <span class="field-label" data-i18n="dbQueryEditorLabel">Query SQL (cole sua consulta abaixo):</span>
+                <div class="int-toolbar-group">
+                  <select id="dbHistorySelect" class="custom-select int-select-history"></select>
+                  <button type="button" id="btnDbClearQuery" class="small-btn" data-i18n="dbBtnClear">Limpar</button>
+                  <button type="button" id="btnDbExecuteQuery" class="primary-action-btn" data-i18n="dbBtnExecute">Executar Query (Ctrl+Enter)</button>
+                </div>
+              </div>
+              <textarea id="dbQueryInput" class="custom-textarea db-query-textarea" rows="7" placeholder="SELECT TOP 100 * FROM Clientes;" data-i18n-placeholder="dbQueryPlaceholder"></textarea>
+
+              <div id="dbConfirmBanner" class="db-confirm-banner hidden">
+                <div>
+                  <strong data-i18n="dbConfirmTitle">Comando de modificação detectado pelo Modo Seguro:</strong>
+                  <span id="dbConfirmKeywords" class="db-confirm-keywords"></span>
+                  <p class="setting-desc" style="margin: 4px 0 0;" data-i18n="dbConfirmDesc">Esta query pode alterar ou apagar registros no banco conectado. Confirme apenas se tiver certeza.</p>
+                </div>
+                <div class="int-toolbar-group">
+                  <button type="button" id="btnDbCancelExec" class="small-btn" data-i18n="btnCancel">Cancelar</button>
+                  <button type="button" id="btnDbConfirmExec" class="small-btn delete-action-btn" data-i18n="dbBtnConfirmExec">Confirmar e Executar</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="settings-group int-card">
+              <div class="int-response-header">
+                <div class="int-metrics-group">
+                  <span id="dbMetricsRowCount" class="badge-dim">0 linhas</span>
+                  <span id="dbMetricsExecTime" class="badge-dim">0 ms</span>
+                  <span id="dbMetricsRowsAffected" class="badge-dim">0 afetadas</span>
+                </div>
+                <div class="int-toolbar-group">
+                  <input type="text" id="dbResultFilterInput" class="custom-input" style="max-width: 220px;" placeholder="Filtrar resultados..." data-i18n-placeholder="dbFilterPlaceholder" autocomplete="off">
+                  <button type="button" id="btnDbCopyJson" class="small-btn" data-i18n="dbBtnCopyJson">Copiar JSON</button>
+                  <button type="button" id="btnDbExportCsv" class="small-btn highlight-btn" data-i18n="dbBtnExportCsv">Exportar CSV</button>
+                </div>
+              </div>
+              <div id="dbResultTabs" class="int-result-tabs hidden"></div>
+              <div class="db-results-table-wrap">
+                <table class="db-results-table">
+                  <thead id="dbResultTableHead"></thead>
+                  <tbody id="dbResultTableBody"></tbody>
+                </table>
+                <div id="dbResultEmptyState" class="empty-state" style="padding: 24px 12px;">
+                  <p data-i18n="dbEmptyResultHint">Execute uma query SQL para visualizar as colunas e registros aqui. Clique em qualquer célula para copiá-la.</p>
+                </div>
+              </div>
+            </div>
+          </section>
+
           <!-- TAB 5: RECORDINGS LIBRARY -->
           <section id="tab-library" class="tab-page">
             <div class="library-header">
@@ -1165,7 +1496,7 @@
             <div class="about-hero">
               <img src="../../Logo.png" alt="QACaptureTool Logo" class="about-logo">
               <h2>QACaptureTool</h2>
-              <span id="aboutVersionTag" class="version-tag" data-i18n="aboutTagline">Version 1.5.1 (Windows Release)</span>
+              <span id="aboutVersionTag" class="version-tag" data-i18n="aboutTagline">Version 1.6.0 (Windows Release)</span>
               <p class="about-desc" data-i18n="aboutDesc">
                 An open-source, high-precision screen recording and defect documentation suite engineered specifically for Software Quality Assurance and Test Engineering professionals.
               </p>
@@ -1392,7 +1723,7 @@
         <div class="update-version-compare">
           <div class="update-ver-box">
             <span class="update-ver-label" data-i18n="updateCurrentLabel">Current Version</span>
-            <span id="updateCurrentVer" class="update-ver-badge current">v1.5.1</span>
+            <span id="updateCurrentVer" class="update-ver-badge current">v1.6.0</span>
           </div>
           <span class="update-ver-arrow">→</span>
           <div class="update-ver-box">
@@ -1425,17 +1756,18 @@
           </label>
           <p class="setting-desc" style="margin-left: 24px;" data-i18n="updateKeepConfigHint">Uncheck to reset configuration files during system cleanup.</p>
         </div>
-
-        <div id="updateProgressContainer" class="update-progress-wrap hidden">
-          <div id="updateProgressStatus" class="update-progress-status"></div>
-          <div class="update-progress-bar">
-            <div id="updateProgressFill" class="update-progress-fill" style="width: 0%;"></div>
-          </div>
-          <div id="updateProgressDetail" class="update-progress-detail"></div>
-        </div>
-
-        <div id="updateErrorMessage" class="auth-error-banner hidden"></div>
       </div>
+
+      <div id="updateProgressContainer" class="update-progress-wrap hidden">
+        <div id="updateProgressStatus" class="update-progress-status"></div>
+        <div class="update-progress-bar">
+          <div id="updateProgressFill" class="update-progress-fill" style="width: 0%;"></div>
+        </div>
+        <div id="updateProgressDetail" class="update-progress-detail"></div>
+      </div>
+
+      <div id="updateErrorMessage" class="auth-error-banner hidden"></div>
+
       <div class="modal-footer" style="justify-content: space-between;">
         <button type="button" id="btnOpenUpdateRelease" class="small-btn" data-i18n="btnViewReleaseGithub">View on GitHub ↗</button>
         <div style="display: flex; gap: 8px; align-items: center;">
@@ -1457,6 +1789,8 @@
   <script src="js/barcodeGenerator.js"></script>
   <script src="js/qrCodeGenerator.js"></script>
   <script src="js/testMassManager.js"></script>
+  <script src="js/integrationHelpers.js"></script>
+  <script src="js/integrationToolsUI.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>

@@ -55,6 +55,9 @@ const hotkeyManager = require('./services/hotkeyManager');
 const googleDriveService = require('./services/googleDriveService');
 const mouseHookService = require('./services/mouseHookService');
 const updateService = require('./services/updateService');
+const apiTesterService = require('./services/apiTesterService');
+const databaseService = require('./services/databaseService');
+const secretStoreService = require('./services/secretStoreService');
 
 // Optimize performance and ensure buttery fluidity during background recording
 app.commandLine.appendSwitch('disable-background-timer-throttling');
@@ -890,4 +893,25 @@ ipcMain.handle('window:maximize', () => {
 });
 ipcMain.handle('window:close', () => {
   app.quit();
+});
+
+// Integration & Test Tools IPC Handlers
+ipcMain.handle('integration:apiExecute', async (_event, spec) => {
+  return await apiTesterService.executeRequest(spec || {});
+});
+
+ipcMain.handle('integration:dbTestConnection', async (_event, profile) => {
+  return await databaseService.testConnection(profile || {});
+});
+
+ipcMain.handle('integration:dbExecuteQuery', async (_event, payload) => {
+  return await databaseService.executeQuery(payload || {});
+});
+
+ipcMain.handle('integration:dbAnalyzeSql', async (_event, sql) => {
+  return databaseService.analyzeSqlSafety(sql || '');
+});
+
+ipcMain.handle('integration:securityStatus', async () => {
+  return { dpapiAvailable: secretStoreService.isDpapiAvailable() };
 });
