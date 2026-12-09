@@ -9,9 +9,9 @@ const mouseHookService = require('../services/mouseHookService');
 // bounds never get clamped or mis-scaled by Windows/Chromium.
 const cursorWindows = new Map(); // displayId -> BrowserWindow
 let currentConfig = {
-  clickEffect: true,
-  pointerLocator: true,
-  cursorHighlight: true,
+  clickEffect: false,
+  pointerLocator: false,
+  cursorHighlight: false,
   cursorHighlightColor: '#FFE600',
   cursorHighlightSize: 40,
   cursorHighlightOpacity: 0.35
@@ -335,9 +335,9 @@ function updateCursorConfig(newConfig) {
 
 function syncCursorOverlayState(recordingConfig = {}) {
   const effectiveConfig = {
-    clickEffect: recordingConfig.clickEffect !== false,
-    pointerLocator: recordingConfig.pointerLocator !== false,
-    cursorHighlight: recordingConfig.cursorHighlight !== false,
+    clickEffect: Boolean(recordingConfig.clickEffect),
+    pointerLocator: Boolean(recordingConfig.pointerLocator),
+    cursorHighlight: Boolean(recordingConfig.cursorHighlight),
     cursorHighlightColor: recordingConfig.cursorHighlightColor || '#FFE600',
     cursorHighlightSize: recordingConfig.cursorHighlightSize || 40,
     cursorHighlightOpacity: recordingConfig.cursorHighlightOpacity || 0.35

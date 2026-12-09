@@ -2,6 +2,17 @@
 
 All notable changes to **QACaptureTool** are documented in this file.
 
+## [1.7.1] - 2026-12-09
+
+### Changed
+- **Clean Fresh-Install Defaults (`src/main/config.js`, `src/main/services/securityPolicyService.js`, `src/renderer/index.html`, `src/renderer/js/app.js`, `src/main/windows/cursorOverlay.js`, `src/renderer/js/recorder.js`)**:
+  - Set fresh-install defaults across all new builds to **English (`en`)**, **Classic Light (`light`)**, and **Modern Sans (`modern-sans`)**.
+  - Disabled all **Automated Defect Documentation** checkboxes (`autoGenerateBugReport`, `includeSystemSpecs`, `includeTelemetry`, `includeMachineIdentity`, `generateCaptions`, `hideDuringRecording`), **Google Drive Storage** (`connected: false`, `sharePublicByDefault: false`), and all **Video & Audio / Mouse Effects** options (`showCursor`, `clickEffect`, `pointerLocator`, `cursorHighlight`, `highlightClicks`, `highlightKeypresses`, `includeMicrophone`, `includeSystemAudio`) by default, aligning UI markup and JS boolean fallbacks.
+- **UI Scrollbar Polish (`src/renderer/css/main.css`)**:
+  - Hid all vertical scrollbars across the workspace (`::-webkit-scrollbar:vertical`) while keeping vertical scrolling fully functional and preserving themed horizontal scrollbars where horizontal overflow is needed.
+- **CI Packaging Fix (`package.json`, `scripts/build_corporate.js`)**:
+  - Added `--publish never` to `electron-builder` packaging scripts so GitHub Actions tag workflows do not attempt implicit unauthenticated publishing before the release upload step.
+
 ## [1.7.0] - 2026-12-08
 
 ### Added

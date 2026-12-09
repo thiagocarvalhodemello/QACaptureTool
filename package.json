@@ -1,7 +1,7 @@
 {
   "name": "qacapturetool",
   "productName": "QACaptureTool",
-  "version": "1.7.0",
+  "version": "1.7.1",
   "description": "High-Precision Screen & Defect Recording Studio for Quality Assurance and Software Testing",
   "main": "src/main/index.js",
   "repository": {
@@ -15,12 +15,12 @@
     "start:corp": "electron . --corporate",
     "pack": "electron-builder --dir",
     "pack:corp": "node scripts/build_corporate.js --dir",
-    "build:win": "electron-builder --win --x64",
-    "build:win64": "electron-builder --win --x64",
-    "build:portable64": "electron-builder --win portable --x64",
-    "build:setup64": "electron-builder --win nsis --x64",
+    "build:win": "electron-builder --win --x64 --publish never",
+    "build:win64": "electron-builder --win --x64 --publish never",
+    "build:portable64": "electron-builder --win portable --x64 --publish never",
+    "build:setup64": "electron-builder --win nsis --x64 --publish never",
     "build:corp": "node scripts/build_corporate.js",
-    "build:all-win": "electron-builder --win --x64",
+    "build:all-win": "electron-builder --win --x64 --publish never",
     "checksums": "node scripts/generate_checksums.js",
     "test": "node scripts/test_core.js"
   },

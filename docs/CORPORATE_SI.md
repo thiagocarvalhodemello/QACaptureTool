@@ -30,8 +30,8 @@ npm run start:corp
 ```
 
 ### Empacotamento em Pastas Separadas (`dist/standard/` vs `dist/corporate/`)
-- **Edição Principal (`standard`):** `npm run build:win64` e `npm run checksums` geram os artefatos em `dist/standard/` (tag de release `v1.7.0`).
-- **Edição Corporativa (`corporate`):** `npm run build:corp` gera o instalador e checksum exclusivamente em `dist/corporate/` (tag de release `v1.7.0-corporate`).
+- **Edição Principal (`standard`):** `npm run build:win64` e `npm run checksums` geram os artefatos em `dist/standard/` (tag de release `v1.7.1`).
+- **Edição Corporativa (`corporate`):** `npm run build:corp` gera o instalador e checksum exclusivamente em `dist/corporate/` (tag de release `v1.7.1-corporate`).
 
 ### Gerar o Instalador Corporativo x64 (sem Portable)
 Na esteira interna da empresa (opcionalmente com certificado corporativo via variáveis padrão do `electron-builder`):

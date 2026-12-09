@@ -121,10 +121,10 @@ document.addEventListener('DOMContentLoaded', async () => {
   // Centralized full settings harvester and persistent auto-save
   function gatherAllCurrentSettings() {
     const chosenFps = parseInt(selFps?.value || String(appConfig.recording?.fps || 60), 10);
-    const captionsChecked = chkGenerateCaptions ? chkGenerateCaptions.checked : true;
-    const hideChecked = chkHideDuringRecording ? chkHideDuringRecording.checked : false;
-    const autoReportChecked = chkAutoDefectReport ? chkAutoDefectReport.checked : true;
-    const telemetryChecked = chkIncludeTelemetry ? chkIncludeTelemetry.checked : true;
+    const captionsChecked = Boolean(chkGenerateCaptions?.checked);
+    const hideChecked = Boolean(chkHideDuringRecording?.checked);
+    const autoReportChecked = Boolean(chkAutoDefectReport?.checked);
+    const telemetryChecked = Boolean(chkIncludeTelemetry?.checked);
     const chosenLang = selLanguage ? selLanguage.value : (appConfig.language || 'en');
     const chosenTheme = selTheme ? selTheme.value : (appConfig.theme || 'light');
     const chosenFont = selFontFamily ? selFontFamily.value : (appConfig.fontFamily || 'modern-sans');
@@ -140,14 +140,14 @@ document.addEventListener('DOMContentLoaded', async () => {
         format: selFormat?.value || appConfig.recording?.format || 'mp4',
         fps: chosenFps,
         videoBitrate: parseInt(selBitrate?.value || String(appConfig.recording?.videoBitrate || 8000000), 10),
-        showCursor: chkShowCursor?.checked ?? true,
-        clickEffect: chkClickEffect?.checked ?? true,
-        pointerLocator: chkPointerLocator?.checked ?? true,
-        cursorHighlight: chkCursorHighlight?.checked ?? true,
+        showCursor: Boolean(chkShowCursor?.checked),
+        clickEffect: Boolean(chkClickEffect?.checked),
+        pointerLocator: Boolean(chkPointerLocator?.checked),
+        cursorHighlight: Boolean(chkCursorHighlight?.checked),
         cursorHighlightColor: cursorHighlightColor?.value || '#FFE600',
         cursorHighlightSize: parseInt(cursorHighlightSize?.value || '40', 10),
-        includeSystemAudio: chkSysAudio?.checked ?? true,
-        includeMicrophone: chkMicAudio?.checked ?? true,
+        includeSystemAudio: Boolean(chkSysAudio?.checked),
+        includeMicrophone: Boolean(chkMicAudio?.checked),
         selectedAudioInput: selMicDevice?.value || 'default',
         generateCaptions: captionsChecked,
         hideDuringRecording: hideChecked
@@ -200,9 +200,9 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   function syncLiveCursorConfig() {
     const liveConfig = {
-      clickEffect: chkClickEffect?.checked ?? true,
-      pointerLocator: chkPointerLocator?.checked ?? true,
-      cursorHighlight: chkCursorHighlight?.checked ?? true,
+      clickEffect: Boolean(chkClickEffect?.checked),
+      pointerLocator: Boolean(chkPointerLocator?.checked),
+      cursorHighlight: Boolean(chkCursorHighlight?.checked),
       cursorHighlightColor: cursorHighlightColor?.value || '#FFE600',
       cursorHighlightSize: parseInt(cursorHighlightSize?.value || '40', 10)
     };
@@ -235,8 +235,8 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   function updateAudioMeterPreview() {
     if (captureEngine.isRecording) return;
-    const includeSystem = chkSysAudio ? chkSysAudio.checked : true;
-    const includeMic = chkMicAudio ? chkMicAudio.checked : true;
+    const includeSystem = Boolean(chkSysAudio?.checked);
+    const includeMic = Boolean(chkMicAudio?.checked);
     const micId = selMicDevice?.value || 'default';
     const screenId = selectedSource ? selectedSource.id : undefined;
     audioMeter.startPreview({ includeSystem, includeMic, micId, screenSourceId: screenId });
@@ -254,13 +254,13 @@ document.addEventListener('DOMContentLoaded', async () => {
     inputOutputDir.value = appConfig.outputDirectory || '';
   }
   if (chkAutoDefectReport) {
-    chkAutoDefectReport.checked = appConfig.qa?.autoGenerateBugReport !== false;
+    chkAutoDefectReport.checked = Boolean(appConfig.qa?.autoGenerateBugReport);
   }
   if (chkIncludeTelemetry) {
-    chkIncludeTelemetry.checked = appConfig.qa?.includeSystemSpecs !== false;
+    chkIncludeTelemetry.checked = Boolean(appConfig.qa?.includeSystemSpecs);
   }
   if (chkGenerateCaptions) {
-    const isCaptions = (appConfig.recording?.generateCaptions !== false && appConfig.qa?.generateCaptions !== false);
+    const isCaptions = Boolean(appConfig.recording?.generateCaptions) && Boolean(appConfig.qa?.generateCaptions);
     chkGenerateCaptions.checked = isCaptions;
   }
   if (chkHideDuringRecording) {
@@ -302,11 +302,11 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (selFormat && appConfig.recording.format) selFormat.value = appConfig.recording.format;
     if (selFps && appConfig.recording.fps) selFps.value = String(appConfig.recording.fps);
     if (selBitrate && appConfig.recording.videoBitrate) selBitrate.value = String(appConfig.recording.videoBitrate);
-    if (chkShowCursor) chkShowCursor.checked = appConfig.recording.showCursor ?? true;
-    if (chkClickEffect) chkClickEffect.checked = appConfig.recording.clickEffect ?? true;
-    if (chkPointerLocator) chkPointerLocator.checked = appConfig.recording.pointerLocator ?? true;
+    if (chkShowCursor) chkShowCursor.checked = Boolean(appConfig.recording.showCursor);
+    if (chkClickEffect) chkClickEffect.checked = Boolean(appConfig.recording.clickEffect);
+    if (chkPointerLocator) chkPointerLocator.checked = Boolean(appConfig.recording.pointerLocator);
     if (chkCursorHighlight) {
-      chkCursorHighlight.checked = appConfig.recording.cursorHighlight ?? true;
+      chkCursorHighlight.checked = Boolean(appConfig.recording.cursorHighlight);
       if (highlightCustomizationPanel) {
         highlightCustomizationPanel.classList.toggle('hidden', !chkCursorHighlight.checked);
       }
@@ -321,8 +321,8 @@ document.addEventListener('DOMContentLoaded', async () => {
       btn.classList.toggle('active', btn.dataset.color.toLowerCase() === savedColor.toLowerCase());
     });
 
-    if (chkSysAudio) chkSysAudio.checked = appConfig.recording.includeSystemAudio ?? true;
-    if (chkMicAudio) chkMicAudio.checked = appConfig.recording.includeMicrophone ?? true;
+    if (chkSysAudio) chkSysAudio.checked = Boolean(appConfig.recording.includeSystemAudio);
+    if (chkMicAudio) chkMicAudio.checked = Boolean(appConfig.recording.includeMicrophone);
     syncLiveCursorConfig();
   }
 
@@ -1011,7 +1011,10 @@ document.addEventListener('DOMContentLoaded', async () => {
       if (!isWindowSource && captureEngine.cursorRenderer) {
         captureEngine.cursorRenderer.setWindowBounds(null);
       }
-      const stream = await captureEngine.initializeSourceStream(sourceId, currentMode, { fps });
+      const stream = await captureEngine.initializeSourceStream(sourceId, currentMode, {
+        fps,
+        includeSystem: Boolean(chkSysAudio?.checked)
+      });
       livePreview.srcObject = stream;
       previewPlaceholder.style.display = 'none';
 
@@ -1140,11 +1143,11 @@ document.addEventListener('DOMContentLoaded', async () => {
         const format = (selFormat?.value || currentSavedConfig.recording?.format || 'mp4').toLowerCase();
         const fps = parseInt(selFps?.value || currentSavedConfig.recording?.fps || '60', 10);
         const videoBitrate = parseInt(selBitrate?.value || currentSavedConfig.recording?.videoBitrate || '8000000', 10);
-        const includeMic = chkMicAudio ? chkMicAudio.checked : (currentSavedConfig.recording?.includeMicrophone ?? true);
-        const includeSystem = chkSysAudio ? chkSysAudio.checked : (currentSavedConfig.recording?.includeSystemAudio ?? true);
+        const includeMic = chkMicAudio ? chkMicAudio.checked : Boolean(currentSavedConfig.recording?.includeMicrophone);
+        const includeSystem = chkSysAudio ? chkSysAudio.checked : Boolean(currentSavedConfig.recording?.includeSystemAudio);
         const selectedMicId = selMicDevice?.value || currentSavedConfig.recording?.selectedAudioInput || 'default';
-        const shouldGenCaptions = chkGenerateCaptions ? chkGenerateCaptions.checked : (currentSavedConfig.recording?.generateCaptions ?? true);
-        const shouldHide = chkHideDuringRecording ? chkHideDuringRecording.checked : (currentSavedConfig.recording?.hideDuringRecording ?? false);
+        const shouldGenCaptions = chkGenerateCaptions ? chkGenerateCaptions.checked : Boolean(currentSavedConfig.recording?.generateCaptions);
+        const shouldHide = chkHideDuringRecording ? chkHideDuringRecording.checked : Boolean(currentSavedConfig.recording?.hideDuringRecording);
 
         // Ensure rectangle mode bounds and monitor source are fresh and synchronous before recording begins
         if (currentMode === 'rectangle' && window.qaAPI?.getSelectionBounds) {
@@ -1199,9 +1202,9 @@ document.addEventListener('DOMContentLoaded', async () => {
           selectedMicId,
           mode: currentMode,
           targetBounds: captureEngine.targetBounds,
-          clickEffect: chkClickEffect?.checked ?? true,
-          pointerLocator: chkPointerLocator?.checked ?? true,
-          cursorHighlight: chkCursorHighlight?.checked ?? true,
+          clickEffect: Boolean(chkClickEffect?.checked),
+          pointerLocator: Boolean(chkPointerLocator?.checked),
+          cursorHighlight: Boolean(chkCursorHighlight?.checked),
           cursorHighlightColor: cursorHighlightColor?.value || '#FFE600',
           cursorHighlightSize: parseInt(cursorHighlightSize?.value || '40', 10)
         }, ({ timecode, sizeMB }) => {
@@ -1242,9 +1245,9 @@ document.addEventListener('DOMContentLoaded', async () => {
 
         // Check current state for each of the 3 independent options
         const currentConfig = await window.qaAPI.getConfig();
-        const captionsEnabled = chkGenerateCaptions ? chkGenerateCaptions.checked : (currentConfig.recording?.generateCaptions !== false && currentConfig.qa?.generateCaptions !== false);
-        const autoReportEnabled = chkAutoDefectReport ? chkAutoDefectReport.checked : (currentConfig.qa?.autoGenerateBugReport !== false);
-        const telemetryEnabled = chkIncludeTelemetry ? chkIncludeTelemetry.checked : (currentConfig.qa?.includeSystemSpecs !== false && currentConfig.qa?.includeTelemetry !== false);
+        const captionsEnabled = chkGenerateCaptions ? chkGenerateCaptions.checked : (Boolean(currentConfig.recording?.generateCaptions) && Boolean(currentConfig.qa?.generateCaptions));
+        const autoReportEnabled = chkAutoDefectReport ? chkAutoDefectReport.checked : Boolean(currentConfig.qa?.autoGenerateBugReport);
+        const telemetryEnabled = chkIncludeTelemetry ? chkIncludeTelemetry.checked : (Boolean(currentConfig.qa?.includeSystemSpecs) && Boolean(currentConfig.qa?.includeTelemetry));
 
         if (captionGenerator.isListening) {
           captionGenerator.stop();
@@ -1368,8 +1371,8 @@ document.addEventListener('DOMContentLoaded', async () => {
       const dataUrl = await captureEngine.captureScreenshot(livePreview, currentMode);
       const currentConfig = await window.qaAPI.getConfig();
       const defectData = window.BugReportGenerator ? window.BugReportGenerator.getFormData() : {};
-      defectData.autoGenerateBugReport = chkAutoDefectReport ? chkAutoDefectReport.checked : (currentConfig.qa?.autoGenerateBugReport !== false);
-      defectData.includeTelemetry = chkIncludeTelemetry ? chkIncludeTelemetry.checked : (currentConfig.qa?.includeSystemSpecs !== false && currentConfig.qa?.includeTelemetry !== false);
+      defectData.autoGenerateBugReport = chkAutoDefectReport ? chkAutoDefectReport.checked : Boolean(currentConfig.qa?.autoGenerateBugReport);
+      defectData.includeTelemetry = chkIncludeTelemetry ? chkIncludeTelemetry.checked : (Boolean(currentConfig.qa?.includeSystemSpecs) && Boolean(currentConfig.qa?.includeTelemetry));
       defectData.generateCaptions = false;
       const res = await window.qaAPI.saveScreenshotBuffer({ dataUrl, defectData });
       if (res.success) {

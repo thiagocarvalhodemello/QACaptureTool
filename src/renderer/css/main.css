@@ -612,3 +612,36 @@ body {
   0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.4); }
   50% { box-shadow: 0 0 0 6px rgba(239, 68, 68, 0); }
 }
+
+/* Hide all vertical scrollbars while keeping vertical scroll active and preserving horizontal scrollbars */
+*::-webkit-scrollbar {
+  width: 0px;
+  height: 8px;
+}
+
+*::-webkit-scrollbar:vertical {
+  width: 0px;
+  display: none;
+}
+
+*::-webkit-scrollbar:horizontal {
+  height: 8px;
+}
+
+*::-webkit-scrollbar-track:horizontal {
+  background: var(--bg-darkest);
+  border-radius: 999px;
+}
+
+*::-webkit-scrollbar-thumb:horizontal {
+  background: var(--border-color);
+  border-radius: 999px;
+}
+
+*::-webkit-scrollbar-thumb:horizontal:hover {
+  background: var(--text-dim);
+}
+
+*::-webkit-scrollbar-corner {
+  background: transparent;
+}

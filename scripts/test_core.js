@@ -7,9 +7,24 @@ console.log('--- RUNNING QACAPTURETOOL CORE SYSTEM TESTS ---');
 // 1. Test Config & Storage
 console.log('[Test 1] Testing Default Configuration...');
 const { DEFAULT_CONFIG } = require('../src/main/config');
-assert.strictEqual(DEFAULT_CONFIG.version, '1.7.0');
+assert.strictEqual(DEFAULT_CONFIG.version, '1.7.1');
 assert.strictEqual(DEFAULT_CONFIG.language, 'en');
+assert.strictEqual(DEFAULT_CONFIG.theme, 'light');
+assert.strictEqual(DEFAULT_CONFIG.fontFamily, 'modern-sans');
 assert.strictEqual(DEFAULT_CONFIG.recording.fps, 60);
+assert.strictEqual(DEFAULT_CONFIG.recording.includeMicrophone, false);
+assert.strictEqual(DEFAULT_CONFIG.recording.includeSystemAudio, false);
+assert.strictEqual(DEFAULT_CONFIG.recording.generateCaptions, false);
+assert.strictEqual(DEFAULT_CONFIG.recording.showCursor, false);
+assert.strictEqual(DEFAULT_CONFIG.recording.clickEffect, false);
+assert.strictEqual(DEFAULT_CONFIG.recording.pointerLocator, false);
+assert.strictEqual(DEFAULT_CONFIG.recording.cursorHighlight, false);
+assert.strictEqual(DEFAULT_CONFIG.qa.autoGenerateBugReport, false);
+assert.strictEqual(DEFAULT_CONFIG.qa.includeSystemSpecs, false);
+assert.strictEqual(DEFAULT_CONFIG.qa.includeTelemetry, false);
+assert.strictEqual(DEFAULT_CONFIG.qa.generateCaptions, false);
+assert.strictEqual(DEFAULT_CONFIG.googleDrive.connected, false);
+assert.strictEqual(DEFAULT_CONFIG.googleDrive.sharePublicByDefault, false);
 assert.strictEqual(DEFAULT_CONFIG.hotkeys.recordStop, 'F12');
 console.log('✓ Default configuration matches specification.');
 
@@ -115,9 +130,9 @@ console.log('✓ Session folder creation, subfolder scanning, and auto-cleanup v
 
 // 7. Test Mouse Cursor Effects Configuration & Native Hook Service
 console.log('[Test 7] Testing Mouse Cursor Effects & i18n Translations...');
-assert.strictEqual(DEFAULT_CONFIG.recording.clickEffect, true, 'clickEffect default must be true');
-assert.strictEqual(DEFAULT_CONFIG.recording.pointerLocator, true, 'pointerLocator default must be true');
-assert.strictEqual(DEFAULT_CONFIG.recording.cursorHighlight, true, 'cursorHighlight default must be true');
+assert.strictEqual(DEFAULT_CONFIG.recording.clickEffect, false, 'clickEffect default must be false');
+assert.strictEqual(DEFAULT_CONFIG.recording.pointerLocator, false, 'pointerLocator default must be false');
+assert.strictEqual(DEFAULT_CONFIG.recording.cursorHighlight, false, 'cursorHighlight default must be false');
 assert.strictEqual(DEFAULT_CONFIG.recording.cursorHighlightColor, '#FFE600', 'cursorHighlightColor default must be #FFE600');
 assert.strictEqual(DEFAULT_CONFIG.recording.cursorHighlightSize, 40, 'cursorHighlightSize default must be 40');
 

@@ -59,7 +59,7 @@ function getSecurityPolicy(editionOverride = null) {
     allowPortableTarget: !isCorporate,
     allowCloudSpeechRecognition: !isCorporate,
     allowMachineIdentityInReports: false,
-    defaultAudioCaptureEnabled: !isCorporate,
+    defaultAudioCaptureEnabled: false,
     requireAudioEnableConfirmation: isCorporate,
     warnOnRemoteDesktopCapture: isCorporate
   };

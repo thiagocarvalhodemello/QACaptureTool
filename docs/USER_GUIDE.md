@@ -189,7 +189,7 @@ Expand **Integration & Tests** (`Integração & Testes`) in the left sidebar to 
 
 Because QACaptureTool is an open-source project without a paid commercial Authenticode certificate yet, Windows Defender SmartScreen may show *"Windows protected your PC"* on newly released builds until community reputation builds up. This is an *"unrecognized publisher"* warning rather than a malware detection:
 
-- **Verify SHA-256 Checksum**: Download `SHA256SUMS.txt` from the GitHub Release and compare it with `Get-FileHash .\QACaptureTool-Setup-1.7.0-x64.exe -Algorithm SHA256`.
+- **Verify SHA-256 Checksum**: Download `SHA256SUMS.txt` from the GitHub Release and compare it with `Get-FileHash .\QACaptureTool-Setup-1.7.1-x64.exe -Algorithm SHA256`.
 - **Full Audit & Corporate Edition Details**: See [SECURITY.md](../SECURITY.md) and [CORPORATE_SI.md](CORPORATE_SI.md) for source guarantees (`MouseHook.cs`, DPAPI credential encryption, path isolation, CSP) and Corporate SI controls (`QACaptureTool Corporate`).
 
 ---

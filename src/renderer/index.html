@@ -340,15 +340,15 @@
             <div class="settings-group">
               <h4 data-i18n="autoDocTitle">Automated Defect Documentation</h4>
               <label class="checkbox-row">
-                <input type="checkbox" id="chkAutoDefectReport" checked>
+                <input type="checkbox" id="chkAutoDefectReport">
                 <span data-i18n="chkAutoReport">Automatically generate Markdown/JSON Defect Report on recording completion</span>
               </label>
               <label class="checkbox-row">
-                <input type="checkbox" id="chkIncludeTelemetry" checked>
+                <input type="checkbox" id="chkIncludeTelemetry">
                 <span data-i18n="chkTelemetry">Attach full OS, CPU, RAM, and display resolution telemetry</span>
               </label>
               <label class="checkbox-row">
-                <input type="checkbox" id="chkGenerateCaptions" checked>
+                <input type="checkbox" id="chkGenerateCaptions">
                 <span data-i18n="chkCaptions">Generate speech captions (.vtt / .srt) from microphone narration</span>
               </label>
               <label class="checkbox-row">
@@ -471,7 +471,7 @@
                 </div>
                 <div class="form-row">
                   <label class="checkbox-row">
-                    <input type="checkbox" id="chkShowCursor" checked>
+                    <input type="checkbox" id="chkShowCursor">
                     <span data-i18n="captureCursor">Capture Mouse Cursor</span>
                   </label>
                 </div>
@@ -481,7 +481,7 @@
                   <!-- 1. Display Click Effect -->
                   <div class="form-row">
                     <label class="checkbox-row">
-                      <input type="checkbox" id="chkClickEffect" checked>
+                      <input type="checkbox" id="chkClickEffect">
                       <span data-i18n="clickEffect">Display click effect</span>
                     </label>
                     <p class="setting-desc" data-i18n="clickEffectDesc">Show visual ripple and button press indicator icon on mouse click</p>
@@ -490,7 +490,7 @@
                   <!-- 2. Mouse Pointer Locator -->
                   <div class="form-row">
                     <label class="checkbox-row">
-                      <input type="checkbox" id="chkPointerLocator" checked>
+                      <input type="checkbox" id="chkPointerLocator">
                       <span data-i18n="pointerLocator">Mouse pointer locator</span>
                     </label>
                     <p class="setting-desc" data-i18n="pointerLocatorDesc">Press CTRL key twice during recording to trigger vibrating ripple around pointer</p>
@@ -499,14 +499,14 @@
                   <!-- 3. Persistent Cursor Highlight -->
                   <div class="form-row">
                     <label class="checkbox-row">
-                      <input type="checkbox" id="chkCursorHighlight" checked>
+                      <input type="checkbox" id="chkCursorHighlight">
                       <span data-i18n="cursorHighlight">Persistent cursor highlight</span>
                     </label>
                     <p class="setting-desc" data-i18n="cursorHighlightDesc">Display a colored circle around mouse pointer at all times</p>
                   </div>
 
                   <!-- Highlight Customization Panel (Palette & Size) -->
-                  <div id="highlightCustomizationPanel" class="highlight-custom-panel">
+                  <div id="highlightCustomizationPanel" class="highlight-custom-panel hidden">
                     <div class="form-row">
                       <label data-i18n="highlightColor">Highlight Color:</label>
                       <div class="palette-row">
@@ -548,13 +548,13 @@
                 <h4 data-i18n="audioPipelineTitle">Audio Pipeline</h4>
                 <div class="form-row">
                   <label class="checkbox-row">
-                    <input type="checkbox" id="chkSysAudio" checked>
+                    <input type="checkbox" id="chkSysAudio">
                     <span data-i18n="captureSysAudio">Capture System Sound (Speakers/Loopback)</span>
                   </label>
                 </div>
                 <div class="form-row">
                   <label class="checkbox-row">
-                    <input type="checkbox" id="chkMicAudio" checked>
+                    <input type="checkbox" id="chkMicAudio">
                     <span data-i18n="captureMicAudio">Capture Microphone Voiceover</span>
                   </label>
                 </div>
@@ -1508,7 +1508,7 @@
             <div class="about-hero">
               <img src="../../Logo.png" alt="QACaptureTool Logo" class="about-logo">
               <h2>QACaptureTool</h2>
-              <span id="aboutVersionTag" class="version-tag" data-i18n="aboutTagline">Version 1.7.0 (Windows Release)</span>
+              <span id="aboutVersionTag" class="version-tag" data-i18n="aboutTagline">Version 1.7.1 (Windows Release)</span>
               <p class="about-desc" data-i18n="aboutDesc">
                 An open-source, high-precision screen recording and defect documentation suite engineered specifically for Software Quality Assurance and Test Engineering professionals.
               </p>
@@ -1735,7 +1735,7 @@
         <div class="update-version-compare">
           <div class="update-ver-box">
             <span class="update-ver-label" data-i18n="updateCurrentLabel">Current Version</span>
-            <span id="updateCurrentVer" class="update-ver-badge current">v1.7.0</span>
+            <span id="updateCurrentVer" class="update-ver-badge current">v1.7.1</span>
           </div>
           <span class="update-ver-arrow">→</span>
           <div class="update-ver-box">

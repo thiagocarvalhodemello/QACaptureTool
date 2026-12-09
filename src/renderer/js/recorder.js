@@ -209,7 +209,7 @@ class CaptureEngine {
       }
 
       const targetFps = customConstraints.fps || 60;
-      const includeSystem = customConstraints.includeSystem !== false;
+      const includeSystem = Boolean(customConstraints.includeSystem);
 
       let videoStream = null;
 

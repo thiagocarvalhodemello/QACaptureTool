@@ -29,7 +29,7 @@ try {
 
   const builderArgs = isDirOnly
     ? ['electron-builder', '--dir', '--config', 'electron-builder.corporate.json']
-    : ['electron-builder', '--win', 'nsis', '--x64', '--config', 'electron-builder.corporate.json'];
+    : ['electron-builder', '--win', 'nsis', '--x64', '--publish', 'never', '--config', 'electron-builder.corporate.json'];
 
   runChecked('npx', builderArgs);
 

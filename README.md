@@ -1,7 +1,7 @@
 # QACaptureTool 🐛
 ### DEFECT & SCREEN STUDIO
 **Author & Lead Developer:** Thiago Carvalho de Mello  
-**Current Version:** `1.7.0`  
+**Current Version:** `1.7.1`  
 **License:** GNU GPL v3.0  
 
 ![QA Bug Emblem](assets/icons/bug-icon.svg)
@@ -66,8 +66,8 @@
 
 ### Option 1: Running the Windows Executable (.exe)
 1. Choose the release matching your environment from [GitHub Releases](https://github.com/thiagocarvalhodemello/QACaptureTool/releases):
-   - **Standard Edition (`v1.7.0` / `dist/standard/`)**: `QACaptureTool-Portable-1.7.0-x64.exe` (portable) or `QACaptureTool-Setup-1.7.0-x64.exe` (Windows NSIS installer).
-   - **Corporate SI Edition (`v1.7.0-corporate` / `dist/corporate/`)**: `QACaptureTool-Corporate-Setup-1.7.0-x64.exe` (installed NSIS package compliant with corporate SI audit controls).
+   - **Standard Edition (`v1.7.1` / `dist/standard/`)**: `QACaptureTool-Portable-1.7.1-x64.exe` (portable) or `QACaptureTool-Setup-1.7.1-x64.exe` (Windows NSIS installer).
+   - **Corporate SI Edition (`v1.7.1-corporate` / `dist/corporate/`)**: `QACaptureTool-Corporate-Setup-1.7.1-x64.exe` (installed NSIS package compliant with corporate SI audit controls).
 2. Double-click to launch or install.
 
 ### Option 2: Running from Source Code (Developers)
@@ -96,13 +96,13 @@ npm start
 # Build Standard Edition: 64-bit Windows Portable & NSIS Setup (output: dist/standard/)
 npm run build:win64
 
-# Build 64-bit portable executable only (dist/standard/QACaptureTool-Portable-1.7.0-x64.exe)
+# Build 64-bit portable executable only (dist/standard/QACaptureTool-Portable-1.7.1-x64.exe)
 npm run build:portable64
 
-# Build 64-bit NSIS setup installer only (dist/standard/QACaptureTool-Setup-1.7.0-x64.exe)
+# Build 64-bit NSIS setup installer only (dist/standard/QACaptureTool-Setup-1.7.1-x64.exe)
 npm run build:setup64
 
-# Build Corporate SI Edition: NSIS Setup only, no portable (output: dist/corporate/QACaptureTool-Corporate-Setup-1.7.0-x64.exe)
+# Build Corporate SI Edition: NSIS Setup only, no portable (output: dist/corporate/QACaptureTool-Corporate-Setup-1.7.1-x64.exe)
 npm run build:corp
 
 # Generate SHA-256 manifest for dist/standard/ (or -- --dir=corporate)
@@ -118,12 +118,12 @@ Because QACaptureTool is an independent open-source project without a paid comme
 - **Reproducible GitHub Actions Builds**: [`.github/workflows/release.yml`](.github/workflows/release.yml) recompiles [`MouseHook.cs`](src/main/native/MouseHook.cs) directly from source, runs `npm test`, packages the `x64` executables, generates `SHA256SUMS.txt`, and publishes cryptographically signed **GitHub Build Provenance Attestations**.
 - **Verify Downloaded Checksum (`PowerShell`)**:
   ```powershell
-  Get-FileHash .\QACaptureTool-Setup-1.7.0-x64.exe -Algorithm SHA256
+  Get-FileHash .\QACaptureTool-Setup-1.7.1-x64.exe -Algorithm SHA256
   Get-Content .\SHA256SUMS.txt
   ```
 - **Verify Build Provenance (`GitHub CLI`)**:
   ```powershell
-  gh attestation verify .\QACaptureTool-Setup-1.7.0-x64.exe --repo thiagocarvalhodemello/QACaptureTool
+  gh attestation verify .\QACaptureTool-Setup-1.7.1-x64.exe --repo thiagocarvalhodemello/QACaptureTool
   ```
 
 See [SECURITY.md](SECURITY.md) for full details on native hook auditing, updater URL allowlists, and false-positive reporting.
@@ -132,7 +132,7 @@ See [SECURITY.md](SECURITY.md) for full details on native hook auditing, updater
 
 ## 📖 Documentation Directory
 
-- 📜 [Changelog](CHANGELOG.md) — Release history and `v1.7.0` highlights.
+- 📜 [Changelog](CHANGELOG.md) — Release history and `v1.7.1` highlights.
 - 🏢 [Corporate SI Compliance](docs/CORPORATE_SI.md) — Audit remediation (`QCT-01`..`QCT-11`) & Corporate Edition build guide.
 - 🔐 [Security & Integrity Verification](SECURITY.md) — SmartScreen explanation, audit notes, and verification commands.
 - 📘 [Non-Technical User & Tester Guide](docs/USER_GUIDE.md) — Step-by-step instructions for QA teams.
