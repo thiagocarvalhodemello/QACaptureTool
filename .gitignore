@@ -13,5 +13,7 @@ Thumbs.db
 *.png
 !assets/
 !assets/**/*.png
+!Apresentação/
+!Apresentação/*.png
 !Logo.png
 !Logo.jpg
